@@ -82,7 +82,7 @@ public class PlanGatingDatabaseTests
         await using (var check = database.CreateContext())
         {
             (await check.Orders.CountAsync()).ShouldBe(1);
-            (await check.Items.SingleAsync()).CurrentQuantity.ShouldBe(1000m);
+            (await check.QuantityOfOnlyItemAsync()).ShouldBe(1000m);
             (await check.StockMovements.CountAsync()).ShouldBe(0);
         }
 
@@ -94,7 +94,7 @@ public class PlanGatingDatabaseTests
 
         await using var after = database.CreateContext();
         (await after.Orders.CountAsync()).ShouldBe(2);
-        (await after.Items.SingleAsync()).CurrentQuantity.ShouldBe(800m);
+        (await after.QuantityOfOnlyItemAsync()).ShouldBe(800m);
     }
 
     [SqlFact]
@@ -239,7 +239,7 @@ public class PlanGatingDatabaseTests
         var user = await SqlSeed.UserAsync(database);
         await using (var seed = database.CreateContext())
         {
-            seed.Items.Add(new Item { Id = Guid.NewGuid(), Name = "Beans", UnitName = "g", CurrentQuantity = 0m, WarningQuantity = 100m, CriticalQuantity = 10m, IsActive = true, CreatedAt = FixedClock.Today, CreatedBy = user.Id });
+            seed.Items.Add(new Item { Id = Guid.NewGuid(), Name = "Beans", UnitName = "g", CurrentQuantity = 0m, LastAlertStatus = 3, WarningQuantity = 100m, CriticalQuantity = 10m, IsActive = true, CreatedAt = FixedClock.Today, CreatedBy = user.Id });
             await seed.SaveChangesAsync();
         }
 
