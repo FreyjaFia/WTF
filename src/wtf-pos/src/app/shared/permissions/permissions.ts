@@ -16,6 +16,7 @@ export const Permissions = {
   CustomersWrite: 'customers.write',
   ProductsRead: 'products.read',
   ProductsWrite: 'products.write',
+  ProductsWriteBranch: 'products.write.branch',
   ItemsRead: 'items.read',
   ItemsWrite: 'items.write',
   InventoryCostsRead: 'inventory.costs.read',
@@ -72,6 +73,11 @@ export const SetupPermissions: readonly PermissionKey[] = [
   Permissions.ProductsRead,
   Permissions.WasteReasonsManage,
   Permissions.SuppliersRead,
+];
+
+export const ProductEditPermissions: readonly PermissionKey[] = [
+  Permissions.ProductsWrite,
+  Permissions.ProductsWriteBranch,
 ];
 
 export const ManagementMenuPermissions: readonly PermissionKey[] = [
