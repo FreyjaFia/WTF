@@ -3,17 +3,22 @@
     <div class="flex items-start justify-between gap-3">
       <div class="flex min-w-0 flex-col gap-1">
         <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">Stock Transfers</h1>
-        <p class="text-xs text-gray-500 sm:text-sm">Move stock from {{ branchService.activeLabel() || 'this branch' }} to another branch</p>
+        <p class="text-xs text-gray-500 sm:text-sm">{{ branchService.isAllSelected() ? 'Stock moves between your branches' : 'Move stock from ' + (branchService.activeLabel() || 'this branch') + ' to another branch' }}</p>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         @if (canMove() && !isFormOpen()) {
-          <button type="button" class="app-btn app-btn-primary app-btn-sm" data-testid="open-transfer" (click)="openForm()">
+          <button type="button" class="app-btn app-btn-primary app-btn-sm" data-testid="open-transfer" [disabled]="!isOnline()" (click)="openForm()">
             <app-icon name="icon-plus" [class]="'h-4 w-4'" />
             Move Stock
           </button>
         }
       </div>
     </div>
+    @if (!isOnline()) {
+      <p class="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800" role="status" data-testid="transfers-offline">
+        You are offline. Stock moves need a connection. Move Stock works again when the connection is back.
+      </p>
+    }
     @if (auth.canWriteStockMovements() && branchService.isAllSelected()) {
       <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="transfer-pick-branch">
         Pick a branch in the header to move stock out of it.
@@ -76,12 +81,7 @@
                 [class.input-error]="line.controls.quantity.touched && line.controls.quantity.invalid"
               />
             </div>
-            @if (line.controls.quantity.touched && line.controls.quantity.errors?.['exceeds']; as exceeds) {
-              <p class="text-error col-span-12 text-sm" role="alert" data-testid="transfer-exceeds">
-                Only {{ exceeds.available | number: '1.0-3' }} {{ unitOf(line.controls.itemId.value) }} available here.
-              </p>
-            }
-            <div class="col-span-3 flex justify-end sm:col-span-1">
+            <div class="col-span-3 flex h-10 items-center justify-end sm:col-span-1">
               <button
                 type="button"
                 class="app-btn app-btn-ghost p-2"
@@ -92,6 +92,11 @@
                 <app-icon name="icon-close" [class]="'h-4 w-4'" />
               </button>
             </div>
+            @if (line.controls.quantity.touched && line.controls.quantity.errors?.['exceeds']; as exceeds) {
+              <p class="text-error col-span-12 text-sm" role="alert" data-testid="transfer-exceeds">
+                Only {{ exceeds.available | number: '1.0-3' }} {{ unitOf(line.controls.itemId.value) }} available here.
+              </p>
+            }
           </div>
         }
         <div>
@@ -116,7 +121,7 @@
         <button type="button" class="app-btn app-btn-secondary app-btn-md" [disabled]="isSaving()" (click)="cancelForm()">
           Cancel
         </button>
-        <button type="submit" class="app-btn app-btn-primary app-btn-md" data-testid="submit-transfer" [disabled]="isSaving()">
+        <button type="submit" class="app-btn app-btn-primary app-btn-md" data-testid="submit-transfer" [disabled]="isSaving() || !isOnline()">
           {{ isSaving() ? 'Moving...' : 'Move Stock' }}
         </button>
       </div>

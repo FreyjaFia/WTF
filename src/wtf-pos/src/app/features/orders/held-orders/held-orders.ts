@@ -1,9 +1,9 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, OnInit, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { HttpErrorMessages } from '@core/messages';
-import { AlertService, HeldOrderService, ModalStackService } from '@core/services';
+import { AlertService, ConnectivityService, HeldOrderService, ModalStackService } from '@core/services';
 import {
   ConnectionErrorComponent,
   IconComponent,
@@ -61,6 +61,7 @@ export class HeldOrders implements OnInit, OnDestroy {
   private readonly heldOrderService = inject(HeldOrderService);
   private readonly alertService = inject(AlertService);
   private readonly modalStack = inject(ModalStackService);
+  private readonly connectivity = inject(ConnectivityService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -166,6 +167,19 @@ export class HeldOrders implements OnInit, OnDestroy {
   );
 
   private modalStackId: number | null = null;
+
+  public constructor() {
+    let wasOnline = this.connectivity.isOnline();
+    effect(() => {
+      const online = this.connectivity.isOnline();
+      const reconnected = online && !wasOnline;
+      wasOnline = online;
+
+      if (reconnected && untracked(() => this.connectionFailed())) {
+        untracked(() => this.load());
+      }
+    });
+  }
 
   public ngOnInit(): void {
     if (this.route.snapshot.queryParamMap.get('agedOnly') === 'true') {

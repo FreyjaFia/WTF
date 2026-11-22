@@ -1,6 +1,7 @@
 import { ComponentRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AlertService, AuthService, InventoryService } from '@core/services';
+import { BranchService } from '@core/services/branch.service';
 import { ItemDto } from '@shared/models';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,6 +33,7 @@ function makeItem(): ItemDto {
 describe('ItemBranchSettingsComponent', () => {
   const inventory = { saveItemBranchSettings: vi.fn(), getItemBranchSettings: vi.fn() };
   const alerts = { success: vi.fn(), error: vi.fn() };
+  const branches = { isAllSelected: vi.fn(() => false) };
   const auth = { canWriteItems: vi.fn(() => true), canReadInventoryCosts: vi.fn(() => true) };
 
   beforeEach(() => {
@@ -43,6 +45,7 @@ describe('ItemBranchSettingsComponent', () => {
         { provide: InventoryService, useValue: inventory },
         { provide: AlertService, useValue: alerts },
         { provide: AuthService, useValue: auth },
+        { provide: BranchService, useValue: branches },
       ],
     });
   });
@@ -68,6 +71,16 @@ describe('ItemBranchSettingsComponent', () => {
 
     expect((fixture.nativeElement.querySelector('[data-testid="branch-warning-MKT"]') as HTMLInputElement).placeholder).toBe('500');
     expect((fixture.nativeElement.querySelector('[data-testid="branch-cost-MKT"]') as HTMLInputElement).placeholder).toBe('0.02');
+  });
+
+  it('cannot be edited under All branches and tells the person to pick a branch', () => {
+    branches.isAllSelected.mockReturnValue(true);
+    const { fixture } = create();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="branch-settings-save"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="branch-settings-pick-branch"]')).not.toBeNull();
+    expect((fixture.nativeElement.querySelector('[data-testid="branch-warning-BGC"]') as HTMLInputElement).disabled).toBe(true);
+    branches.isAllSelected.mockReturnValue(false);
   });
 
   it('hides the cost boxes from a person who may not read costs', () => {

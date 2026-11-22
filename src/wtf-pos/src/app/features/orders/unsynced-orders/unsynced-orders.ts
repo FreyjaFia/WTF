@@ -1,9 +1,15 @@
 import { DecimalPipe, DatePipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { HttpErrorMessages } from '@core/messages';
-import { AlertService, ListStateService, UnsyncedOrderService, UserService } from '@core/services';
+import {
+  AlertService,
+  ConnectivityService,
+  ListStateService,
+  UnsyncedOrderService,
+  UserService,
+} from '@core/services';
 import {
   ConfirmDialogComponent,
   ConnectionErrorComponent,
@@ -70,6 +76,7 @@ export class UnsyncedOrders implements OnInit {
   private readonly listState = inject(ListStateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly stateKey = 'orders:unsynced';
+  private readonly connectivity = inject(ConnectivityService);
 
   protected readonly searchControl = new FormControl('');
 
@@ -131,6 +138,19 @@ export class UnsyncedOrders implements OnInit {
   protected readonly isOpenOrder = computed(
     () => this.selected()?.order.status === UnsyncedOrderStatusEnum.Open,
   );
+
+  public constructor() {
+    let wasOnline = this.connectivity.isOnline();
+    effect(() => {
+      const online = this.connectivity.isOnline();
+      const reconnected = online && !wasOnline;
+      wasOnline = online;
+
+      if (reconnected && untracked(() => this.connectionFailed())) {
+        untracked(() => this.loadOrders());
+      }
+    });
+  }
 
   public ngOnInit(): void {
     this.restoreState();

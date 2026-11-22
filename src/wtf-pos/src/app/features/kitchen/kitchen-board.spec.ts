@@ -4,12 +4,13 @@ import { Subject, of, throwError } from 'rxjs';
 import {
   AlertService,
   AuthService,
+  BranchService,
   ConnectivityService,
   KitchenAccessError,
   KitchenService,
   SignalRService,
 } from '@core/services';
-import { KitchenOrderDto, KitchenStateEnum, OrderSourceEnum } from '@shared/models';
+import { KitchenChangeKindEnum, KitchenOrderDto, KitchenStateEnum, OrderSourceEnum } from '@shared/models';
 import { KitchenBoardComponent } from './kitchen-board';
 
 function order(number: number, state: KitchenStateEnum, extra: Partial<KitchenOrderDto> = {}): KitchenOrderDto {
@@ -105,6 +106,47 @@ describe('KitchenBoardComponent', () => {
     expect(el.querySelector('[data-testid="kitchen-advance"]')).toBeNull();
   });
 
+  describe('under All branches', () => {
+    function allBranches(): void {
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: BranchService,
+            useValue: { isMultiBranch: () => true, isAllSelected: () => true, activeLabel: () => 'All branches' },
+          },
+        ],
+      });
+    }
+
+    it('shows the orders but no action buttons, and says to pick a branch', () => {
+      allBranches();
+      const { el } = setup([
+        order(1, KitchenStateEnum.Ready, { changeKind: KitchenChangeKindEnum.Added, changeNote: 'Extra shot' }),
+        order(2, KitchenStateEnum.Preparing, { isStopMaking: true }),
+        order(3, KitchenStateEnum.New, { isStale: true }),
+      ]);
+
+      expect(el.querySelector('[data-testid="kitchen-card-1"]')).not.toBeNull();
+      for (const id of ['advance', 'undo', 'seen', 'dismiss', 'clear-old', 'bring-back']) {
+        expect(el.querySelector(`[data-testid="kitchen-${id}"]`)).toBeNull();
+      }
+      expect(el.querySelector('[data-testid="kitchen-pick-branch"]')?.textContent).toContain('Pick a branch');
+    });
+
+    it('shows no hint to someone who could not act anyway', () => {
+      allBranches();
+      const { el } = setup([order(1, KitchenStateEnum.New)], false);
+
+      expect(el.querySelector('[data-testid="kitchen-pick-branch"]')).toBeNull();
+    });
+  });
+
+  it('shows the buttons and no hint when a branch is picked', () => {
+    const { el } = setup([order(1, KitchenStateEnum.New)]);
+    expect(el.querySelector('[data-testid="kitchen-advance"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="kitchen-pick-branch"]')).toBeNull();
+  });
+
   it('shows a stop-making card that can be dismissed, and a From yesterday strip', () => {
     const { el, fixture } = setup([
       order(1, KitchenStateEnum.Preparing, { isStopMaking: true }),
@@ -147,5 +189,26 @@ describe('KitchenBoardComponent', () => {
 
     expect(el.querySelector('[data-testid="kitchen-load-failed"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="kitchen-no-access"]')).toBeNull();
+  });
+
+  it('does not ring the chime for orders that only appear because the filter changed', () => {
+    const { c } = setup([order(1, KitchenStateEnum.New)]);
+    const chime = vi.fn();
+    (c as unknown as { playChime: () => void }).playChime = chime;
+    (c as unknown as { chimeOn: { set: (on: boolean) => void } }).chimeOn.set(true);
+    kitchen.getBoard.mockReturnValue(
+      of({ orders: [order(1, KitchenStateEnum.New), order(2, KitchenStateEnum.New)], serverTime: new Date().toISOString() }),
+    );
+
+    c['setSource'](OrderSourceEnum.Pos);
+
+    expect(chime).not.toHaveBeenCalled();
+
+    kitchen.getBoard.mockReturnValue(
+      of({ orders: [order(1, KitchenStateEnum.New), order(2, KitchenStateEnum.New), order(3, KitchenStateEnum.New)], serverTime: new Date().toISOString() }),
+    );
+    c['refresh']();
+
+    expect(chime).toHaveBeenCalledTimes(1);
   });
 });
