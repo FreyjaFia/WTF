@@ -69,6 +69,9 @@ public class CloseBranchHandler(
         var assignments = await db.UserBranches.Where(u => u.BranchId == branch.Id).ToListAsync(cancellationToken);
         var assignedIds = assignments.Select(a => a.UserId).ToList();
         var users = await db.Users.Where(u => assignedIds.Contains(u.Id)).ToListAsync(cancellationToken);
+        var alreadyInTarget = target is null
+            ? []
+            : await db.UserBranches.Where(u => u.BranchId == target.Id && assignedIds.Contains(u.UserId)).Select(u => u.UserId).ToListAsync(cancellationToken);
 
         foreach (var assignment in assignments)
         {
@@ -81,7 +84,7 @@ public class CloseBranchHandler(
             }
 
             var needsTarget = check.StaffWithNoOtherBranch.Any(s => s.UserId == user.Id);
-            if (needsTarget && target is not null)
+            if (needsTarget && target is not null && !alreadyInTarget.Contains(user.Id))
             {
                 db.UserBranches.Add(new UserBranch { UserId = user.Id, BranchId = target.Id, CreatedAt = DateTime.UtcNow });
             }
@@ -120,9 +123,10 @@ public class ReopenBranchHandler(
 {
     public async Task<BranchDto?> Handle(ReopenBranchCommand request, CancellationToken cancellationToken)
     {
+        BranchRules.EnsureWorksInEveryBranch(currentBranch);
         var userId = httpContextAccessor.HttpContext!.User.GetUserId();
         var branch = await BranchRules.AllOfShop(db).FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
-        if (branch is null || (BranchRules.IsLimited(currentBranch) && !currentBranch.AllowedBranchIds.Contains(branch.Id)))
+        if (branch is null)
         {
             return null;
         }
@@ -161,9 +165,10 @@ public class MakeMainBranchHandler(
 {
     public async Task<BranchDto?> Handle(MakeMainBranchCommand request, CancellationToken cancellationToken)
     {
+        BranchRules.EnsureWorksInEveryBranch(currentBranch);
         var userId = httpContextAccessor.HttpContext!.User.GetUserId();
         var branch = await BranchRules.AllOfShop(db).FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
-        if (branch is null || (BranchRules.IsLimited(currentBranch) && !currentBranch.AllowedBranchIds.Contains(branch.Id)))
+        if (branch is null)
         {
             return null;
         }
@@ -216,21 +221,23 @@ internal static class BranchClosing
         }
 
         var activeCount = await BranchRules.AllOfShop(db).CountAsync(b => b.IsActive, cancellationToken);
-        var open = await BranchRules.AllOrdersOfShop(db).CountAsync(o => o.BranchId == id && BranchRules.OpenOrderStatuses.Contains(o.StatusId), cancellationToken);
+        var open = await BranchRules.AllOrdersOfShop(db).CountAsync(o => o.BranchId == id && BranchRules.OpenOrderStatuses.Contains(o.StatusId) && o.StatusId != (int)OrderStatusEnum.PendingReview, cancellationToken);
         var held = await BranchRules.AllOrdersOfShop(db).CountAsync(o => o.BranchId == id && o.StatusId == (int)OrderStatusEnum.PendingReview, cancellationToken);
         var openPurchaseOrders = await db.PurchaseOrders.IgnoreQueryFilters([WTFDbContext.BranchFilterName])
             .CountAsync(p => p.BranchId == id && (p.Status == PurchaseOrderStatuses.Sent || p.Status == PurchaseOrderStatuses.PartlyReceived), cancellationToken);
 
         var itemsWithStock = await db.ItemBranchStocks.IgnoreQueryFilters([WTFDbContext.BranchFilterName])
-            .CountAsync(s => s.BranchId == id && s.CurrentQuantity > 0m && s.Item.IsActive, cancellationToken);
+            .CountAsync(s => s.BranchId == id && s.CurrentQuantity != 0m, cancellationToken);
 
         var staff = await db.UserBranches.AsNoTracking()
             .Where(u => u.BranchId == id && u.User.IsActive)
             .Select(u => new { u.UserId, u.User.FirstName, u.User.LastName, u.User.Username, u.User.BranchScope })
             .ToListAsync(cancellationToken);
         var staffIds = staff.Select(s => s.UserId).ToList();
+        // The branch filter hides the branches outside the one the person is working in, so the open branches are listed apart from it.
+        var openBranchIds = await BranchRules.AllOfShop(db).Where(b => b.IsActive && b.Id != id).Select(b => b.Id).ToListAsync(cancellationToken);
         var otherBranchUsers = await db.UserBranches.AsNoTracking()
-            .Where(u => staffIds.Contains(u.UserId) && u.BranchId != id && u.Branch.IsActive)
+            .Where(u => staffIds.Contains(u.UserId) && openBranchIds.Contains(u.BranchId))
             .Select(u => u.UserId)
             .Distinct()
             .ToListAsync(cancellationToken);

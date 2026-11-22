@@ -84,7 +84,7 @@ internal static class OfflineOrderReview
             .Select(p => new ReviewedProduct(p.Id, p.Name, p.Price, p.IsActive, p.IsSeniorPwdEligible))
             .ToListAsync(cancellationToken);
         var branchId = await BranchPriceLookup.BranchForNewOrderAsync(db, command.BranchId, cancellationToken);
-        var branchPrices = await BranchPriceLookup.ForBranchAsync(db, branchId, productIds, cancellationToken);
+        var branchPrices = await BranchPriceLookup.ForBranchAsync(db, tenantFeatures, branchId, productIds, cancellationToken);
         var products = new Dictionary<Guid, ReviewedProduct>();
         foreach (var p in current)
         {
@@ -397,7 +397,7 @@ internal static class OfflineOrderReview
                             lineIndex,
                             $"{current:0.00}",
                             $"{item.QuotedPrice.Value:0.00}",
-                            Math.Abs(current - item.QuotedPrice.Value)));
+                            item.QuotedPrice.Value - current));
                     }
                 }
             }
@@ -421,7 +421,7 @@ internal static class OfflineOrderReview
                         lineIndex,
                         $"{currentAddOn:0.00}",
                         $"{addOn.QuotedPrice.Value:0.00}",
-                        Math.Abs(currentAddOn - addOn.QuotedPrice.Value)));
+                        addOn.QuotedPrice.Value - currentAddOn));
                 }
             }
         }

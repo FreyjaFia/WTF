@@ -145,8 +145,15 @@
             @if (products().length === 0) {
               <div class="flex flex-1 flex-col items-center justify-center text-center opacity-60">
                 <app-icon name="icon-cart" [class]="'mb-3 h-12 w-12'" />
-                <div class="text-lg font-semibold">No products found</div>
-                <div class="text-sm">Try adjusting your search or add a new product</div>
+                @if (branchMenuMissing()) {
+                  <div class="text-lg font-semibold">No menu for this branch yet</div>
+                  <div class="text-sm">
+                    The menu for this branch isn't on this device yet. Connect to the internet to load it.
+                  </div>
+                } @else {
+                  <div class="text-lg font-semibold">No products found</div>
+                  <div class="text-sm">Try adjusting your search or add a new product</div>
+                }
               </div>
             }
             @if (products().length > 0) {
@@ -461,7 +468,7 @@
             (touchstart)="startQuickPayHold()"
             (touchend)="cancelQuickPayHold()"
             (touchcancel)="cancelQuickPayHold()"
-            [disabled]="cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy()"
+            [disabled]="cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy() || mustPickBranch()"
             aria-label="Hold to pay"
           >
             <app-icon name="icon-peso" [class]="'h-4.5 w-4.5'" [fill]="'currentColor'" />
@@ -1010,7 +1017,7 @@
                   class="app-btn app-btn-primary app-btn-lg pointer-events-auto w-full"
                   (click)="checkout()"
                   [disabled]="
-                    cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy()
+                    cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy() || mustPickBranch()
                   "
                 >
                   @if (isSavingOrder()) {
@@ -1034,14 +1041,14 @@
                     type="button"
                     class="app-btn app-btn-secondary app-btn-md pointer-events-auto flex-1"
                     [class.cursor-not-allowed]="
-                      cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy()
+                      cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy() || mustPickBranch()
                     "
                     [class.cursor-pointer]="
-                      !(cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy())
+                      !(cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy() || mustPickBranch())
                     "
                     (click)="onOrderSaved()"
                     [disabled]="
-                      cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy()
+                      cart().length === 0 || !canManageOrderActions() || isOrderRequestBusy() || mustPickBranch()
                     "
                   >
                     @if (isSavingOrderDraft()) {
@@ -1115,6 +1122,12 @@
                     {{ isCompleted() ? 'Refund Order' : 'Cancel Order' }}
                   </button>
                 }
+                @if (mustPickBranch()) {
+                  <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" data-pick-branch>
+                    Pick a branch to sell from. All branches is for looking only: use the branch switcher
+                    to choose one.
+                  </p>
+                }
                 <button
                   type="button"
                   class="app-btn app-btn-primary app-btn-lg pointer-events-auto w-full"
@@ -1122,14 +1135,16 @@
                     cart().length === 0 ||
                     !canManageOrderActions() ||
                     isOrderRequestBusy() ||
-                    stockBlocksCheckout()
+                    stockBlocksCheckout() ||
+                    mustPickBranch()
                   "
                   [class.cursor-pointer]="
                     !(
                       cart().length === 0 ||
                       !canManageOrderActions() ||
                       isOrderRequestBusy() ||
-                      stockBlocksCheckout()
+                      stockBlocksCheckout() ||
+                      mustPickBranch()
                     )
                   "
                   (click)="checkout()"
@@ -1137,7 +1152,8 @@
                     cart().length === 0 ||
                     !canManageOrderActions() ||
                     isOrderRequestBusy() ||
-                    stockBlocksCheckout()
+                    stockBlocksCheckout() ||
+                    mustPickBranch()
                   "
                 >
                   @if (isCheckingOut()) {

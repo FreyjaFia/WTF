@@ -22,6 +22,7 @@ import {
   SignalRService,
   StockLimitsService,
 } from '@core/services';
+import { BranchService } from '@core/services/branch.service';
 import { AppRoutes } from '@shared/constants/app-routes';
 import { AddOnGroupDto, CartAddOnDto, CartItemDto, CustomerDto, DiscountedProductPromotionDto, OrderDto, FulfillmentTypeEnum, OrderSourceEnum, OrderStatusEnum, PaymentMethodEnum, ProductDto, PromotionListItemDto, PromotionTypeEnum } from '@shared/models';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -302,6 +303,8 @@ describe('OrderEditor', () => {
     load: ReturnType<typeof vi.fn>;
   };
   let canWrite: boolean;
+  let multiBranch: ReturnType<typeof signal<boolean>>;
+  let allSelected: ReturnType<typeof signal<boolean>>;
   let canApplySeniorPwd: boolean;
   let canOverride: boolean;
   let canCreateCustomer: boolean;
@@ -325,6 +328,7 @@ describe('OrderEditor', () => {
     getMixMatch: ReturnType<typeof vi.fn>;
     discountedPromotions: ReturnType<typeof vi.fn>;
     shopSettings: ReturnType<typeof signal<{ seniorPwdEnabled: boolean; vatRegistered: boolean }>>;
+    branchMenuMissing: ReturnType<typeof signal<boolean>>;
   };
   let modalStack: ModalStackService;
   let selectorOpen: ReturnType<typeof vi.spyOn>;
@@ -418,6 +422,8 @@ describe('OrderEditor', () => {
       stop: vi.fn(),
       load: vi.fn(() => of({ items: limitItems(), links: limitLinks(), asOf: '' })),
     };
+    multiBranch = signal(false);
+    allSelected = signal(false);
     canWrite = true;
     canApplySeniorPwd = true;
     canOverride = true;
@@ -475,6 +481,7 @@ describe('OrderEditor', () => {
       getMixMatch: vi.fn().mockReturnValue(undefined),
       discountedPromotions: vi.fn().mockReturnValue([]),
       shopSettings: signal({ seniorPwdEnabled: false, vatRegistered: false }),
+      branchMenuMissing: signal(false),
     };
 
     queryParams$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
@@ -537,6 +544,7 @@ describe('OrderEditor', () => {
         { provide: CatalogCacheService, useValue: catalog },
         { provide: ConnectivityService, useValue: { isOnline } },
         { provide: StockLimitsService, useValue: stockLimits },
+        { provide: BranchService, useValue: { isMultiBranch: multiBranch, isAllSelected: allSelected } },
       ],
     });
     router = TestBed.inject(Router);
@@ -662,6 +670,16 @@ describe('OrderEditor', () => {
         { text: 'te', isMatch: false },
       ]);
       expect(t.getNameParts('Chips')).toEqual([{ text: 'Chips', isMatch: false }]);
+    });
+
+    it('says the menu for this branch is not on the device when only another branch\'s menu was saved', async () => {
+      catalog.products.set([]);
+      catalog.branchMenuMissing.set(true);
+      await start();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        "The menu for this branch isn't on this device yet",
+      );
     });
 
     describe('product cards', () => {
@@ -2403,6 +2421,25 @@ describe('OrderEditor', () => {
       ]);
       t.onCustomerSelected('c1');
       t.orderSpecialInstructions.set('  fast  ');
+    });
+
+    it('does not save or check out while All branches is selected in a shop with branches', () => {
+      multiBranch.set(true);
+      allSelected.set(true);
+
+      t.onOrderSaved();
+      t.checkout();
+
+      expect(orderService['createOrder']).not.toHaveBeenCalled();
+      expect(alert['error']).toHaveBeenCalledWith('Pick a branch to sell from.');
+    });
+
+    it('still saves under All branches in a shop with one branch', () => {
+      allSelected.set(true);
+
+      t.onOrderSaved();
+
+      expect(orderService['createOrder']).toHaveBeenCalledTimes(1);
     });
 
     it('saves a pending order online with expanded bundle items', () => {
