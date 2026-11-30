@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
-using System;
+﻿using System;
 using System.Collections.Generic;
+using Microsoft.EntityFrameworkCore;
 using WTF.Domain.Entities;
 
 namespace WTF.Domain.Data;
@@ -21,6 +21,8 @@ public partial class WTFDbContext : DbContext
     public virtual DbSet<AuditLog> AuditLogs { get; set; }
 
     public virtual DbSet<Branch> Branches { get; set; }
+
+    public virtual DbSet<CatalogChangeLog> CatalogChangeLogs { get; set; }
 
     public virtual DbSet<Conversation> Conversations { get; set; }
 
@@ -48,6 +50,8 @@ public partial class WTFDbContext : DbContext
 
     public virtual DbSet<ItemAlertRecipient> ItemAlertRecipients { get; set; }
 
+    public virtual DbSet<ItemBranchStock> ItemBranchStocks { get; set; }
+
     public virtual DbSet<ItemPriceHistory> ItemPriceHistories { get; set; }
 
     public virtual DbSet<ItemSupplier> ItemSuppliers { get; set; }
@@ -61,8 +65,6 @@ public partial class WTFDbContext : DbContext
     public virtual DbSet<MixMatchPromotionProduct> MixMatchPromotionProducts { get; set; }
 
     public virtual DbSet<MixMatchPromotionProductAddOn> MixMatchPromotionProductAddOns { get; set; }
-
-    public virtual DbSet<CatalogChangeLog> CatalogChangeLogs { get; set; }
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
@@ -91,6 +93,10 @@ public partial class WTFDbContext : DbContext
     public virtual DbSet<ProductAddOn> ProductAddOns { get; set; }
 
     public virtual DbSet<ProductAddOnPriceOverride> ProductAddOnPriceOverrides { get; set; }
+
+    public virtual DbSet<ProductBranch> ProductBranches { get; set; }
+
+    public virtual DbSet<ProductBranchPrice> ProductBranchPrices { get; set; }
 
     public virtual DbSet<ProductCategory> ProductCategories { get; set; }
 
@@ -134,6 +140,10 @@ public partial class WTFDbContext : DbContext
 
     public virtual DbSet<StockReceiptLine> StockReceiptLines { get; set; }
 
+    public virtual DbSet<StockTransfer> StockTransfers { get; set; }
+
+    public virtual DbSet<StockTransferLine> StockTransferLines { get; set; }
+
     public virtual DbSet<StockWaste> StockWastes { get; set; }
 
     public virtual DbSet<Supplier> Suppliers { get; set; }
@@ -156,19 +166,9 @@ public partial class WTFDbContext : DbContext
 
     public virtual DbSet<UserBranch> UserBranches { get; set; }
 
-    public virtual DbSet<UserNotificationMute> UserNotificationMutes { get; set; }
-
-    public virtual DbSet<ItemBranchStock> ItemBranchStocks { get; set; }
-
-    public virtual DbSet<ProductBranchPrice> ProductBranchPrices { get; set; }
-
-    public virtual DbSet<ProductBranch> ProductBranches { get; set; }
-
-    public virtual DbSet<StockTransfer> StockTransfers { get; set; }
-
-    public virtual DbSet<StockTransferLine> StockTransferLines { get; set; }
-
     public virtual DbSet<UserImage> UserImages { get; set; }
+
+    public virtual DbSet<UserNotificationMute> UserNotificationMutes { get; set; }
 
     public virtual DbSet<UserRole> UserRoles { get; set; }
 
@@ -206,11 +206,11 @@ public partial class WTFDbContext : DbContext
 
         modelBuilder.Entity<AuditLog>(entity =>
         {
-            entity.HasIndex(e => e.BranchId, "IX_AuditLog_BranchId");
-
             entity.ToTable("AuditLog");
 
             entity.HasIndex(e => e.Action, "IX_AuditLog_Action");
+
+            entity.HasIndex(e => e.BranchId, "IX_AuditLog_BranchId");
 
             entity.HasIndex(e => e.EntityType, "IX_AuditLog_EntityType");
 
@@ -228,6 +228,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_AuditLog_TenantId");
             entity.Property(e => e.Timestamp).HasDefaultValueSql("(getutcdate())", "DF_AuditLog_Timestamp");
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.AuditLogs)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AuditLog_Branches");
+
             entity.HasOne(d => d.Tenant).WithMany(p => p.AuditLogs)
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -237,11 +242,6 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_AuditLog_Users");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.AuditLogs)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_AuditLog_Branches");
         });
 
         modelBuilder.Entity<Branch>(entity =>
@@ -269,174 +269,24 @@ public partial class WTFDbContext : DbContext
                 .HasConstraintName("FK_Branches_Tenants");
         });
 
-        modelBuilder.Entity<UserNotificationMute>(entity =>
+        modelBuilder.Entity<CatalogChangeLog>(entity =>
         {
-            entity.HasKey(e => new { e.UserId, e.GroupKey });
+            entity.ToTable("CatalogChangeLog");
 
-            entity.Property(e => e.GroupKey)
-                .HasMaxLength(20)
-                .IsUnicode(false);
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_UserNotificationMutes_CreatedAt");
+            entity.HasIndex(e => new { e.TenantId, e.EntityType, e.EntityId, e.EffectiveFrom }, "IX_CatalogChangeLog_TenantId_EntityType_EntityId_EffectiveFrom");
 
-            entity.HasOne(d => d.User).WithMany(p => p.UserNotificationMutes)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_UserNotificationMutes_Users");
-        });
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_CatalogChangeLog_Id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())", "DF_CatalogChangeLog_CreatedAt");
+            entity.Property(e => e.EntityType).HasMaxLength(40);
+            entity.Property(e => e.Field).HasMaxLength(100);
+            entity.Property(e => e.NewValue).HasMaxLength(2000);
+            entity.Property(e => e.OldValue).HasMaxLength(2000);
+            entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_CatalogChangeLog_TenantId");
 
-        modelBuilder.Entity<UserBranch>(entity =>
-        {
-            entity.HasKey(e => new { e.UserId, e.BranchId });
-
-            entity.HasIndex(e => e.BranchId, "IX_UserBranches_BranchId");
-
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_UserBranches_CreatedAt");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.UserBranches)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_UserBranches_Branches");
-
-            entity.HasOne(d => d.User).WithMany(p => p.UserBranches)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_UserBranches_Users");
-        });
-
-        modelBuilder.Entity<ItemBranchStock>(entity =>
-        {
-            entity.HasIndex(e => new { e.ItemId, e.BranchId }, "UQ_ItemBranchStock_ItemBranch").IsUnique();
-
-            entity.HasIndex(e => e.BranchId, "IX_ItemBranchStock_BranchId");
-
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_ItemBranchStock_Id");
-            entity.Property(e => e.CurrentQuantity).HasColumnType("decimal(18, 3)");
-            entity.Property(e => e.CostPrice).HasColumnType("decimal(18, 6)");
-            entity.Property(e => e.CriticalQuantity).HasColumnType("decimal(18, 3)");
-            entity.Property(e => e.ParLevel).HasColumnType("decimal(18, 3)");
-            entity.Property(e => e.WarningQuantity).HasColumnType("decimal(18, 3)");
-            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ItemBranchStock_UpdatedAt");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.ItemBranchStocks)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ItemBranchStock_Branches");
-
-            entity.HasOne(d => d.Item).WithMany(p => p.ItemBranchStocks)
-                .HasForeignKey(d => d.ItemId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ItemBranchStock_Items");
-
-            entity.HasOne(d => d.Tenant).WithMany()
+            entity.HasOne(d => d.Tenant).WithMany(p => p.CatalogChangeLogs)
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ItemBranchStock_Tenants");
-        });
-
-        modelBuilder.Entity<ProductBranchPrice>(entity =>
-        {
-            entity.HasIndex(e => e.BranchId, "IX_ProductBranchPrices_BranchId");
-
-            entity.HasIndex(e => new { e.ProductId, e.BranchId }, "UQ_ProductBranchPrices_ProductBranch").IsUnique();
-
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_ProductBranchPrices_Id");
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProductBranchPrices_CreatedAt");
-            entity.Property(e => e.Price).HasColumnType("decimal(10, 2)");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.ProductBranchPrices)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ProductBranchPrices_Branches");
-
-            entity.HasOne(d => d.Product).WithMany(p => p.ProductBranchPrices)
-                .HasForeignKey(d => d.ProductId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ProductBranchPrices_Products");
-
-            entity.HasOne(d => d.Tenant).WithMany(p => p.ProductBranchPrices)
-                .HasForeignKey(d => d.TenantId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ProductBranchPrices_Tenants");
-        });
-
-        modelBuilder.Entity<ProductBranch>(entity =>
-        {
-            entity.HasIndex(e => e.BranchId, "IX_ProductBranches_BranchId");
-
-            entity.HasIndex(e => new { e.ProductId, e.BranchId }, "UQ_ProductBranches_ProductBranch").IsUnique();
-
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_ProductBranches_Id");
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProductBranches_CreatedAt");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.ProductBranches)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ProductBranches_Branches");
-
-            entity.HasOne(d => d.Product).WithMany(p => p.ProductBranches)
-                .HasForeignKey(d => d.ProductId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ProductBranches_Products");
-
-            entity.HasOne(d => d.Tenant).WithMany(p => p.ProductBranches)
-                .HasForeignKey(d => d.TenantId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ProductBranches_Tenants");
-        });
-
-        modelBuilder.Entity<StockTransfer>(entity =>
-        {
-            entity.HasIndex(e => new { e.FromBranchId, e.CreatedAt }, "IX_StockTransfers_FromBranch").IsDescending(false, true);
-
-            entity.HasIndex(e => new { e.ToBranchId, e.CreatedAt }, "IX_StockTransfers_ToBranch").IsDescending(false, true);
-
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_StockTransfers_Id");
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_StockTransfers_CreatedAt");
-            entity.Property(e => e.Notes).HasMaxLength(500);
-
-            entity.HasOne(d => d.CreatedByNavigation).WithMany()
-                .HasForeignKey(d => d.CreatedBy)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockTransfers_CreatedBy");
-
-            entity.HasOne(d => d.FromBranch).WithMany()
-                .HasForeignKey(d => d.FromBranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockTransfers_FromBranch");
-
-            entity.HasOne(d => d.ToBranch).WithMany()
-                .HasForeignKey(d => d.ToBranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockTransfers_ToBranch");
-
-            entity.HasOne(d => d.Tenant).WithMany()
-                .HasForeignKey(d => d.TenantId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockTransfers_Tenants");
-        });
-
-        modelBuilder.Entity<StockTransferLine>(entity =>
-        {
-            entity.HasIndex(e => e.TransferId, "IX_StockTransferLines_TransferId");
-
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_StockTransferLines_Id");
-            entity.Property(e => e.Quantity).HasColumnType("decimal(18, 3)");
-            entity.Property(e => e.UnitCost).HasColumnType("decimal(18, 6)");
-
-            entity.HasOne(d => d.Item).WithMany()
-                .HasForeignKey(d => d.ItemId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockTransferLines_Items");
-
-            entity.HasOne(d => d.Tenant).WithMany()
-                .HasForeignKey(d => d.TenantId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockTransferLines_Tenants");
-
-            entity.HasOne(d => d.Transfer).WithMany(p => p.StockTransferLines)
-                .HasForeignKey(d => d.TransferId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockTransferLines_Transfers");
+                .HasConstraintName("FK_CatalogChangeLog_Tenants");
         });
 
         modelBuilder.Entity<Conversation>(entity =>
@@ -632,6 +482,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.Note).HasMaxLength(200);
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_Expenses_TenantId");
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.Expenses)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Expenses_Branches");
+
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.ExpenseCreatedByNavigations)
                 .HasForeignKey(d => d.CreatedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -645,11 +500,6 @@ public partial class WTFDbContext : DbContext
             entity.HasOne(d => d.UpdatedByNavigation).WithMany(p => p.ExpenseUpdatedByNavigations)
                 .HasForeignKey(d => d.UpdatedBy)
                 .HasConstraintName("FK_Expenses_UpdatedBy");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.Expenses)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_Expenses_Branches");
         });
 
         modelBuilder.Entity<FixedBundlePromotion>(entity =>
@@ -812,6 +662,38 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ItemAlertRecipients_Users");
+        });
+
+        modelBuilder.Entity<ItemBranchStock>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK_ItemBranchStock");
+
+            entity.HasIndex(e => e.BranchId, "IX_ItemBranchStock_BranchId");
+
+            entity.HasIndex(e => new { e.ItemId, e.BranchId }, "UQ_ItemBranchStock_ItemBranch").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_ItemBranchStock_Id");
+            entity.Property(e => e.CostPrice).HasColumnType("decimal(18, 6)");
+            entity.Property(e => e.CriticalQuantity).HasColumnType("decimal(18, 3)");
+            entity.Property(e => e.CurrentQuantity).HasColumnType("decimal(18, 3)");
+            entity.Property(e => e.ParLevel).HasColumnType("decimal(18, 3)");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ItemBranchStock_UpdatedAt");
+            entity.Property(e => e.WarningQuantity).HasColumnType("decimal(18, 3)");
+
+            entity.HasOne(d => d.Branch).WithMany(p => p.ItemBranchStocks)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ItemBranchStock_Branches");
+
+            entity.HasOne(d => d.Item).WithMany(p => p.ItemBranchStocks)
+                .HasForeignKey(d => d.ItemId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ItemBranchStock_Items");
+
+            entity.HasOne(d => d.Tenant).WithMany(p => p.ItemBranchStocks)
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ItemBranchStock_Tenants");
         });
 
         modelBuilder.Entity<ItemPriceHistory>(entity =>
@@ -1070,13 +952,11 @@ public partial class WTFDbContext : DbContext
 
             entity.HasIndex(e => e.CustomerId, "IX_Orders_CustomerId");
 
+            entity.HasIndex(e => new { e.TenantId, e.KitchenStatus }, "IX_Orders_Kitchen").HasFilter("([KitchenStatus]<(3))");
+
             entity.HasIndex(e => e.OrderLinkId, "IX_Orders_OrderLinkId");
 
             entity.HasIndex(e => e.StatusId, "IX_Orders_StatusId");
-
-            entity.HasIndex(e => new { e.TenantId, e.KitchenStatus }, "IX_Orders_Kitchen")
-                .HasFilter("([KitchenStatus]<(3))")
-                .IncludeProperties(e => e.CreatedAt);
 
             entity.HasIndex(e => e.TenantId, "IX_Orders_TenantId");
 
@@ -1112,6 +992,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.Tips).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.UpdatedAt).HasColumnType("datetime");
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.Orders)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Orders_Branches");
+
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.OrderCreatedByNavigations)
                 .HasForeignKey(d => d.CreatedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -1142,11 +1027,6 @@ public partial class WTFDbContext : DbContext
             entity.HasOne(d => d.UpdatedByNavigation).WithMany(p => p.OrderUpdatedByNavigations)
                 .HasForeignKey(d => d.UpdatedBy)
                 .HasConstraintName("FK_Orders_UpdatedBy");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.Orders)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_Orders_Branches");
         });
 
         modelBuilder.Entity<OrderBundlePromotion>(entity =>
@@ -1260,29 +1140,6 @@ public partial class WTFDbContext : DbContext
                 .HasConstraintName("FK_OrderReviewReasons_Tenants");
         });
 
-        modelBuilder.Entity<CatalogChangeLog>(entity =>
-        {
-            entity.ToTable("CatalogChangeLog");
-
-            entity.HasIndex(e => new { e.TenantId, e.EntityType, e.EntityId, e.EffectiveFrom }, "IX_CatalogChangeLog_TenantId_EntityType_EntityId_EffectiveFrom");
-
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_CatalogChangeLog_Id");
-            entity.Property(e => e.CreatedAt)
-                .HasDefaultValueSql("(getutcdate())", "DF_CatalogChangeLog_CreatedAt")
-                .HasColumnType("datetime2(7)");
-            entity.Property(e => e.EffectiveFrom).HasColumnType("datetime2(7)");
-            entity.Property(e => e.EntityType).HasMaxLength(40);
-            entity.Property(e => e.Field).HasMaxLength(100);
-            entity.Property(e => e.NewValue).HasMaxLength(2000);
-            entity.Property(e => e.OldValue).HasMaxLength(2000);
-            entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_CatalogChangeLog_TenantId");
-
-            entity.HasOne(d => d.Tenant).WithMany(p => p.CatalogChangeLogs)
-                .HasForeignKey(d => d.TenantId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_CatalogChangeLog_Tenants");
-        });
-
         modelBuilder.Entity<OrderSeniorPwdDiscount>(entity =>
         {
             entity.HasIndex(e => e.BranchId, "IX_OrderSeniorPwdDiscounts_BranchId");
@@ -1300,6 +1157,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_OrderSeniorPwdDiscounts_TenantId");
             entity.Property(e => e.VatExemptAmount).HasColumnType("decimal(10, 2)");
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.OrderSeniorPwdDiscounts)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OrderSeniorPwdDiscounts_Branches");
+
             entity.HasOne(d => d.Order).WithMany(p => p.OrderSeniorPwdDiscounts)
                 .HasForeignKey(d => d.OrderId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -1314,11 +1176,6 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_OrderSeniorPwdDiscounts_Tenants");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.OrderSeniorPwdDiscounts)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_OrderSeniorPwdDiscounts_Branches");
         });
 
         modelBuilder.Entity<PaymentMethod>(entity =>
@@ -1488,6 +1345,57 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey<ProductAddOnPriceOverride>(d => new { d.ProductId, d.AddOnId })
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ProductAddOnPriceOverrides_ProductAddOn");
+        });
+
+        modelBuilder.Entity<ProductBranch>(entity =>
+        {
+            entity.HasIndex(e => e.BranchId, "IX_ProductBranches_BranchId");
+
+            entity.HasIndex(e => new { e.ProductId, e.BranchId }, "UQ_ProductBranches_ProductBranch").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_ProductBranches_Id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProductBranches_CreatedAt");
+
+            entity.HasOne(d => d.Branch).WithMany(p => p.ProductBranches)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProductBranches_Branches");
+
+            entity.HasOne(d => d.Product).WithMany(p => p.ProductBranches)
+                .HasForeignKey(d => d.ProductId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProductBranches_Products");
+
+            entity.HasOne(d => d.Tenant).WithMany(p => p.ProductBranches)
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProductBranches_Tenants");
+        });
+
+        modelBuilder.Entity<ProductBranchPrice>(entity =>
+        {
+            entity.HasIndex(e => e.BranchId, "IX_ProductBranchPrices_BranchId");
+
+            entity.HasIndex(e => new { e.ProductId, e.BranchId }, "UQ_ProductBranchPrices_ProductBranch").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_ProductBranchPrices_Id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProductBranchPrices_CreatedAt");
+            entity.Property(e => e.Price).HasColumnType("decimal(10, 2)");
+
+            entity.HasOne(d => d.Branch).WithMany(p => p.ProductBranchPrices)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProductBranchPrices_Branches");
+
+            entity.HasOne(d => d.Product).WithMany(p => p.ProductBranchPrices)
+                .HasForeignKey(d => d.ProductId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProductBranchPrices_Products");
+
+            entity.HasOne(d => d.Tenant).WithMany(p => p.ProductBranchPrices)
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProductBranchPrices_Tenants");
         });
 
         modelBuilder.Entity<ProductCategory>(entity =>
@@ -1745,6 +1653,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.Status).HasDefaultValue((byte)1, "DF_PurchaseOrders_Status");
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_PurchaseOrders_TenantId");
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.PurchaseOrders)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_PurchaseOrders_Branches");
+
             entity.HasOne(d => d.ClosedByNavigation).WithMany(p => p.PurchaseOrderClosedByNavigations)
                 .HasForeignKey(d => d.ClosedBy)
                 .HasConstraintName("FK_PurchaseOrders_ClosedBy");
@@ -1767,11 +1680,6 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_PurchaseOrders_Tenants");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.PurchaseOrders)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_PurchaseOrders_Branches");
         });
 
         modelBuilder.Entity<PurchaseOrderLine>(entity =>
@@ -1877,9 +1785,9 @@ public partial class WTFDbContext : DbContext
 
         modelBuilder.Entity<ShortLink>(entity =>
         {
-            entity.HasIndex(e => e.BranchId, "IX_ShortLinks_BranchId");
-
             entity.HasIndex(e => e.Token, "IX_ShortLinks").IsUnique();
+
+            entity.HasIndex(e => e.BranchId, "IX_ShortLinks_BranchId");
 
             entity.HasIndex(e => e.CreatedBy, "IX_ShortLinks_CreatedBy");
 
@@ -1894,6 +1802,11 @@ public partial class WTFDbContext : DbContext
                 .HasMaxLength(64)
                 .IsUnicode(false);
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.ShortLinks)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ShortLinks_Branches");
+
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.ShortLinks)
                 .HasForeignKey(d => d.CreatedBy)
                 .HasConstraintName("FK_ShortLinks_CreatedBy");
@@ -1902,11 +1815,6 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ShortLinks_Tenants");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.ShortLinks)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ShortLinks_Branches");
         });
 
         modelBuilder.Entity<Status>(entity =>
@@ -1929,6 +1837,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.Status).HasDefaultValue((byte)1, "DF_StockCounts_Status");
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_StockCounts_TenantId");
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.StockCounts)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockCounts_Branches");
+
             entity.HasOne(d => d.CancelledByNavigation).WithMany(p => p.StockCountCancelledByNavigations)
                 .HasForeignKey(d => d.CancelledBy)
                 .HasConstraintName("FK_StockCounts_CancelledBy");
@@ -1946,11 +1859,6 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_StockCounts_Tenants");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.StockCounts)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockCounts_Branches");
         });
 
         modelBuilder.Entity<StockCountLine>(entity =>
@@ -2003,6 +1911,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_StockMovements_TenantId");
             entity.Property(e => e.UnitCost).HasColumnType("decimal(18, 6)");
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.StockMovements)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockMovements_Branches");
+
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.StockMovements)
                 .HasForeignKey(d => d.CreatedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -2021,11 +1934,6 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_StockMovements_Tenants");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.StockMovements)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockMovements_Branches");
         });
 
         modelBuilder.Entity<StockReceipt>(entity =>
@@ -2049,6 +1957,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.Note).HasMaxLength(500);
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_StockReceipts_TenantId");
 
+            entity.HasOne(d => d.Branch).WithMany(p => p.StockReceipts)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockReceipts_Branches");
+
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.StockReceipts)
                 .HasForeignKey(d => d.CreatedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -2067,11 +1980,6 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_StockReceipts_Tenants");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.StockReceipts)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockReceipts_Branches");
         });
 
         modelBuilder.Entity<StockReceiptLine>(entity =>
@@ -2105,6 +2013,61 @@ public partial class WTFDbContext : DbContext
                 .HasConstraintName("FK_StockReceiptLines_Tenants");
         });
 
+        modelBuilder.Entity<StockTransfer>(entity =>
+        {
+            entity.HasIndex(e => new { e.FromBranchId, e.CreatedAt }, "IX_StockTransfers_FromBranch").IsDescending(false, true);
+
+            entity.HasIndex(e => new { e.ToBranchId, e.CreatedAt }, "IX_StockTransfers_ToBranch").IsDescending(false, true);
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_StockTransfers_Id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_StockTransfers_CreatedAt");
+            entity.Property(e => e.Notes).HasMaxLength(500);
+
+            entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.StockTransfers)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockTransfers_CreatedBy");
+
+            entity.HasOne(d => d.FromBranch).WithMany(p => p.StockTransferFromBranches)
+                .HasForeignKey(d => d.FromBranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockTransfers_FromBranch");
+
+            entity.HasOne(d => d.Tenant).WithMany(p => p.StockTransfers)
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockTransfers_Tenants");
+
+            entity.HasOne(d => d.ToBranch).WithMany(p => p.StockTransferToBranches)
+                .HasForeignKey(d => d.ToBranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockTransfers_ToBranch");
+        });
+
+        modelBuilder.Entity<StockTransferLine>(entity =>
+        {
+            entity.HasIndex(e => e.TransferId, "IX_StockTransferLines_TransferId");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_StockTransferLines_Id");
+            entity.Property(e => e.Quantity).HasColumnType("decimal(18, 3)");
+            entity.Property(e => e.UnitCost).HasColumnType("decimal(18, 6)");
+
+            entity.HasOne(d => d.Item).WithMany(p => p.StockTransferLines)
+                .HasForeignKey(d => d.ItemId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockTransferLines_Items");
+
+            entity.HasOne(d => d.Tenant).WithMany(p => p.StockTransferLines)
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockTransferLines_Tenants");
+
+            entity.HasOne(d => d.Transfer).WithMany(p => p.StockTransferLines)
+                .HasForeignKey(d => d.TransferId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockTransferLines_Transfers");
+        });
+
         modelBuilder.Entity<StockWaste>(entity =>
         {
             entity.HasIndex(e => e.BranchId, "IX_StockWastes_BranchId");
@@ -2129,6 +2092,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.Source).HasDefaultValue((byte)1, "DF_StockWastes_Source");
             entity.Property(e => e.Status).HasDefaultValue((byte)1, "DF_StockWastes_Status");
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_StockWastes_TenantId");
+
+            entity.HasOne(d => d.Branch).WithMany(p => p.StockWastes)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_StockWastes_Branches");
 
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.StockWasteCreatedByNavigations)
                 .HasForeignKey(d => d.CreatedBy)
@@ -2166,11 +2134,6 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.WasteReasonId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_StockWastes_WasteReasons");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.StockWastes)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_StockWastes_Branches");
         });
 
         modelBuilder.Entity<Supplier>(entity =>
@@ -2267,8 +2230,8 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.CurrencySymbol)
                 .HasMaxLength(8)
                 .HasDefaultValueSql("(nchar((8369)))", "DF_TenantSettings_CurrencySymbol");
-            entity.Property(e => e.KitchenAlertsEnabled).HasDefaultValue(true, "DF_TenantSettings_KitchenAlertsEnabled");
             entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.KitchenAlertsEnabled).HasDefaultValue(true, "DF_TenantSettings_KitchenAlertsEnabled");
             entity.Property(e => e.LogoUrl)
                 .HasMaxLength(500)
                 .IsUnicode(false);
@@ -2329,6 +2292,48 @@ public partial class WTFDbContext : DbContext
                 .IsUnicode(false);
         });
 
+        modelBuilder.Entity<UnsyncedOrder>(entity =>
+        {
+            entity.HasIndex(e => e.BranchId, "IX_UnsyncedOrders_BranchId");
+
+            entity.HasIndex(e => new { e.TenantId, e.StatusId, e.ReceivedAt }, "IX_UnsyncedOrders_TenantId_StatusId_ReceivedAt");
+
+            entity.HasIndex(e => new { e.TenantId, e.OfflineLocalId }, "UX_UnsyncedOrders_TenantId_OfflineLocalId").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_UnsyncedOrders_Id");
+            entity.Property(e => e.DiscardReason).HasMaxLength(500);
+            entity.Property(e => e.ErrorCode).HasMaxLength(40);
+            entity.Property(e => e.ErrorText).HasMaxLength(500);
+            entity.Property(e => e.OfflineLocalId).HasMaxLength(40);
+            entity.Property(e => e.QuotedTotal).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.ReceivedAt).HasDefaultValueSql("(getutcdate())", "DF_UnsyncedOrders_ReceivedAt");
+            entity.Property(e => e.StatusId).HasDefaultValue((byte)1, "DF_UnsyncedOrders_StatusId");
+            entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_UnsyncedOrders_TenantId");
+
+            entity.HasOne(d => d.Branch).WithMany(p => p.UnsyncedOrders)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UnsyncedOrders_Branches");
+
+            entity.HasOne(d => d.CashierUser).WithMany(p => p.UnsyncedOrderCashierUsers)
+                .HasForeignKey(d => d.CashierUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UnsyncedOrders_Cashier");
+
+            entity.HasOne(d => d.ResolvedByNavigation).WithMany(p => p.UnsyncedOrderResolvedByNavigations)
+                .HasForeignKey(d => d.ResolvedBy)
+                .HasConstraintName("FK_UnsyncedOrders_ResolvedBy");
+
+            entity.HasOne(d => d.ResultingOrder).WithMany(p => p.UnsyncedOrders)
+                .HasForeignKey(d => d.ResultingOrderId)
+                .HasConstraintName("FK_UnsyncedOrders_ResultingOrder");
+
+            entity.HasOne(d => d.Tenant).WithMany(p => p.UnsyncedOrders)
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UnsyncedOrders_Tenants");
+        });
+
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasIndex(e => e.CreatedBy, "IX_Users_CreatedBy");
@@ -2360,6 +2365,10 @@ public partial class WTFDbContext : DbContext
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Users_CreatedBy");
 
+            entity.HasOne(d => d.DefaultBranch).WithMany(p => p.Users)
+                .HasForeignKey(d => d.DefaultBranchId)
+                .HasConstraintName("FK_Users_DefaultBranch");
+
             entity.HasOne(d => d.Role).WithMany(p => p.Users)
                 .HasForeignKey(d => d.RoleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -2373,10 +2382,25 @@ public partial class WTFDbContext : DbContext
             entity.HasOne(d => d.UpdatedByNavigation).WithMany(p => p.InverseUpdatedByNavigation)
                 .HasForeignKey(d => d.UpdatedBy)
                 .HasConstraintName("FK_Users_UpdatedBy");
+        });
 
-            entity.HasOne(d => d.DefaultBranch).WithMany(p => p.Users)
-                .HasForeignKey(d => d.DefaultBranchId)
-                .HasConstraintName("FK_Users_DefaultBranch");
+        modelBuilder.Entity<UserBranch>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.BranchId });
+
+            entity.HasIndex(e => e.BranchId, "IX_UserBranches_BranchId");
+
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_UserBranches_CreatedAt");
+
+            entity.HasOne(d => d.Branch).WithMany(p => p.UserBranches)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserBranches_Branches");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserBranches)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserBranches_Users");
         });
 
         modelBuilder.Entity<UserImage>(entity =>
@@ -2403,6 +2427,26 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey<UserImage>(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_UserImage_Users");
+        });
+
+        modelBuilder.Entity<UserNotificationMute>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.GroupKey });
+
+            entity.Property(e => e.GroupKey)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_UserNotificationMutes_CreatedAt");
+
+            entity.HasOne(d => d.Tenant).WithMany(p => p.UserNotificationMutes)
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserNotificationMutes_Tenants");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserNotificationMutes)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserNotificationMutes_Users");
         });
 
         modelBuilder.Entity<UserRole>(entity =>
@@ -2448,48 +2492,6 @@ public partial class WTFDbContext : DbContext
         });
         modelBuilder.HasSequence("OrderNumberSeq");
         modelBuilder.HasSequence<int>("UserRoleIdSeq").StartsAt(100L);
-
-        modelBuilder.Entity<UnsyncedOrder>(entity =>
-        {
-            entity.HasIndex(e => e.BranchId, "IX_UnsyncedOrders_BranchId");
-
-            entity.HasIndex(e => new { e.TenantId, e.StatusId, e.ReceivedAt }, "IX_UnsyncedOrders_TenantId_StatusId_ReceivedAt");
-
-            entity.HasIndex(e => new { e.TenantId, e.OfflineLocalId }, "UX_UnsyncedOrders_TenantId_OfflineLocalId").IsUnique();
-
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_UnsyncedOrders_Id");
-            entity.Property(e => e.DiscardReason).HasMaxLength(500);
-            entity.Property(e => e.ErrorCode).HasMaxLength(40);
-            entity.Property(e => e.ErrorText).HasMaxLength(500);
-            entity.Property(e => e.OfflineLocalId).HasMaxLength(40);
-            entity.Property(e => e.QuotedTotal).HasColumnType("decimal(18, 2)");
-            entity.Property(e => e.ReceivedAt).HasDefaultValueSql("(getutcdate())", "DF_UnsyncedOrders_ReceivedAt");
-            entity.Property(e => e.StatusId).HasDefaultValue((byte)1, "DF_UnsyncedOrders_StatusId");
-            entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_UnsyncedOrders_TenantId");
-
-            entity.HasOne(d => d.Branch).WithMany(p => p.UnsyncedOrders)
-                .HasForeignKey(d => d.BranchId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_UnsyncedOrders_Branches");
-
-            entity.HasOne(d => d.CashierUser).WithMany(p => p.UnsyncedOrderCashierUsers)
-                .HasForeignKey(d => d.CashierUserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_UnsyncedOrders_Cashier");
-
-            entity.HasOne(d => d.ResolvedByNavigation).WithMany(p => p.UnsyncedOrderResolvedByNavigations)
-                .HasForeignKey(d => d.ResolvedBy)
-                .HasConstraintName("FK_UnsyncedOrders_ResolvedBy");
-
-            entity.HasOne(d => d.ResultingOrder).WithMany(p => p.UnsyncedOrders)
-                .HasForeignKey(d => d.ResultingOrderId)
-                .HasConstraintName("FK_UnsyncedOrders_ResultingOrder");
-
-            entity.HasOne(d => d.Tenant).WithMany(p => p.UnsyncedOrders)
-                .HasForeignKey(d => d.TenantId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_UnsyncedOrders_Tenants");
-        });
 
         OnModelCreatingPartial(modelBuilder);
     }

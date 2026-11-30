@@ -1,4 +1,7 @@
-﻿namespace WTF.Domain.Entities;
+﻿using System;
+using System.Collections.Generic;
+
+namespace WTF.Domain.Entities;
 
 public partial class Tenant
 {
@@ -19,6 +22,8 @@ public partial class Tenant
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
 
     public virtual ICollection<Branch> Branches { get; set; } = new List<Branch>();
+
+    public virtual ICollection<CatalogChangeLog> CatalogChangeLogs { get; set; } = new List<CatalogChangeLog>();
 
     public virtual ICollection<ConversationMessage> ConversationMessages { get; set; } = new List<ConversationMessage>();
 
@@ -44,6 +49,8 @@ public partial class Tenant
 
     public virtual ICollection<ItemAlertRecipient> ItemAlertRecipients { get; set; } = new List<ItemAlertRecipient>();
 
+    public virtual ICollection<ItemBranchStock> ItemBranchStocks { get; set; } = new List<ItemBranchStock>();
+
     public virtual ICollection<ItemPriceHistory> ItemPriceHistories { get; set; } = new List<ItemPriceHistory>();
 
     public virtual ICollection<ItemSupplierPriceHistory> ItemSupplierPriceHistories { get; set; } = new List<ItemSupplierPriceHistory>();
@@ -62,15 +69,13 @@ public partial class Tenant
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
-    public virtual ICollection<CatalogChangeLog> CatalogChangeLogs { get; set; } = new List<CatalogChangeLog>();
+    public virtual OfflineSyncPolicy? OfflineSyncPolicy { get; set; }
 
     public virtual ICollection<OrderBundlePromotion> OrderBundlePromotions { get; set; } = new List<OrderBundlePromotion>();
 
     public virtual ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
 
     public virtual ICollection<OrderReviewReason> OrderReviewReasons { get; set; } = new List<OrderReviewReason>();
-
-    public virtual OfflineSyncPolicy? OfflineSyncPolicy { get; set; }
 
     public virtual ICollection<OrderSeniorPwdDiscount> OrderSeniorPwdDiscounts { get; set; } = new List<OrderSeniorPwdDiscount>();
 
@@ -122,6 +127,10 @@ public partial class Tenant
 
     public virtual ICollection<StockReceipt> StockReceipts { get; set; } = new List<StockReceipt>();
 
+    public virtual ICollection<StockTransferLine> StockTransferLines { get; set; } = new List<StockTransferLine>();
+
+    public virtual ICollection<StockTransfer> StockTransfers { get; set; } = new List<StockTransfer>();
+
     public virtual ICollection<StockWaste> StockWastes { get; set; } = new List<StockWaste>();
 
     public virtual ICollection<Supplier> Suppliers { get; set; } = new List<Supplier>();
@@ -134,13 +143,15 @@ public partial class Tenant
 
     public virtual TenantSubscription? TenantSubscription { get; set; }
 
+    public virtual ICollection<UnsyncedOrder> UnsyncedOrders { get; set; } = new List<UnsyncedOrder>();
+
     public virtual ICollection<UserImage> UserImages { get; set; } = new List<UserImage>();
+
+    public virtual ICollection<UserNotificationMute> UserNotificationMutes { get; set; } = new List<UserNotificationMute>();
 
     public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
 
     public virtual ICollection<User> Users { get; set; } = new List<User>();
 
     public virtual ICollection<WasteReason> WasteReasons { get; set; } = new List<WasteReason>();
-
-    public virtual ICollection<UnsyncedOrder> UnsyncedOrders { get; set; } = new List<UnsyncedOrder>();
 }
