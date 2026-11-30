@@ -272,3 +272,16 @@ Choices made while building, each the recommended option:
 - Muting stops device pushes only; bell rows are still saved. Subscription and offline-orders groups cannot be muted.
 - No new kitchen kinds in the bell inbox.
 - A persistent inline banner shows the device state (the shared alert component auto-dismisses).
+
+### Bell rows for every push (added 30 Nov 2026)
+
+Pogi asked that what is pushed is also in the bell, and that tapping the push reads the same row (as Facebook does).
+
+- Every order and kitchen push now also saves one bell row per person who should hear it (kinds `OrderCreated`, `OnlineOrder`,
+  `OrderStatus`, `OrderReady`, `OrderMessage`, `KitchenTicket`, `KitchenChange`, `KitchenStop`). Rows are saved even where no push
+  provider is set up. A muted group keeps its rows and only loses the device push. A rush still shows one row per ticket.
+- The kitchen ticket row has the lines and no price. People holding `kitchen.update` get the ticket row, not the price row (no double).
+- Opening a page reads the rows whose path is that page (`POST /api/notifications/read` with `path`, query ignored), however the
+  person got there: push tap, bell, menu. A new row for the page already open (a ticket on the kitchen board) is read at once.
+- Order rows older than 14 days are deleted when a new one is saved for the same person.
+- Staging seed adds bell rows for the new kitchen tickets and the ready order.

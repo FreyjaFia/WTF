@@ -32,6 +32,9 @@ public static class NotificationGroups
     public static string? ForKind(string kind) => kind switch
     {
         NotificationKinds.StockAlert or NotificationKinds.WasteReview => Stock,
+        NotificationKinds.OrderCreated or NotificationKinds.OnlineOrder or NotificationKinds.OrderStatus or NotificationKinds.OrderReady => Orders,
+        NotificationKinds.OrderMessage => Chat,
+        NotificationKinds.KitchenTicket or NotificationKinds.KitchenChange or NotificationKinds.KitchenStop => Kitchen,
         _ => null
     };
 }

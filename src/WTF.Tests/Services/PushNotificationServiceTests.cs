@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -5,6 +6,7 @@ using WTF.Api.Common.Auth;
 using WTF.Api.Features.Kitchen;
 using WTF.Api.Features.Notifications;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Hubs;
 using WTF.Api.Services;
 using WTF.Domain.Entities;
 using WTF.Tests.Infrastructure;
@@ -35,7 +37,7 @@ public class PushNotificationServiceTests
     }
 
     private PushNotificationService Service() =>
-        new(TestDb.Create(_dbName), _fcm, _huawei, new NotificationAudience(TestDb.Create(_dbName)), new KitchenTicketBursts(TimeProvider.System), NullLogger<PushNotificationService>.Instance);
+        new(TestDb.Create(_dbName), _fcm, _huawei, new NotificationAudience(TestDb.Create(_dbName)), new KitchenTicketBursts(TimeProvider.System), Substitute.For<IHubContext<NotificationHub>>(), NullLogger<PushNotificationService>.Instance);
 
     private Guid AddUser(int roleId = 1, bool active = true, Guid? id = null)
     {

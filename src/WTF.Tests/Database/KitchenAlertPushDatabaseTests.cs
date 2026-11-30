@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -8,6 +9,7 @@ using WTF.Api.Features.Notifications;
 using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Hubs;
 using WTF.Api.Services;
 using WTF.Calculations.Kitchen;
 using WTF.Domain.Data;
@@ -98,7 +100,7 @@ public class KitchenAlertPushDatabaseTests
     {
         var huawei = Substitute.For<IHuaweiPushClient>();
         huawei.IsConfigured.Returns(false);
-        return new PushNotificationService(db, w.Fcm, huawei, new NotificationAudience(db), w.Bursts, NullLogger<PushNotificationService>.Instance);
+        return new PushNotificationService(db, w.Fcm, huawei, new NotificationAudience(db), w.Bursts, Substitute.For<IHubContext<NotificationHub>>(), NullLogger<PushNotificationService>.Instance);
     }
 
     private static async Task<Order> PlaceAsync(World w, params OrderItemRequestDto[] lines)
@@ -259,6 +261,27 @@ public class KitchenAlertPushDatabaseTests
 
         w.SentTo(w.Kitchen).ShouldBeEmpty();
         w.SentTo(w.Manager).Count.ShouldBe(1);
+    }
+
+    [SqlFact]
+    public async Task AMutedGroup_KeepsTheBellRow_AndEveryPushedAlertLeavesOne()
+    {
+        var w = await SeedAsync();
+        await using var _ = w.Database;
+        await using (var db = w.Database.CreateContext())
+        {
+            db.UserNotificationMutes.Add(new UserNotificationMute { UserId = w.Kitchen.Id, GroupKey = NotificationGroups.Kitchen, TenantId = TenantDefaults.DefaultTenantId });
+            await db.SaveChangesAsync();
+        }
+
+        var order = await PlaceAsync(w, Line(w.Latte));
+        await TicketAsync(w, order, w.Cashier.Id);
+
+        w.SentTo(w.Kitchen).ShouldBeEmpty();
+        await using var read = w.Database.CreateContext();
+        var rows = await read.Notifications.AsNoTracking().Where(n => n.SubjectId == order.Id && n.Kind == NotificationKinds.KitchenTicket).ToListAsync();
+        rows.Select(r => r.UserId).ShouldBe([w.Kitchen.Id, w.Manager.Id], ignoreOrder: true);
+        rows.ShouldAllBe(r => r.Path == "/kitchen" && r.ReadAt == null && !r.Body.Contains("PHP"));
     }
 
     [SqlFact]

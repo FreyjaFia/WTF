@@ -911,6 +911,55 @@ async Task SeedMainShopAsync()
         }
 
         added.Add($"{kitchenSpecs.Count} kitchen board orders (new, preparing, ready, changed, cancelled, served, left over)");
+
+        // What the bell shows after a busy hour: the new tickets for the board and the order that is ready for the counter.
+        var kitchenUser = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username == "kitchen");
+        var board = await db.Orders.IgnoreQueryFilters().AsNoTracking()
+            .Where(o => o.TenantId == shopId && o.KitchenStatus != null && o.StatusId != (int)OrderStatusEnum.Cancelled)
+            .Select(o => new { o.Id, o.OrderNumber, o.KitchenStatus, o.CreatedAt })
+            .ToListAsync();
+        var bell = new List<Notification>();
+        foreach (var ticket in board.Where(o => o.KitchenStatus == (byte)KitchenState.New).OrderByDescending(o => o.CreatedAt).Take(2))
+        {
+            var lines = await db.OrderItems.IgnoreQueryFilters().AsNoTracking().Include(i => i.Product)
+                .Where(i => i.OrderId == ticket.Id).OrderBy(i => i.SortOrder).Select(i => $"{i.Quantity}x {i.Product.Name}").ToListAsync();
+            foreach (var person in new[] { kitchenUser, manager, owner }.Where(u => u is not null).DistinctBy(u => u!.Id))
+            {
+                bell.Add(new Notification
+                {
+                    UserId = person!.Id,
+                    Kind = "KitchenTicket",
+                    Severity = 0,
+                    Title = KitchenAlertRules.TicketTitle($"#{ticket.OrderNumber}"),
+                    Body = string.Join(", ", lines),
+                    Path = "/kitchen",
+                    SubjectId = ticket.Id,
+                    CreatedAt = ticket.CreatedAt
+                });
+            }
+        }
+
+        foreach (var ready in board.Where(o => o.KitchenStatus == (byte)KitchenState.Ready).Take(1))
+        {
+            bell.Add(new Notification
+            {
+                UserId = cashier.Id,
+                Kind = "OrderReady",
+                Severity = 0,
+                Title = KitchenAlertRules.ReadyTitle($"#{ready.OrderNumber}"),
+                Body = KitchenAlertRules.ReadyBody(null, $"#{ready.OrderNumber}"),
+                Path = $"/orders/details/{ready.Id}",
+                SubjectId = ready.Id,
+                CreatedAt = DateTime.UtcNow.AddMinutes(-3)
+            });
+        }
+
+        if (bell.Count > 0)
+        {
+            db.Notifications.AddRange(bell);
+            await db.SaveChangesAsync();
+            added.Add($"{bell.Count} bell rows for the new kitchen tickets and the ready order");
+        }
     }
 
     // Stock levels and costs that differ by branch: BGC is the busy one with a higher bar and a dearer supplier, Quezon City is small.

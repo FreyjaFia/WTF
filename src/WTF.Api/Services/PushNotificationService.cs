@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.Kitchen;
 using WTF.Api.Features.Notifications;
 using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Hubs;
 using WTF.Calculations.Kitchen;
 using WTF.Calculations.Subscriptions;
 using WTF.Domain.Data;
@@ -89,9 +91,11 @@ public sealed class PushNotificationService(
     IHuaweiPushClient huaweiClient,
     INotificationAudience audience,
     KitchenTicketBursts bursts,
+    IHubContext<NotificationHub> hub,
     ILogger<PushNotificationService> logger) : IPushNotificationService
 {
     private const string PlatformHuawei = "huawei";
+    private const int RetentionDays = 14;
 
     public async Task SendOrderCreatedAsync(
         Order order,
@@ -113,7 +117,8 @@ public sealed class PushNotificationService(
             data,
             $"order {order.Id}",
             cancellationToken,
-            skipKitchenStaff: order.KitchenStatus is not null);
+            skipKitchenStaff: order.KitchenStatus is not null,
+            bell: new BellRow(NotificationKinds.OrderCreated, order.Id));
     }
 
     public async Task SendLinkOrderCreatedAsync(
@@ -152,7 +157,8 @@ public sealed class PushNotificationService(
             seesPrices => ("New online order", seesPrices ? priced : plain),
             data,
             $"order {order.Id}",
-            cancellationToken);
+            cancellationToken,
+            bell: new BellRow(NotificationKinds.OnlineOrder, order.Id));
     }
 
     public async Task SendOrderMessageAsync(
@@ -179,7 +185,8 @@ public sealed class PushNotificationService(
             _ => ($"New message on order {label}", $"{who}: {preview}"),
             data,
             $"order {order.Id}",
-            cancellationToken);
+            cancellationToken,
+            bell: new BellRow(NotificationKinds.OrderMessage, order.Id));
     }
 
     public async Task SendOrderStatusChangedAsync(
@@ -214,7 +221,8 @@ public sealed class PushNotificationService(
             priced => ($"Order {statusLabel}", priced ? $"Order {label} • PHP {totalAmount:N2}" : $"Order {label}"),
             data,
             $"order {order.Id}",
-            cancellationToken);
+            cancellationToken,
+            bell: new BellRow(NotificationKinds.OrderStatus, order.Id));
     }
 
     public async Task SendNotificationAsync(
@@ -275,6 +283,17 @@ public sealed class PushNotificationService(
 
             string title;
             string body;
+            string ticketTitle;
+            string ticketBody;
+            var items = await db.OrderItems
+                .AsNoTracking()
+                .Include(i => i.Product)
+                .Where(i => i.OrderId == order.Id)
+                .OrderBy(i => i.SortOrder)
+                .ThenBy(i => i.Id)
+                .ToListAsync(cancellationToken);
+            ticketTitle = KitchenAlertRules.TicketTitle(label);
+            ticketBody = KitchenAlertRules.TicketBody(KitchenLineKeys.FromOrderItems(items));
             if (KitchenAlertRules.IsBurst(recent))
             {
                 // A backlog (an offline sync, a rush): one summary per branch replaces the single banners on the device.
@@ -284,15 +303,8 @@ public sealed class PushNotificationService(
             }
             else
             {
-                var items = await db.OrderItems
-                    .AsNoTracking()
-                    .Include(i => i.Product)
-                    .Where(i => i.OrderId == order.Id)
-                    .OrderBy(i => i.SortOrder)
-                    .ThenBy(i => i.Id)
-                    .ToListAsync(cancellationToken);
-                title = KitchenAlertRules.TicketTitle(label);
-                body = KitchenAlertRules.TicketBody(KitchenLineKeys.FromOrderItems(items));
+                title = ticketTitle;
+                body = ticketBody;
             }
 
             await SendToAudienceAsync(
@@ -300,7 +312,8 @@ public sealed class PushNotificationService(
                 _ => (title, body),
                 data,
                 $"kitchen ticket {order.Id}",
-                cancellationToken);
+                cancellationToken,
+                bell: new BellRow(NotificationKinds.KitchenTicket, order.Id, _ => (ticketTitle, ticketBody)));
         }
         catch (Exception ex)
         {
@@ -328,7 +341,8 @@ public sealed class PushNotificationService(
                 _ => (title, body),
                 KitchenData(order, PushTypes.KitchenChange),
                 $"kitchen change {order.Id}",
-                cancellationToken);
+                cancellationToken,
+                bell: new BellRow(NotificationKinds.KitchenChange, order.Id));
         }
         catch (Exception ex)
         {
@@ -358,7 +372,8 @@ public sealed class PushNotificationService(
                 _ => (KitchenAlertRules.StopTitle(label), KitchenAlertRules.StopBody(KitchenAlertRules.FirstName(actorName))),
                 KitchenData(order, PushTypes.KitchenStop),
                 $"kitchen stop {order.Id}",
-                cancellationToken);
+                cancellationToken,
+                bell: new BellRow(NotificationKinds.KitchenStop, order.Id, Severity: NotificationSeverity.Warning));
         }
         catch (Exception ex)
         {
@@ -394,7 +409,8 @@ public sealed class PushNotificationService(
                 _ => (KitchenAlertRules.ReadyTitle(label), KitchenAlertRules.ReadyBody(KitchenAlertRules.FirstName(customerName), label)),
                 data,
                 $"order ready {order.Id}",
-                cancellationToken);
+                cancellationToken,
+                bell: new BellRow(NotificationKinds.OrderReady, order.Id));
         }
         catch (Exception ex)
         {
@@ -440,20 +456,34 @@ public sealed class PushNotificationService(
         Dictionary<string, string> data,
         string subject,
         CancellationToken cancellationToken,
-        bool skipKitchenStaff = false)
+        bool skipKitchenStaff = false,
+        BellRow? bell = null)
     {
+        // Everyone who should hear of it gets a bell row; a muted group only loses the device push.
+        var group = request.MuteGroup;
+        var members = await audience.ForAsync(request with { MuteGroup = null }, cancellationToken);
+        if (skipKitchenStaff && members.Count > 0 && (await KitchenAlertsForBranchAsync(cancellationToken)))
+        {
+            // The kitchen staff get the ticket alert (no price) for the same order, so they are not pinged twice.
+            var kitchenStaff = (await audience.UserIdsAsync(new AudienceRequest("kitchen.update", request.BranchId), cancellationToken)).ToHashSet();
+            members = [.. members.Where(m => !kitchenStaff.Contains(m.UserId))];
+        }
+
+        if (bell is not null)
+        {
+            await SaveBellRowsAsync(members, bell, text, data, cancellationToken);
+        }
+
         if (!fcmClient.IsConfigured && !huaweiClient.IsConfigured)
         {
             logger.LogInformation("Push notifications are not configured. Skipping send.");
             return;
         }
 
-        var members = await audience.ForAsync(request, cancellationToken);
-        if (skipKitchenStaff && members.Count > 0 && (await KitchenAlertsForBranchAsync(cancellationToken)))
+        if (group is not null && members.Count > 0)
         {
-            // The kitchen staff get the ticket alert (no price) for the same order, so they are not pinged twice.
-            var kitchenStaff = (await audience.UserIdsAsync(new AudienceRequest("kitchen.update", request.BranchId), cancellationToken)).ToHashSet();
-            members = [.. members.Where(m => !kitchenStaff.Contains(m.UserId))];
+            var muted = await audience.MutedAsync([.. members.Select(m => m.UserId)], group, cancellationToken);
+            members = [.. members.Where(m => !muted.Contains(m.UserId))];
         }
 
         foreach (var priced in new[] { true, false })
@@ -467,6 +497,65 @@ public sealed class PushNotificationService(
             var tokens = await TokensAsync(ids, cancellationToken);
             var (title, body) = text(priced);
             await DeliverAsync(tokens, title, body, data, subject, cancellationToken);
+        }
+    }
+
+    public sealed record BellRow(
+        string Kind,
+        Guid SubjectId,
+        Func<bool, (string Title, string Body)>? Text = null,
+        byte Severity = NotificationSeverity.Info);
+
+    private async Task SaveBellRowsAsync(
+        List<AudienceMember> members,
+        BellRow bell,
+        Func<bool, (string Title, string Body)> text,
+        Dictionary<string, string> data,
+        CancellationToken cancellationToken)
+    {
+        if (members.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var now = DateTime.UtcNow;
+            data.TryGetValue("path", out var path);
+            foreach (var member in members)
+            {
+                var (title, body) = (bell.Text ?? text)(member.SeesPrices);
+                db.Notifications.Add(new Notification
+                {
+                    UserId = member.UserId,
+                    Kind = bell.Kind,
+                    Severity = bell.Severity,
+                    Title = title,
+                    Body = body,
+                    Path = path,
+                    SubjectId = bell.SubjectId,
+                    CreatedAt = now
+                });
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+
+            // Order rows are a short-lived inbox; two weeks is plenty and keeps the list light.
+            var ids = members.Select(m => m.UserId).ToList();
+            var cutoff = now.AddDays(-RetentionDays);
+            await db.Notifications
+                .Where(n => ids.Contains(n.UserId) && n.CreatedAt < cutoff && NotificationKinds.Orders.Contains(n.Kind))
+                .ExecuteDeleteAsync(cancellationToken);
+
+            foreach (var userId in ids)
+            {
+                await hub.Clients.Group(HubNames.Groups.User(userId)).SendAsync(HubNames.Events.NotificationsChanged, cancellationToken);
+            }
+        }
+        catch (Exception ex)
+        {
+            db.ChangeTracker.Clear();
+            logger.LogWarning(ex, "Failed to save the bell rows for {Kind}.", bell.Kind);
         }
     }
 
