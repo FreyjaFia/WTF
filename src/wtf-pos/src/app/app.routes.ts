@@ -622,6 +622,12 @@ export const routes: Routes = [
             data: { permission: Permissions.BrandManage },
           },
           {
+            path: 'unsynced-orders',
+            component: UnsyncedOrders,
+            canActivate: [roleGuard],
+            data: { permission: Permissions.OrdersOverride },
+          },
+          {
             path: 'sync-policy',
             component: SyncPolicyPageComponent,
             canActivate: [roleGuard],

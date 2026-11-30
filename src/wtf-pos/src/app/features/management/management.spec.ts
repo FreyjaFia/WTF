@@ -20,6 +20,7 @@ describe('ManagementComponent', () => {
             children: [
               { path: '', component: Stub, pathMatch: 'full' },
               { path: 'products', component: Stub },
+              { path: 'unsynced-orders', component: Stub },
               { path: 'products/edit/:id', component: Stub },
               { path: 'setup', component: Stub },
               { path: 'setup/categories', component: Stub },
@@ -47,6 +48,13 @@ describe('ManagementComponent', () => {
     const { el } = await setup('/management/products');
     expect(back(el)?.getAttribute('href')).toBe('/management');
     expect(back(el)?.className).toContain('sm:hidden');
+  });
+
+  it('shows Unsynced Orders as its own screen under Management with the way back', async () => {
+    const { el } = await setup('/management/unsynced-orders');
+    expect(back(el)?.getAttribute('href')).toBe('/management');
+    expect(el.querySelector('[data-testid="management-crumb"]')?.textContent?.trim()).toBe('Management');
+    expect(el.textContent).toContain('stub page');
   });
 
   it('leaves deeper pages to their own back arrow and follows navigation', async () => {
