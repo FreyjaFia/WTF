@@ -25,6 +25,7 @@
   display: none;
   position: absolute;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -73,5 +74,26 @@
     left: 0.75rem;
     width: auto;
     margin: 0;
+  }
+}
+
+/* Login on short screens (tablet landscape): tighten the logo and gaps so the whole form fits without scrolling. */
+@media (max-height: 700px) and (max-width: 767px) {
+  .app-login {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+
+  .app-login img[alt='WTF Logo'] {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  .login-brand .login-badge {
+    margin-top: 0.75rem;
+  }
+
+  .login-layout {
+    gap: 1.5rem;
   }
 }
