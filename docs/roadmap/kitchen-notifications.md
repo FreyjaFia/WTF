@@ -34,11 +34,13 @@ only, no code. Written against the release branch `release/offline7-kitchen-bran
 
 The right person is told at the right moment, with nothing the role must not see, on any device that is signed in:
 
-1. **Kitchen** hears about a new ticket, a changed or added ticket, and a cancelled-while-making ticket.
+1. **Kitchen** gets one push per new ticket. Changes, additions and stop-making show on the board only (live highlight and sound), so the kitchen is not spammed.
 2. **Cashier (and whoever made the order)** hears that the order is Ready.
 3. People who must not get these (Admin viewer, Stock manager, other branches, shops without the board) do not.
 
 ### Recommendation: a kitchen push family, separate from the order pushes
+
+**Default is two pushes only (Pogi, 30 Nov 2026, to avoid spam): New ticket to the kitchen and Ready to the cashier or creator.** The Changed, Added and Stop-making rows below stay on the board only by default: the card gets its red tag or "Cancelled, stop making" state live and the board chime plays (a louder, different chime for stop-making), but no push is sent. A second shop option, **"Also push ticket changes"** (default **off**, shown under "Send kitchen alerts to devices"), turns those three pushes on for shops that want them; the build keeps the code for them, behind that option. Nothing else in the rows changes.
 
 Add one method per moment to `IPushNotificationService`, next to the existing ones. They all share two rules:
 
@@ -53,9 +55,9 @@ Add one method per moment to `IPushNotificationService`, next to the existing on
 | Moment | Trigger (code) | Title and body | Goes to | Tap opens |
 | ------ | -------------- | -------------- | ------- | --------- |
 | New ticket | order gets `KitchenStatus = New`: POS create, link order accepted, offline order synced, held order approved (`KitchenTracking.Start`) | "New order #12" / "2x Latte (Iced), 1x Croissant" (first 3 lines, then "+2 more") | kitchen staff of the branch (not the person who made it) | `/kitchen` |
-| Changed ticket | `UpdateOrderHandler` outcome kind CHANGED | "Order #12 changed" / the stored `KitchenChangeNote` ("-1 Mocha, Latte now Iced") | kitchen staff of the branch | `/kitchen` |
-| Added to ticket | outcome kind ADDED (also when a Served or Ready order returns to New) | "Order #12: items added" / the added lines only | kitchen staff of the branch | `/kitchen` |
-| Stop making | order cancelled, voided or refunded while Preparing or Ready (the red card) | "Stop making order #12" / "Cancelled by <first name>" | kitchen staff of the branch | `/kitchen` |
+| Changed ticket (**board only by default**) | `UpdateOrderHandler` outcome kind CHANGED | "Order #12 changed" / the stored `KitchenChangeNote` ("-1 Mocha, Latte now Iced") | kitchen staff of the branch | `/kitchen` |
+| Added to ticket (**board only by default**) | outcome kind ADDED (also when a Served or Ready order returns to New) | "Order #12: items added" / the added lines only | kitchen staff of the branch | `/kitchen` |
+| Stop making (**board only by default**) | order cancelled, voided or refunded while Preparing or Ready (the red card) | "Stop making order #12" / "Cancelled by <first name>" | kitchen staff of the branch | `/kitchen` |
 | Ready | `MoveKitchenOrderHandler` to Ready (including skipping from New or Preparing) | "Order #12 is ready" / customer first name or order label | the order's creator, and cashiers on the branch | `/orders/details/{id}` for roles with `orders.read`; `/kitchen` otherwise |
 
 Rules for every row:
@@ -186,7 +188,7 @@ kind, for this branch". Every kind calls it and nothing builds its own recipient
 | New online (customer link) order | `orders.write` (the people who can accept it) | yes | same |
 | Order status changed (completed, cancelled, refunded, overridden) | `orders.write` | yes | same |
 | Order chat message from a customer | `chat.write` (people who can reply; replaces "never viewers") | yes | no money in chat previews |
-| Kitchen: new, changed, added, stop-making | `kitchen.update` | yes | never a price |
+| Kitchen: new ticket (and, only if the shop opts in, changed, added, stop-making) | `kitchen.update` | yes | never a price |
 | Kitchen: order Ready | `orders.write` | yes | no price (order label only) |
 | Low stock / stock reminder | `stock.read`; the per-item recipients list keeps narrowing it | yes (per branch stock) | no cost (needs `inventory.costs.read`, which pushes never use) |
 | Waste to review | `stock.waste.review` | yes | no cost |
@@ -229,12 +231,13 @@ recommendations stand unless he says otherwise).
 | 1 | Should a new ticket push the kitchen automatically? | Yes, only when the board is on and the shop option is on |
 | 2 | Should kitchen pushes show prices like today's "New order created"? | No. Kitchen pushes show lines only; the pure Kitchen role stops getting the price push |
 | 3 | Who is told when an order is Ready? | The order's creator plus cashiers in the branch (not the person who tapped) |
-| 4 | Should changed, added and stop-making alerts also push, or only the new ticket? | All four kitchen moments push; stop-making is the one that saves product, so it must |
+| 4 | Should changed, added and stop-making alerts also push? | **Changed 30 Nov 2026 (Pogi: it would spam).** Two pushes by default: new ticket and Ready. The other three are board only (highlight and sound), with optional pushes behind a shop setting, off by default |
 | 5 | Notify cashiers who are not on shift? | There is no shift model; send to users with a registered active token in the branch (a signed-out device has its token deactivated) |
 | 6 | Per-user mute? | Yes, a switch in the profile menu, default on for Kitchen role |
 | 7 | Keep alerts in the bell inbox? | No, push only (a ticket is gone in minutes) |
 | 8 | Add a shop option to turn kitchen alerts off? | Yes, default on when the board is on |
 | 9 | Grouping many orders at once? | Yes, one "N new orders" push when more than three start within 10 seconds |
+| 19 | Which kitchen moments push by default? | New ticket and Ready only. Changed, added and stop-making are board only (live highlight and chime), with the optional "Also push ticket changes" shop setting, default off |
 | 10 | Distinct kitchen sound? | Not in version one; high-importance channel with the default sound |
 | 11 | Customer-facing "Preparing" push? | No (kitchen plan decision 12 stays) |
 | 12 | Which device is the supported kitchen device? | The Android app on a tablet; web push works where the browser allows it |
