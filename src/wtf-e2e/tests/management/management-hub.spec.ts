@@ -89,4 +89,29 @@ test.describe('Management hub @management @layout', () => {
       expect.soft(watcher.consoleErrors, `${viewport.name}: console errors`).toEqual([]);
     });
   }
+  for (const viewport of VIEWPORTS) {
+    test(`Unsynced Orders opens from the hub with its own breadcrumb at ${viewport.name}`, async ({ signIn }) => {
+      const page = await signIn('owner');
+      const watcher = watch(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+      await go(page, '/management');
+      await page.getByTestId('management-card-unsynced-orders').click();
+      await expect(page).toHaveURL(/\/management\/unsynced-orders$/);
+      await expect(page.getByRole('heading', { name: 'Unsynced Orders', exact: true })).toBeVisible();
+      await expect(page.getByTestId('management-crumb')).toHaveText('Management');
+      await expect(page.getByTestId('management-switcher-button')).toContainText('Unsynced Orders');
+      await expect(page.getByTestId('sidebar-management')).toHaveClass(/sidebar-active/);
+      expect.soft(overflowProblem(await measureOverflow(page)), `${viewport.name}: unsynced overflow`).toBeNull();
+      if (process.env.E2E_SHOTS) {
+        await page.screenshot({ path: `${process.env.E2E_SHOTS}/unsynced-crumb-${viewport.width}.png` });
+      }
+
+      await page.getByTestId('management-crumb').click();
+      await expect(page).toHaveURL(/\/management$/);
+
+      expect.soft(watcher.pageErrors, `${viewport.name}: page errors`).toEqual([]);
+      expect.soft(watcher.consoleErrors, `${viewport.name}: console errors`).toEqual([]);
+    });
+  }
 });

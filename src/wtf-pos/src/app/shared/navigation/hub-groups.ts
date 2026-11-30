@@ -183,7 +183,7 @@ export function managementGroups(auth: AuthService): HubGroup[] {
           label: 'Unsynced Orders',
           icon: 'icon-cloud-off',
           description: 'Offline sales the server could not save.',
-          route: AppRoutes.OrdersUnsynced,
+          route: AppRoutes.ManagementUnsyncedOrders,
           canShow: () => auth.canOverrideOrders(),
         },
       ],

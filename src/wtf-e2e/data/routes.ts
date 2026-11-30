@@ -6,6 +6,7 @@ export const ROUTES = {
   needsAttention: '/orders/attention',
   awaitingOrders: '/orders/attention/awaiting',
   unsyncedOrders: '/orders/attention/unsynced',
+  managementUnsyncedOrders: '/management/unsynced-orders',
   heldOrders: '/orders/attention/review',
   kitchen: '/kitchen',
   orderEditor: '/orders/editor',
