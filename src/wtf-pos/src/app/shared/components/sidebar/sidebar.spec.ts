@@ -220,14 +220,12 @@ describe('SidebarComponent', () => {
 
     expect(aside.classList).toContain('w-60');
     expect(toggle().getAttribute('aria-label')).toBe('Collapse sidebar');
-    expect(el.textContent).toContain('POS');
 
     toggle().click();
     fixture.detectChanges();
     expect(aside.classList).toContain('w-21');
     expect(aside.classList).toContain('sidebar-collapsed');
     expect(toggle().getAttribute('aria-label')).toBe('Expand sidebar');
-    expect(el.textContent).not.toContain('POS');
 
     toggle().click();
     fixture.detectChanges();
@@ -260,6 +258,22 @@ describe('SidebarComponent', () => {
     expect(el.querySelector('app-profile-menu [data-testid="menu-styles"]')).not.toBeNull();
     expect(el.querySelector('app-profile-menu [data-testid="menu-version"]')).not.toBeNull();
     expect(el.querySelector('app-theme-switcher')).toBeNull();
+  });
+
+  it('keeps the profile as the last row of the sidebar, open or collapsed', async () => {
+    const { fixture, el } = await setup();
+    const aside = el.querySelector('aside')!;
+    const profile = () => aside.querySelector('[data-testid="sidebar-profile"]')!;
+    const isLast = () => aside.lastElementChild!.contains(profile());
+    const toggle = () => el.querySelector('[aria-label$="sidebar"]') as HTMLButtonElement;
+
+    expect(isLast()).toBe(true);
+    expect(el.querySelector('[data-testid="sidebar-version"]')).not.toBeNull();
+
+    toggle().click();
+    fixture.detectChanges();
+    expect(isLast()).toBe(true);
+    expect(el.querySelector('[data-testid="sidebar-version"]')).toBeNull();
   });
 
   it('navigates to my profile', async () => {

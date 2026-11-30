@@ -16,11 +16,6 @@
         [class.overflow-hidden]="!isCollapsed()"
       >
         <span class="text-neutral">{{ brand.displayName() }}</span>
-        @if (!isCollapsed()) {
-          <span class="flex min-w-0 flex-col leading-tight">
-            <span class="text-xs font-normal tracking-wider text-gray-500 uppercase">POS</span>
-          </span>
-        }
       </div>
       <app-staff-envelope class="flex-none" align="start" />
       <app-needs-attention-button class="flex-none" />
@@ -143,42 +138,6 @@
     </div>
   </nav>
 
-  <div class="overflow-visible border-t border-gray-200 px-4 py-3">
-    <div
-      class="flex items-center gap-3"
-      [class.justify-center]="isCollapsed()"
-      [class.flex-col]="isCollapsed()"
-    >
-      <div class="dropdown dropdown-top z-45">
-        <div
-          tabindex="0"
-          role="button"
-          class="avatar cursor-pointer rounded-full p-0.5 ring-2 ring-transparent transition-all hover:ring-brand/30 active:scale-95"
-        >
-          <div class="w-12 rounded-full">
-            @if (imageUrl) {
-              <img alt="User avatar" [src]="imageUrl" />
-            } @else {
-              <app-avatar [label]="userFullName" [size]="44"></app-avatar>
-            }
-          </div>
-        </div>
-        <app-profile-menu [userFullName]="userFullName" [userRoleLabel]="userRoleLabel" align="start" [showUserInfo]="false" (logoutRequested)="requestLogout()" />
-      </div>
-
-      <div class="min-w-0" [class.hidden]="isCollapsed()">
-        <div class="truncate text-sm font-semibold text-gray-800">{{ userFullName }}</div>
-        <div class="flex items-center gap-2 text-xs text-gray-500">
-          <span class="truncate">{{ userRoleLabel }}</span>
-          <span [class.text-emerald-700]="isOnline()" [class.text-amber-700]="!isOnline()">
-            {{ isOnline() ? 'Online' : 'Offline' }}
-          </span>
-        </div>
-        <div class="text-[10px] text-gray-400">{{ now() | date: 'EEE, MMM d, y - h:mm a' }}</div>
-      </div>
-    </div>
-  </div>
-
   <div class="border-t border-gray-200 p-2.5" [class.flex]="!isCollapsed()" [class.items-center]="!isCollapsed()">
     <button
       type="button"
@@ -198,7 +157,7 @@
     @if (!isCollapsed()) {
     <div
       class="min-w-0 flex-none truncate pr-2.5 text-center text-[10px] font-semibold tracking-wide text-gray-400"
-     
+
       [class.pr-2.5]="true"
       [title]="versionLabel"
       data-testid="sidebar-version"
@@ -206,6 +165,51 @@
       {{ versionLabel }}
     </div>
     }
+  </div>
+
+  <div class="dropdown dropdown-top z-45 w-full overflow-visible border-t border-gray-200">
+    <div
+      tabindex="0"
+      role="button"
+      class="flex w-full cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-gray-50"
+      [class.justify-center]="isCollapsed()"
+      [attr.aria-label]="'Account menu, ' + userFullName"
+      data-testid="sidebar-profile"
+    >
+      <div class="relative flex-none">
+        <div class="avatar">
+          <div class="w-11 rounded-full">
+            @if (imageUrl) {
+              <img alt="User avatar" [src]="imageUrl" />
+            } @else {
+              <app-avatar [label]="userFullName" [size]="44"></app-avatar>
+            }
+          </div>
+        </div>
+        <span
+          class="absolute right-0 bottom-0 h-3 w-3 rounded-full ring-2 ring-surface"
+          [class.bg-emerald-500]="isOnline()"
+          [class.bg-amber-500]="!isOnline()"
+          aria-hidden="true"
+        ></span>
+      </div>
+
+      @if (!isCollapsed()) {
+        <div class="min-w-0 flex-1">
+          <div class="truncate text-sm font-semibold text-gray-800">{{ userFullName }}</div>
+          <div class="flex items-center gap-1 text-xs text-gray-500">
+            <span class="truncate">{{ userRoleLabel }}</span>
+            <span aria-hidden="true">&middot;</span>
+            <span [class.text-emerald-700]="isOnline()" [class.text-amber-700]="!isOnline()">
+              {{ isOnline() ? 'Online' : 'Offline' }}
+            </span>
+          </div>
+          <div class="text-[10px] text-gray-400">{{ now() | date: 'EEE, MMM d - h:mm a' }}</div>
+        </div>
+        <app-icon name="icon-chevron-up" [class]="'h-4 w-4 flex-none text-gray-400'" />
+      }
+    </div>
+    <app-profile-menu [userFullName]="userFullName" [userRoleLabel]="userRoleLabel" align="start" [showUserInfo]="false" (logoutRequested)="requestLogout()" />
   </div>
 </aside>
 
