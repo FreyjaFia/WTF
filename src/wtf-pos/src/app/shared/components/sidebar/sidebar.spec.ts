@@ -220,12 +220,15 @@ describe('SidebarComponent', () => {
 
     expect(aside.classList).toContain('w-60');
     expect(toggle().getAttribute('aria-label')).toBe('Collapse sidebar');
+    const accountName = (): string => el.querySelector('[data-testid="sidebar-account-name"]')?.textContent?.trim() ?? '';
+    expect(accountName()).not.toBe('');
 
     toggle().click();
     fixture.detectChanges();
     expect(aside.classList).toContain('w-21');
     expect(aside.classList).toContain('sidebar-collapsed');
     expect(toggle().getAttribute('aria-label')).toBe('Expand sidebar');
+    expect(accountName()).toBe('');
 
     toggle().click();
     fixture.detectChanges();
@@ -251,6 +254,22 @@ describe('SidebarComponent', () => {
     expect(aside.classList).toContain('w-21');
   });
 
+  it('keeps the account at the bottom whether the sidebar is open or collapsed', async () => {
+    const { fixture, el } = await setup();
+    const aside = el.querySelector('aside')!;
+    const accountIsLast = (): boolean => aside.lastElementChild?.querySelector('[data-testid="sidebar-account"]') !== null;
+    const menuUserInfo = (): Element | null => el.querySelector('[data-testid="sidebar-account"] [data-user-info]');
+
+    expect(accountIsLast()).toBe(true);
+    expect(menuUserInfo()).toBeNull();
+
+    (el.querySelector('[aria-label$="sidebar"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(accountIsLast()).toBe(true);
+    // The collapsed rail hides the name, so the menu shows it instead
+    expect(menuUserInfo()).not.toBeNull();
+  });
+
   it('uses the same profile menu as the phone header, with the style choice inside it', async () => {
     const { fixture } = await setup();
     const el = fixture.nativeElement as HTMLElement;
@@ -258,22 +277,6 @@ describe('SidebarComponent', () => {
     expect(el.querySelector('app-profile-menu [data-testid="menu-styles"]')).not.toBeNull();
     expect(el.querySelector('app-profile-menu [data-testid="menu-version"]')).not.toBeNull();
     expect(el.querySelector('app-theme-switcher')).toBeNull();
-  });
-
-  it('keeps the profile as the last row of the sidebar, open or collapsed', async () => {
-    const { fixture, el } = await setup();
-    const aside = el.querySelector('aside')!;
-    const profile = () => aside.querySelector('[data-testid="sidebar-profile"]')!;
-    const isLast = () => aside.lastElementChild!.contains(profile());
-    const toggle = () => el.querySelector('[aria-label$="sidebar"]') as HTMLButtonElement;
-
-    expect(isLast()).toBe(true);
-    expect(el.querySelector('[data-testid="sidebar-version"]')).not.toBeNull();
-
-    toggle().click();
-    fixture.detectChanges();
-    expect(isLast()).toBe(true);
-    expect(el.querySelector('[data-testid="sidebar-version"]')).toBeNull();
   });
 
   it('navigates to my profile', async () => {
