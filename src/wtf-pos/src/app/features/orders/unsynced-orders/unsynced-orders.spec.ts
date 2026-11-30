@@ -1,5 +1,6 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AlertService, ListStateService, UnsyncedOrderService, UserService } from '@core/services';
+import { AlertService, ConnectivityService, ListStateService, UnsyncedOrderService, UserService } from '@core/services';
 import {
   PaymentMethodEnum,
   UnsyncedOrderDetailDto,
@@ -9,6 +10,7 @@ import {
 } from '@shared/models';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpErrorMessages } from '@core/messages';
 import { internals } from '../../../testing/feature-spec-helpers';
 import { UnsyncedOrders } from './unsynced-orders';
 
@@ -60,6 +62,7 @@ describe('UnsyncedOrders', () => {
   };
   let alerts: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
   let listState: { load: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn> };
+  let online: ReturnType<typeof signal<boolean>>;
 
   function create(saved?: Record<string, unknown>) {
     if (saved) {
@@ -72,6 +75,7 @@ describe('UnsyncedOrders', () => {
         { provide: UserService, useValue: { getUsers: () => of([{ id: 'c1', firstName: 'Cora', lastName: 'Cashier' }]) } },
         { provide: AlertService, useValue: alerts },
         { provide: ListStateService, useValue: listState },
+        { provide: ConnectivityService, useValue: { isOnline: online.asReadonly() } },
       ],
     });
     const fixture = TestBed.createComponent(UnsyncedOrders);
@@ -82,6 +86,7 @@ describe('UnsyncedOrders', () => {
   const lastQuery = () => service.getUnsyncedOrders.mock.calls.at(-1)![0];
 
   beforeEach(() => {
+    online = signal(true);
     service = {
       getUnsyncedOrders: vi.fn().mockReturnValue(of({ items: [makeOrder()], page: 1, pageSize: 10, totalCount: 1 })),
       getUnsyncedOrder: vi.fn().mockReturnValue(of(makeDetail())),
@@ -291,5 +296,22 @@ describe('UnsyncedOrders', () => {
     expect(alerts.error).toHaveBeenCalledWith('Only open unsynced orders can be discarded.');
     expect(vm['pendingAction']()).toBeNull();
     expect(vm['isBusy']()).toBe(false);
+  });
+
+  it('loads the list again when the connection returns after the first load failed', () => {
+    online.set(false);
+    service.getUnsyncedOrders.mockReturnValueOnce(throwError(() => new Error(HttpErrorMessages.NetworkUnavailable)));
+    const { fixture, el, vm } = create();
+
+    expect(vm['connectionFailed']()).toBe(true);
+    expect(el.querySelector('[data-connection-error]')).not.toBeNull();
+
+    online.set(true);
+    fixture.detectChanges();
+
+    expect(vm['connectionFailed']()).toBe(false);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-connection-error]')).toBeNull();
+    expect(el.querySelector('[data-unsynced-row]')).not.toBeNull();
   });
 });
