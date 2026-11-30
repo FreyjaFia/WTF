@@ -155,6 +155,7 @@ static async Task SeedDefaultShopAsync(WTFDbContext db)
         CurrencyCode = "PHP",
         CurrencyDecimals = 2,
         KitchenBoardEnabled = true,
+        KitchenAlertsEnabled = true,
     });
     await db.SaveChangesAsync();
 }

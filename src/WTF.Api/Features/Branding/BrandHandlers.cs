@@ -26,7 +26,9 @@ public record BrandDto(
     string PrimaryColor,
     bool? SeniorPwdEnabled = null,
     bool? VatRegistered = null,
-    bool? KitchenBoardEnabled = null);
+    bool? KitchenBoardEnabled = null,
+    bool? KitchenAlertsEnabled = null,
+    bool? KitchenPushChanges = null);
 
 // What the public customer page may know: the look and the contact lines, nothing about the shop's setup.
 public record PublicBrandDto(
@@ -46,7 +48,8 @@ public static class BrandDefaults
 
     public static BrandDto ToDto(TenantSetting s) => new(
         s.ShopName, s.ShortName, s.Tagline, s.LogoUrl, s.Address, s.Phone, s.Email, s.ReceiptHeader, s.ReceiptFooter,
-        s.RegistrationText, s.PrimaryColor, s.SeniorPwdEnabled, s.VatRegistered, s.KitchenBoardEnabled);
+        s.RegistrationText, s.PrimaryColor, s.SeniorPwdEnabled, s.VatRegistered, s.KitchenBoardEnabled,
+        s.KitchenAlertsEnabled, s.KitchenPushChanges);
 
     public static BrandDto WithAbsoluteLogo(BrandDto brand, IHttpContextAccessor http) =>
         brand with { LogoUrl = UrlExtensions.ToAbsoluteUrl(http, brand.LogoUrl) };
@@ -112,6 +115,7 @@ public static class BrandDefaults
             CurrencySymbol = "\u20B1",
             CurrencyCode = "PHP",
             CurrencyDecimals = 2,
+            KitchenAlertsEnabled = true,
         };
         db.TenantSettings.Add(settings);
         return settings;
@@ -147,6 +151,16 @@ public static class BrandDefaults
         if (brand.KitchenBoardEnabled is { } kitchenBoardEnabled)
         {
             settings.KitchenBoardEnabled = kitchenBoardEnabled;
+        }
+
+        if (brand.KitchenAlertsEnabled is { } kitchenAlertsEnabled)
+        {
+            settings.KitchenAlertsEnabled = kitchenAlertsEnabled;
+        }
+
+        if (brand.KitchenPushChanges is { } kitchenPushChanges)
+        {
+            settings.KitchenPushChanges = kitchenPushChanges;
         }
 
         settings.UpdatedAt = DateTime.UtcNow;

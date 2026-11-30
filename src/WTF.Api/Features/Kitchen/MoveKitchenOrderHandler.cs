@@ -22,7 +22,8 @@ public class MoveKitchenOrderHandler(
     IHubContext<DashboardHub> dashboardHub,
     IAuditService auditService,
     IConversationNotifier conversationNotifier,
-    ISender sender) : IRequestHandler<MoveKitchenOrderCommand, KitchenOrderDto?>
+    ISender sender,
+    IPushNotificationService pushNotifications) : IRequestHandler<MoveKitchenOrderCommand, KitchenOrderDto?>
 {
     public async Task<KitchenOrderDto?> Handle(MoveKitchenOrderCommand request, CancellationToken cancellationToken)
     {
@@ -97,5 +98,11 @@ public class MoveKitchenOrderHandler(
             cancellationToken: cancellationToken);
 
         await KitchenNotify.OrderChangedAsync(dashboardHub, conversationNotifier, order, cancellationToken);
+
+        // Only the step into Ready tells the cashier; going back, or handing over (Served), never does.
+        if (to == KitchenState.Ready && from < KitchenState.Ready)
+        {
+            await pushNotifications.SendOrderReadyAsync(order, userId, cancellationToken);
+        }
     }
 }

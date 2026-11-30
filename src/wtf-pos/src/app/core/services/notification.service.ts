@@ -1,12 +1,13 @@
 import { backgroundRequest } from '@core/interceptors/background-request';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable, OnDestroy, signal } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
 import { HttpErrorMessages } from '@core/messages';
 import { ConnectivityService } from '@core/services/connectivity.service';
 import { environment } from '@environments/environment.development';
 import { NotificationCountsDto, NotificationListDto } from '@shared/models';
 import { Observable, Subject, Subscription, throwError } from 'rxjs';
-import { catchError, tap } from 'rxjs/operators';
+import { catchError, filter, tap } from 'rxjs/operators';
 import { extractHttpErrorMessage } from './http-error-message';
 import { SignalRService } from './signalr.service';
 
@@ -26,6 +27,7 @@ export class NotificationService implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly connectivity = inject(ConnectivityService);
   private readonly signalR = inject(SignalRService);
+  private readonly router = inject(Router);
   private readonly baseUrl = `${environment.apiUrl}/notifications`;
 
   private readonly _unread = signal(0);
@@ -40,6 +42,7 @@ export class NotificationService implements OnDestroy {
 
   private usage = 0;
   private subscription: Subscription | null = null;
+  private navigationSub: Subscription | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -53,7 +56,11 @@ export class NotificationService implements OnDestroy {
     this.signalR.startNotificationsHub();
     this.subscription = this.signalR.notificationsChanged.subscribe(() => this.scheduleRefresh());
     this.pollTimer = setInterval(() => this.refreshCounts(), POLL_MS);
+    this.navigationSub = this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe((event) => this.markOpened(event.urlAfterRedirects));
     this.refreshCounts();
+    this.markOpened(this.router.url);
   }
 
   public stop(): void {
@@ -68,6 +75,8 @@ export class NotificationService implements OnDestroy {
 
     this.subscription?.unsubscribe();
     this.subscription = null;
+    this.navigationSub?.unsubscribe();
+    this.navigationSub = null;
     this.signalR.stopNotificationsHub();
     this.clearTimers();
   }
@@ -98,16 +107,30 @@ export class NotificationService implements OnDestroy {
     );
   }
 
-  public markRead(target?: { ids?: string[]; kind?: string }): Observable<NotificationCountsDto> {
+  public markRead(target?: { ids?: string[]; kind?: string; path?: string }): Observable<NotificationCountsDto> {
     return this.http
       .post<NotificationCountsDto>(`${this.baseUrl}/read`, {
         ids: target?.ids ?? null,
         kind: target?.kind ?? null,
+        path: target?.path ?? null,
       })
       .pipe(
         tap((counts) => this.setCounts(counts)),
         catchError((error) => this.handleError(error, 'Unable to mark the notifications as read.')),
       );
+  }
+
+  /** Opening the page a notification points to (from a push, the bell or anywhere) reads it, so the count drops by itself. */
+  private markOpened(url: string): boolean {
+    const path = url.split(/[?#]/)[0];
+    if (!path || path === '/' || path === '/login') {
+      return false;
+    }
+
+    this.http
+      .post<NotificationCountsDto>(`${this.baseUrl}/read`, { ids: null, kind: null, path }, { context: backgroundRequest() })
+      .subscribe({ next: (counts) => this.setCounts(counts), error: () => undefined });
+    return true;
   }
 
   /** Reloads the counts. A failure leaves the old ones: a badge must never raise an error. */
@@ -136,7 +159,10 @@ export class NotificationService implements OnDestroy {
 
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;
-      this.refreshCounts();
+      // Something new for the page already open (a ticket on the kitchen board) is read at once, and its answer is the new counts.
+      if (!this.markOpened(this.router.url)) {
+        this.refreshCounts();
+      }
       this.changed$.next();
     }, REFRESH_DELAY_MS);
   }

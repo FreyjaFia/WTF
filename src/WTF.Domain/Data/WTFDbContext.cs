@@ -156,6 +156,8 @@ public partial class WTFDbContext : DbContext
 
     public virtual DbSet<UserBranch> UserBranches { get; set; }
 
+    public virtual DbSet<UserNotificationMute> UserNotificationMutes { get; set; }
+
     public virtual DbSet<ItemBranchStock> ItemBranchStocks { get; set; }
 
     public virtual DbSet<ProductBranchPrice> ProductBranchPrices { get; set; }
@@ -265,6 +267,21 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Branches_Tenants");
+        });
+
+        modelBuilder.Entity<UserNotificationMute>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.GroupKey });
+
+            entity.Property(e => e.GroupKey)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_UserNotificationMutes_CreatedAt");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserNotificationMutes)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserNotificationMutes_Users");
         });
 
         modelBuilder.Entity<UserBranch>(entity =>
@@ -2250,6 +2267,7 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.CurrencySymbol)
                 .HasMaxLength(8)
                 .HasDefaultValueSql("(nchar((8369)))", "DF_TenantSettings_CurrencySymbol");
+            entity.Property(e => e.KitchenAlertsEnabled).HasDefaultValue(true, "DF_TenantSettings_KitchenAlertsEnabled");
             entity.Property(e => e.Email).HasMaxLength(150);
             entity.Property(e => e.LogoUrl)
                 .HasMaxLength(500)

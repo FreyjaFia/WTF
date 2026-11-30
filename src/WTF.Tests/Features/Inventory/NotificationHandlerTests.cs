@@ -124,6 +124,24 @@ public class NotificationHandlerTests
     }
 
     [Fact]
+    public async Task MarkRead_AThePathOfAnOpenedPage_ClearsOnlyTheRowsThatOpenIt()
+    {
+        var opened = await Add(_me, "StockAlert");
+        var elsewhere = await Add(_me, "OrderHeld");
+        await using (var edit = TestDb.Create(_db))
+        {
+            (await edit.Notifications.SingleAsync(n => n.Id == elsewhere)).Path = "/orders/list";
+            await edit.SaveChangesAsync();
+        }
+
+        var counts = await Mark().Handle(new MarkNotificationsReadCommand(Path: "/inventory/items/details/1?tab=stock"), CancellationToken.None);
+
+        counts.UnreadCount.ShouldBe(1);
+        await using var db = TestDb.Create(_db);
+        (await db.Notifications.SingleAsync(n => n.Id == opened)).ReadAt.ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task MarkRead_All_ClearsEverythingOfMine_AndNothingOfAnyoneElse()
     {
         await Add(_me);

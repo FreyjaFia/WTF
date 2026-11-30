@@ -1,0 +1,14 @@
+<div
+  class="flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200 ease-out"
+  [class]="tone()"
+  role="status"
+  data-testid="device-alerts-status"
+  [attr.data-state]="state()"
+>
+  <span class="min-w-0">{{ label() }}</span>
+  @if (state() === 'off') {
+    <button type="button" class="app-btn app-btn-secondary app-btn-xs" data-testid="device-alerts-turn-on" (click)="turnOn()">
+      Turn on order alerts
+    </button>
+  }
+</div>

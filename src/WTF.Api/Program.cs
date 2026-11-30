@@ -14,6 +14,7 @@ using WTF.Api.Endpoints;
 using WTF.Api.Features.Conversations;
 using WTF.Api.Features.Images;
 using WTF.Api.Features.Inventory;
+using WTF.Api.Features.Kitchen;
 using WTF.Api.Features.Notifications;
 using WTF.Api.Features.Orders;
 using WTF.Api.Features.Reports;
@@ -90,6 +91,8 @@ builder.Services.AddSingleton<FcmAccessTokenProvider>();
 builder.Services.AddHttpClient<IFcmPushClient, FcmPushClient>();
 builder.Services.AddSingleton<HuaweiAccessTokenProvider>();
 builder.Services.AddHttpClient<IHuaweiPushClient, HuaweiPushClient>();
+builder.Services.AddSingleton<KitchenTicketBursts>();
+builder.Services.AddScoped<INotificationAudience, NotificationAudience>();
 builder.Services.AddScoped<IPushNotificationService, PushNotificationService>();
 builder.Services.AddScoped<IConversationNotifier, ConversationNotifier>();
 builder.Services.Configure<ChatImageOptions>(

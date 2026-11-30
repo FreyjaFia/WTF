@@ -1,8 +1,9 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AlertService, NotificationService } from '@core/services';
 import { ScrollLoaderComponent, SideDrawerComponent } from '@shared/components';
+import { AppRoutes } from '@shared/constants/app-routes';
 import { FilterButtonComponent } from '@shared/components/filter-button/filter-button';
 import { IconComponent } from '@shared/components/icons/icon/icon';
 import { NOTIFICATION_KIND_LABELS, NotificationDto } from '@shared/models';
@@ -22,7 +23,7 @@ interface KindFilter {
 
 @Component({
   selector: 'app-notifications',
-  imports: [FilterButtonComponent, IconComponent, ScrollLoaderComponent, SideDrawerComponent],
+  imports: [FilterButtonComponent, IconComponent, RouterLink, ScrollLoaderComponent, SideDrawerComponent],
   templateUrl: './notifications.html',
   host: { class: 'flex-1 min-h-0' },
 })
@@ -32,6 +33,7 @@ export class NotificationsComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly alertsRoute = AppRoutes.Alerts;
   protected readonly items = signal<NotificationDto[]>([]);
   protected readonly totalCount = signal(0);
   protected readonly isLoading = signal(false);

@@ -1,4 +1,6 @@
 import { environment } from '@environments/environment.development';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { capture, failNetwork, failWith, setupHttpService } from '../../testing/service-testing';
@@ -56,7 +58,7 @@ describe('NotificationService', () => {
 
     const req = http.expectOne(`${base}/read`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ ids: ['n1'], kind: null });
+    expect(req.request.body).toEqual({ ids: ['n1'], kind: null, path: null });
     req.flush(counts(2, { StockAlert: 2 }));
 
     expect(result.value).toEqual(counts(2, { StockAlert: 2 }));
@@ -66,11 +68,11 @@ describe('NotificationService', () => {
   it('marks a whole kind read, or everything when nothing is given', () => {
     const { service, http } = setup();
     service.markRead({ kind: 'StockAlert' }).subscribe();
-    expect(http.expectOne(`${base}/read`).request.body).toEqual({ ids: null, kind: 'StockAlert' });
+    expect(http.expectOne(`${base}/read`).request.body).toEqual({ ids: null, kind: 'StockAlert', path: null });
 
     service.markRead().subscribe();
     const req = http.expectOne(`${base}/read`);
-    expect(req.request.body).toEqual({ ids: null, kind: null });
+    expect(req.request.body).toEqual({ ids: null, kind: null, path: null });
     req.flush(counts(0));
     expect(service.unread()).toBe(0);
   });
@@ -110,6 +112,22 @@ describe('NotificationService', () => {
     expect(signalR.stopNotificationsHub).not.toHaveBeenCalled();
     service.stop();
     expect(signalR.stopNotificationsHub).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the notifications of a page when that page opens, without its query', async () => {
+    const { service, http } = setup();
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '**', children: [] }]);
+    service.start();
+    http.expectOne(`${base}/counts`).flush(counts(2, { OrderReady: 2 }));
+
+    await router.navigateByUrl('/orders/details/o1?chat=open');
+
+    const req = http.expectOne(`${base}/read`);
+    expect(req.request.body).toEqual({ ids: null, kind: null, path: '/orders/details/o1' });
+    req.flush(counts(1, { OrderReady: 1 }));
+    expect(service.unread()).toBe(1);
+    service.stop();
   });
 
   it('reloads the counts once for a burst of live changes, and tells open lists', () => {

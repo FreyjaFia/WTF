@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Features.Notifications;
 using WTF.Domain.Data;
 
@@ -42,11 +41,8 @@ internal static class WasteReviewNotifications
         }
 
         // Reviewers refresh their pending-review count on NotificationsChanged, even those without a row.
-        var reviewerRoles = SystemRolePermissions.RolesWith("stock.waste.review");
-        var reviewers = await db.Users
-            .Where(u => u.IsActive && reviewerRoles.Contains(u.Role.Name))
-            .Select(u => u.Id)
-            .ToListAsync(cancellationToken);
+        var reviewers = await new NotificationAudience(db)
+            .UserIdsAsync(new AudienceRequest("stock.waste.review"), cancellationToken);
 
         var recipients = userIds.Union(reviewers).ToList();
         if (recipients.Count > 0)

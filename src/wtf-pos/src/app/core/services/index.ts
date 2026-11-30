@@ -29,6 +29,7 @@ export * from './schema-script-history.service';
 export * from './signalr.service';
 export * from './needs-attention.service';
 export * from './notification.service';
+export * from './alert-preference.service';
 export * from './platform.service';
 export * from './stock-attention.service';
 export * from './stock-attention-follow';

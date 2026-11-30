@@ -87,6 +87,14 @@ describe('NotificationsComponent', () => {
     expect(el.querySelector('[data-testid="notifications-summary"]')?.textContent).toContain('caught up');
   });
 
+  it('styles the Alerts link as the same pill button as Mark All Read', () => {
+    const { el } = setup();
+    const alerts = el.querySelector('[data-testid="notifications-alerts-link"]') as HTMLElement;
+    const markAll = el.querySelector('[data-testid="mark-all-read"]') as HTMLElement;
+
+    expect(alerts.className).toBe(markAll.className);
+  });
+
   it('shows an empty state', () => {
     const { el } = setup({ items: [] });
 
@@ -115,7 +123,7 @@ describe('NotificationsComponent', () => {
     const { el, service, fixture } = setup({ items: [row('a')], unread: 1 });
     const filters = [...el.querySelectorAll('[data-testid="kind-filter"]')] as HTMLElement[];
     const radio = (index: number) => filters[index].querySelector('input') as HTMLInputElement;
-    expect(filters.map((f) => f.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['All 1', 'Stock 1', 'Waste', 'Subscription', 'Held orders']);
+    expect(filters.map((f) => f.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['All 1', 'Stock 1', 'Waste', 'Subscription', 'Held orders', 'New orders', 'Online orders', 'Order updates', 'Ready', 'Chat', 'Kitchen', 'Ticket changes', 'Stop making']);
 
     radio(1).click();
     fixture.detectChanges();

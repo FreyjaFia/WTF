@@ -51,6 +51,8 @@ public class RouteTableTests : IDisposable
         "GET /api/notifications/ => authenticated",
         "GET /api/notifications/counts => authenticated",
         "POST /api/notifications/read => authenticated",
+        "GET /api/notifications/alerts => authenticated",
+        "PUT /api/notifications/alerts/{key} => authenticated",
         "POST /api/items/ => ItemsWrite",
         "POST /api/items/product-links => ItemsWrite",
         "DELETE /api/items/{id:guid} => ItemsWrite",
@@ -397,6 +399,7 @@ public class RouteTableTests : IDisposable
             "POST /api/push/unsubscribe => authenticated",
             "PUT /api/auth/me => authenticated",
             "PUT /api/auth/me/image => authenticated",
+            "PUT /api/notifications/alerts/{key} => authenticated",
         ]);
     }
 

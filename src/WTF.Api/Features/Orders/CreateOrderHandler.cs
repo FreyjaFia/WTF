@@ -650,6 +650,10 @@ public class CreateOrderHandler(
                 if (!held)
                 {
                     await pushNotifications.SendOrderCreatedAsync(order, totalAmount, userId, cancellationToken);
+                    if (order.KitchenStatus is not null)
+                    {
+                        await pushNotifications.SendKitchenTicketAsync(order, userId, cancellationToken);
+                    }
                 }
             }
         }

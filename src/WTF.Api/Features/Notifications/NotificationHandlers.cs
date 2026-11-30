@@ -11,7 +11,7 @@ public record GetNotificationsQuery(string? Kind = null, bool UnreadOnly = false
 
 public record GetNotificationCountsQuery : IRequest<NotificationCountsDto>;
 
-public record MarkNotificationsReadCommand(List<Guid>? Ids = null, string? Kind = null) : IRequest<NotificationCountsDto>;
+public record MarkNotificationsReadCommand(List<Guid>? Ids = null, string? Kind = null, string? Path = null) : IRequest<NotificationCountsDto>;
 
 public static class NotificationCounts
 {
@@ -109,6 +109,12 @@ public class MarkNotificationsReadHandler(
         if (!string.IsNullOrWhiteSpace(request.Kind))
         {
             unread = unread.Where(n => n.Kind == request.Kind);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Path))
+        {
+            var path = request.Path.Split('?')[0];
+            unread = unread.Where(n => n.Path == path);
         }
 
         var now = DateTime.UtcNow;

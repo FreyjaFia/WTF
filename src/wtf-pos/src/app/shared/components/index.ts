@@ -29,6 +29,7 @@ export * from './icons/icons-sprite/icons-sprite';
 export * from './layout/layout';
 export * from './needs-attention-button/needs-attention-button';
 export * from './notification-bell/notification-bell';
+export * from './device-alerts-status/device-alerts-status';
 export * from './offline-banner/offline-banner';
 export * from './order-chat-drawer/order-chat-drawer';
 export * from './order-receipt/order-receipt';

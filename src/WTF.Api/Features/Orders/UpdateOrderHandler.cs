@@ -395,6 +395,7 @@ public class UpdateOrderHandler(
             : null;
 
         // The kitchen compares what it was given with what the order holds now, before the lines are replaced.
+        KitchenEditOutcome? kitchenOutcome = null;
         if (order.KitchenStatus is { } kitchenState)
         {
             var names = activeProductMap.ToDictionary(p => p.Key, p => p.Value.Name);
@@ -404,6 +405,7 @@ public class UpdateOrderHandler(
             var outcome = KitchenBoardRules.AfterEdit((KitchenState)kitchenState, diff);
             if (outcome.Kind != KitchenChangeKind.None)
             {
+                kitchenOutcome = outcome;
                 order.KitchenChangeKind = (byte)outcome.Kind;
                 order.KitchenChangeNote = outcome.Note;
                 order.KitchenChangedAt = order.UpdatedAt;
@@ -648,6 +650,17 @@ public class UpdateOrderHandler(
                 actorUserId,
                 cancellationToken,
                 isOverride);
+        }
+
+        if (kitchenOutcome is { Kind: not KitchenChangeKind.None } changed)
+        {
+            await pushNotifications.SendKitchenChangeAsync(order, changed.Kind, changed.Note, actorUserId, cancellationToken);
+        }
+
+        if (newStatus == OrderStatusEnum.Cancelled
+            && KitchenBoardRules.IsStopMakingCard((int)newStatus, order.KitchenStatus, order.KitchenDismissedAt is not null))
+        {
+            await pushNotifications.SendKitchenStopAsync(order, actorUserId, cancellationToken);
         }
 
         await SeniorPwdAudit.LogChangesAsync(

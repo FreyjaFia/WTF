@@ -6,6 +6,7 @@ import { AlertService, AuthService, BranchService, ConnectivityService, KitchenA
 import { orderNumberLabel } from '@shared/utils/order-number';
 import { FilterButtonComponent } from '@shared/components/filter-button/filter-button';
 import {
+  DeviceAlertsStatusComponent,
   IconComponent,
   SearchInputComponent,
   SideDrawerComponent,
@@ -49,7 +50,7 @@ const CHIME_KEY = 'wtf.kitchen.chime';
 
 @Component({
   selector: 'app-kitchen-board',
-  imports: [FilterButtonComponent, IconComponent, NgTemplateOutlet, SearchInputComponent, SideDrawerComponent],
+  imports: [DeviceAlertsStatusComponent, FilterButtonComponent, IconComponent, NgTemplateOutlet, SearchInputComponent, SideDrawerComponent],
   templateUrl: './kitchen-board.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

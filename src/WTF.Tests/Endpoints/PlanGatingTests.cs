@@ -24,6 +24,8 @@ public class PlanGatingTests : IDisposable
         "GET /api/notifications/",
         "GET /api/notifications/counts",
         "POST /api/notifications/read",
+        "GET /api/notifications/alerts",
+        "PUT /api/notifications/alerts/{key}",
         "GET /api/subscription/",
         "GET /api/settings/brand/",
         "POST /api/orders/sync",

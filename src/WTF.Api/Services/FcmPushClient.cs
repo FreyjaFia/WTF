@@ -68,6 +68,10 @@ public sealed class FcmPushClient : IFcmPushClient
             $"https://fcm.googleapis.com/v1/projects/{projectId}/messages:send");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
+        // A tag makes a newer alert about the same thing replace the banner already on the device instead of stacking.
+        string? tag = null;
+        data?.TryGetValue("tag", out tag);
+
         var payload = new
         {
             message = new
@@ -76,7 +80,7 @@ public sealed class FcmPushClient : IFcmPushClient
                 data,
                 android = new
                 {
-                    notification = new { title, body }
+                    notification = new { title, body, tag }
                 },
                 webpush = new
                 {
@@ -84,6 +88,7 @@ public sealed class FcmPushClient : IFcmPushClient
                     {
                         title,
                         body,
+                        tag,
                         data
                     }
                 }

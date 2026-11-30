@@ -242,6 +242,10 @@ public partial class UserBranch : ITenantOwned
 {
 }
 
+public partial class UserNotificationMute : ITenantOwned
+{
+}
+
 public partial class ItemBranchStock : ITenantOwned
 {
 }

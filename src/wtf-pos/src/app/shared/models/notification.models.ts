@@ -28,6 +28,14 @@ export const NotificationKinds = {
   WasteReview: 'WasteReview',
   Subscription: 'Subscription',
   HeldOrderReview: 'HeldOrderReview',
+  OrderCreated: 'OrderCreated',
+  OnlineOrder: 'OnlineOrder',
+  OrderStatus: 'OrderStatus',
+  OrderReady: 'OrderReady',
+  OrderMessage: 'OrderMessage',
+  KitchenTicket: 'KitchenTicket',
+  KitchenChange: 'KitchenChange',
+  KitchenStop: 'KitchenStop',
 } as const;
 
 export const NOTIFICATION_KIND_LABELS: Record<string, string> = {
@@ -35,4 +43,20 @@ export const NOTIFICATION_KIND_LABELS: Record<string, string> = {
   WasteReview: 'Waste',
   Subscription: 'Subscription',
   HeldOrderReview: 'Held orders',
+  OrderCreated: 'New orders',
+  OnlineOrder: 'Online orders',
+  OrderStatus: 'Order updates',
+  OrderReady: 'Ready',
+  OrderMessage: 'Chat',
+  KitchenTicket: 'Kitchen',
+  KitchenChange: 'Ticket changes',
+  KitchenStop: 'Stop making',
 };
+
+export interface AlertGroupDto {
+  key: string;
+  label: string;
+  description: string;
+  canMute: boolean;
+  muted: boolean;
+}

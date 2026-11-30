@@ -3,7 +3,9 @@ using WTF.Api.Features.Notifications;
 
 namespace WTF.Api.Endpoints;
 
-public record MarkNotificationsReadRequest(List<Guid>? Ids, string? Kind);
+public record MarkNotificationsReadRequest(List<Guid>? Ids, string? Kind, string? Path = null);
+
+public record SetAlertGroupMutedRequest(bool Muted);
 
 public static class NotificationEndpoints
 {
@@ -25,7 +27,23 @@ public static class NotificationEndpoints
 
         group.MapPost("/read",
             async (MarkNotificationsReadRequest request, ISender sender) =>
-                Results.Ok(await sender.Send(new MarkNotificationsReadCommand(request.Ids, request.Kind))));
+                Results.Ok(await sender.Send(new MarkNotificationsReadCommand(request.Ids, request.Kind, request.Path))));
+
+        group.MapGet("/alerts",
+            async (ISender sender) => Results.Ok(await sender.Send(new GetAlertGroupsQuery())));
+
+        group.MapPut("/alerts/{key}",
+            async (string key, SetAlertGroupMutedRequest request, ISender sender) =>
+            {
+                try
+                {
+                    return Results.Ok(await sender.Send(new SetAlertGroupMutedCommand(key, request.Muted)));
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.BadRequest(new { message = ex.Message });
+                }
+            });
 
         return app;
     }

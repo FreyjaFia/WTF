@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.Notifications;
 using WTF.Calculations.Inventory;
@@ -19,8 +18,6 @@ public interface IStockAlertService
 
 public class StockAlertService(WTFDbContext db, INotificationService notifications, ITenantFeatures tenantFeatures) : IStockAlertService
 {
-    private static readonly string[] DefaultRecipientRoles = SystemRolePermissions.RolesWith("stock.write");
-
     // Looks at each item's level in one branch after a change and tells the right people of that branch once when it got
     // worse. The alert state moves with one guarded UPDATE, so two registers that cross the level together alert once.
     public async Task EvaluateAsync(IEnumerable<Guid> itemIds, Guid branchId, CancellationToken cancellationToken)
@@ -126,23 +123,23 @@ public class StockAlertService(WTFDbContext db, INotificationService notificatio
     // Only people who may work in that branch hear about it.
     internal static async Task<List<Guid>> ResolveRecipientsAsync(WTFDbContext db, Guid itemId, Guid branchId, CancellationToken cancellationToken)
     {
+        var audience = new NotificationAudience(db);
         var chosen = await db.ItemAlertRecipients
             .AsNoTracking()
-            .Where(r => r.ItemId == itemId && r.IsActive && r.User.IsActive
-                        && (r.User.BranchScope == 0 || r.User.UserBranches.Any(b => b.BranchId == branchId)))
+            .Where(r => r.ItemId == itemId && r.IsActive)
             .Select(r => r.UserId)
             .ToListAsync(cancellationToken);
         if (chosen.Count > 0)
         {
-            return chosen;
+            // The chosen people still have to be allowed to see stock in that branch.
+            var allowed = await audience.UserIdsAsync(new AudienceRequest("stock.read", branchId, OnlyUsers: chosen), cancellationToken);
+            if (allowed.Count > 0)
+            {
+                return allowed;
+            }
         }
 
-        return await db.Users
-            .AsNoTracking()
-            .Where(u => u.IsActive && DefaultRecipientRoles.Contains(u.Role.Name)
-                        && (u.BranchScope == 0 || u.UserBranches.Any(b => b.BranchId == branchId)))
-            .Select(u => u.Id)
-            .ToListAsync(cancellationToken);
+        return await audience.UserIdsAsync(new AudienceRequest("stock.write", branchId), cancellationToken);
     }
 }
 

@@ -1,9 +1,9 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Common.Extensions;
 using WTF.Api.Features.Audit.Enums;
 using WTF.Api.Features.Inventory.DTOs;
+using WTF.Api.Features.Notifications;
 using WTF.Api.Services;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
@@ -16,16 +16,15 @@ public record SetItemAlertRecipientsCommand(Guid ItemId, List<Guid> UserIds) : I
 
 internal static class AlertRecipientCandidates
 {
-    // The people who can read stock notifications; only they can be told about an item.
-    public static readonly string[] Roles = SystemRolePermissions.RolesWith("stock.read");
-
+    // The people who can read stock; only they can be told about an item.
     public const string DefaultDescription = "Owners, Admins and Stock Managers";
 
     public static async Task<List<AlertRecipientDto>> LoadAsync(WTFDbContext db, CancellationToken cancellationToken)
     {
+        var allowed = await new NotificationAudience(db).UserIdsAsync(new AudienceRequest("stock.read"), cancellationToken);
         var users = await db.Users
             .AsNoTracking()
-            .Where(u => u.IsActive && Roles.Contains(u.Role.Name))
+            .Where(u => allowed.Contains(u.Id))
             .OrderBy(u => u.FirstName)
             .ThenBy(u => u.LastName)
             .Select(u => new { u.Id, u.FirstName, u.LastName, Role = u.Role.Name })

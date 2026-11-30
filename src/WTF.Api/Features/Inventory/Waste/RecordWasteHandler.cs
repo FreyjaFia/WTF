@@ -1,7 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
-using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Common.Extensions;
 using WTF.Api.Features.Audit.Enums;
 using WTF.Api.Features.Inventory.Waste.DTOs;
@@ -46,7 +45,6 @@ public class RecordWasteHandler(
 {
     private const decimal MaxQuantity = 999999.999m;
 
-    private static readonly string[] ReviewerRoles = SystemRolePermissions.RolesWith("stock.waste.review");
 
     public async Task<StockWasteDto?> Handle(RecordWasteCommand request, CancellationToken cancellationToken)
     {
@@ -241,11 +239,8 @@ public class RecordWasteHandler(
 
     private async Task NotifyReviewersAsync(Item item, StockWaste waste, CancellationToken cancellationToken)
     {
-        var recipients = await db.Users.AsNoTracking()
-            .Where(u => u.IsActive && ReviewerRoles.Contains(u.Role.Name)
-                        && (u.BranchScope == 0 || u.UserBranches.Any(b => b.BranchId == waste.BranchId)))
-            .Select(u => u.Id)
-            .ToListAsync(cancellationToken);
+        var recipients = await new NotificationAudience(db)
+            .UserIdsAsync(new AudienceRequest("stock.waste.review", waste.BranchId), cancellationToken);
         if (recipients.Count == 0)
         {
             return;

@@ -11,6 +11,7 @@
       </p>
     </div>
     <div class="flex items-center gap-2">
+      <a [routerLink]="alertsRoute" class="app-btn app-btn-secondary app-btn-sm" data-testid="notifications-alerts-link">Alerts</a>
       <app-filter-button [count]="activeFilterCount()" (pressed)="openFilters()" />
       <button
         type="button"

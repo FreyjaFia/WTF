@@ -7,6 +7,17 @@ export function notificationIcon(kind: string): string {
       return 'icon-stock-alert';
     case NotificationKinds.WasteReview:
       return 'icon-delete';
+    case NotificationKinds.KitchenTicket:
+    case NotificationKinds.KitchenChange:
+    case NotificationKinds.KitchenStop:
+    case NotificationKinds.OrderReady:
+      return 'icon-coffee';
+    case NotificationKinds.OrderCreated:
+    case NotificationKinds.OnlineOrder:
+    case NotificationKinds.OrderStatus:
+      return 'icon-cart';
+    case NotificationKinds.OrderMessage:
+      return 'icon-chat';
     default:
       return 'icon-notifications';
   }

@@ -98,6 +98,8 @@ export interface BrandDto {
   seniorPwdEnabled?: boolean;
   vatRegistered?: boolean;
   kitchenBoardEnabled?: boolean;
+  kitchenAlertsEnabled?: boolean;
+  kitchenPushChanges?: boolean;
 }
 
 export interface PublicBrandDto {

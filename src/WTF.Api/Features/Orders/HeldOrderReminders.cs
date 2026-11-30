@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
-using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Features.Notifications;
 using WTF.Api.Services;
 using WTF.Calculations.Orders;
@@ -47,8 +46,6 @@ public sealed class HeldOrderReminderService(
 {
     public const string StatePath = "system/held-order-reminders.json";
 
-    private static readonly string[] DeciderRoles = SystemRolePermissions.RolesWith("orders.override");
-
     public async Task<HeldOrderReminderResult> RunAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
@@ -81,11 +78,8 @@ public sealed class HeldOrderReminderService(
             agedAmount += held.AgedAmount;
 
             // Only the deciders who work in that branch (or see every branch) hear about its orders.
-            var recipients = await db.Users.AsNoTracking()
-                .Where(u => u.IsActive && DeciderRoles.Contains(u.Role.Name)
-                    && (u.BranchScope == 0 || u.UserBranches.Any(b => b.BranchId == branch.Id)))
-                .Select(u => u.Id)
-                .ToListAsync(cancellationToken);
+            var recipients = await new NotificationAudience(db)
+                .UserIdsAsync(new AudienceRequest("orders.override", branch.Id), cancellationToken);
 
             if (settings.DryRun || recipients.Count == 0)
             {
