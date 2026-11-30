@@ -81,11 +81,6 @@
                 [class.input-error]="line.controls.quantity.touched && line.controls.quantity.invalid"
               />
             </div>
-            @if (line.controls.quantity.touched && line.controls.quantity.errors?.['exceeds']; as exceeds) {
-              <p class="text-error col-span-12 text-sm" role="alert" data-testid="transfer-exceeds">
-                Only {{ exceeds.available | number: '1.0-3' }} {{ unitOf(line.controls.itemId.value) }} available here.
-              </p>
-            }
             <div class="col-span-3 flex h-10 items-center justify-end sm:col-span-1">
               <button
                 type="button"
@@ -97,6 +92,11 @@
                 <app-icon name="icon-close" [class]="'h-4 w-4'" />
               </button>
             </div>
+            @if (line.controls.quantity.touched && line.controls.quantity.errors?.['exceeds']; as exceeds) {
+              <p class="text-error col-span-12 text-sm" role="alert" data-testid="transfer-exceeds">
+                Only {{ exceeds.available | number: '1.0-3' }} {{ unitOf(line.controls.itemId.value) }} available here.
+              </p>
+            }
           </div>
         }
         <div>
