@@ -33,7 +33,7 @@ export class BranchSwitcherPage {
   }
 
   public async logOut(): Promise<void> {
-    await this.page.locator('.navbar .avatar:visible, aside.app-sidebar .avatar:visible').first().click();
+    await this.page.locator('.navbar .avatar:visible, [data-testid="sidebar-avatar"]:visible').first().click();
     await this.page.getByText('Logout', { exact: true }).first().click();
     const confirm = this.page.getByRole('button', { name: 'Log out', exact: true });
     // The sidebar asks first; the header signs out at once. Wait for whichever comes, never peek before the dialog is drawn.
