@@ -113,9 +113,10 @@ async Task SeedMainShopAsync()
     var settings = await db.TenantSettings.FirstOrDefaultAsync(s => s.TenantId == shopId);
     if (settings is not null)
     {
-        var filled = !settings.SeniorPwdEnabled || !settings.KitchenBoardEnabled;
+        var filled = !settings.SeniorPwdEnabled || !settings.KitchenBoardEnabled || !settings.KitchenAlertsEnabled;
         settings.SeniorPwdEnabled = true;
         settings.KitchenBoardEnabled = true;
+        settings.KitchenAlertsEnabled = true;
         settings.Address = Fill(settings.Address, "1 Coffee Street, Makati City", ref filled);
         settings.Phone = Fill(settings.Phone, "02 8123 4567", ref filled);
         settings.ReceiptHeader = Fill(settings.ReceiptHeader, "Thank you for visiting!", ref filled);
@@ -164,6 +165,14 @@ async Task SeedMainShopAsync()
     var owner = await db.Users.IgnoreQueryFilters().FirstAsync(u => u.Username == OwnerUsername);
     var cashier = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username == "cashier") ?? owner;
     var manager = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username == "manager") ?? owner;
+
+    // Alerts page demo: the manager has muted customer chat on their own devices, so the switch shows both states.
+    if (manager.Id != owner.Id && !await db.UserNotificationMutes.IgnoreQueryFilters().AnyAsync(m => m.UserId == manager.Id))
+    {
+        db.UserNotificationMutes.Add(new UserNotificationMute { UserId = manager.Id, GroupKey = "chat", TenantId = shopId, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        added.Add("alert choice: the manager muted customer chat alerts");
+    }
 
     // Categories and add-on types have ids chosen by the app, unique across all shops
     var categories = await EnsureCategoriesAsync(db, shopId);
