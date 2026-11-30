@@ -34,47 +34,6 @@
     </div>
   }
 
-  <div
-    class="overflow-visible border-gray-200 px-4 py-4"
-    [class.border-b]="!isCollapsed()"
-    [class.border-t]="isCollapsed()"
-    [class.order-1]="isCollapsed()"
-  >
-    <div
-      class="flex items-center gap-3"
-      [class.justify-center]="isCollapsed()"
-      [class.flex-col]="isCollapsed()"
-    >
-      <div class="dropdown z-45" [class.dropdown-bottom]="!isCollapsed()" [class.dropdown-top]="isCollapsed()">
-        <div
-          tabindex="0"
-          role="button"
-          class="avatar cursor-pointer rounded-full p-0.5 ring-2 ring-transparent transition-all hover:ring-brand/30 active:scale-95"
-        >
-          <div class="w-12 rounded-full">
-            @if (imageUrl) {
-              <img alt="User avatar" [src]="imageUrl" />
-            } @else {
-              <app-avatar [label]="userFullName" [size]="44"></app-avatar>
-            }
-          </div>
-        </div>
-        <app-profile-menu [userFullName]="userFullName" [userRoleLabel]="userRoleLabel" align="start" [showUserInfo]="false" (logoutRequested)="requestLogout()" />
-      </div>
-
-      <div class="min-w-0" [class.hidden]="isCollapsed()">
-        <div class="truncate text-sm font-semibold text-gray-800">{{ userFullName }}</div>
-        <div class="flex items-center gap-2 text-xs text-gray-500">
-          <span class="truncate">{{ userRoleLabel }}</span>
-          <span [class.text-emerald-700]="isOnline()" [class.text-amber-700]="!isOnline()">
-            {{ isOnline() ? 'Online' : 'Offline' }}
-          </span>
-        </div>
-        <div class="text-[10px] text-gray-400">{{ now() | date: 'EEE, MMM d, y - h:mm a' }}</div>
-      </div>
-    </div>
-  </div>
-
   <nav class="flex-1 overflow-y-auto px-2.5 py-4">
     <div class="mb-3 space-y-1 border-b border-gray-200 pb-3">
       @if (authService.canReadManagement()) {
@@ -184,7 +143,43 @@
     </div>
   </nav>
 
-  <div class="border-t border-gray-200 p-2.5" [class.flex]="!isCollapsed()" [class.items-center]="!isCollapsed()" [class.order-2]="isCollapsed()">
+  <div class="overflow-visible border-t border-gray-200 px-4 py-3">
+    <div
+      class="flex items-center gap-3"
+      [class.justify-center]="isCollapsed()"
+      [class.flex-col]="isCollapsed()"
+    >
+      <div class="dropdown dropdown-top z-45">
+        <div
+          tabindex="0"
+          role="button"
+          class="avatar cursor-pointer rounded-full p-0.5 ring-2 ring-transparent transition-all hover:ring-brand/30 active:scale-95"
+        >
+          <div class="w-12 rounded-full">
+            @if (imageUrl) {
+              <img alt="User avatar" [src]="imageUrl" />
+            } @else {
+              <app-avatar [label]="userFullName" [size]="44"></app-avatar>
+            }
+          </div>
+        </div>
+        <app-profile-menu [userFullName]="userFullName" [userRoleLabel]="userRoleLabel" align="start" [showUserInfo]="false" (logoutRequested)="requestLogout()" />
+      </div>
+
+      <div class="min-w-0" [class.hidden]="isCollapsed()">
+        <div class="truncate text-sm font-semibold text-gray-800">{{ userFullName }}</div>
+        <div class="flex items-center gap-2 text-xs text-gray-500">
+          <span class="truncate">{{ userRoleLabel }}</span>
+          <span [class.text-emerald-700]="isOnline()" [class.text-amber-700]="!isOnline()">
+            {{ isOnline() ? 'Online' : 'Offline' }}
+          </span>
+        </div>
+        <div class="text-[10px] text-gray-400">{{ now() | date: 'EEE, MMM d, y - h:mm a' }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="border-t border-gray-200 p-2.5" [class.flex]="!isCollapsed()" [class.items-center]="!isCollapsed()">
     <button
       type="button"
       class="flex w-full min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
