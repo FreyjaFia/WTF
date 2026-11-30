@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AlertService, AuthService, InventoryService } from '@core/services';
+import { BranchService } from '@core/services/branch.service';
 import { ItemBranchStockDto, ItemDto } from '@shared/models';
 
 type RowGroup = FormGroup<{
@@ -30,6 +31,7 @@ export class ItemBranchSettingsComponent {
   private readonly inventoryService = inject(InventoryService);
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
+  private readonly branchService = inject(BranchService);
 
   public readonly item = input.required<ItemDto>();
   public readonly saved = output<ItemBranchStockDto[]>();
@@ -37,10 +39,17 @@ export class ItemBranchSettingsComponent {
   protected readonly rows = new FormArray<RowGroup>([]);
   protected readonly isSaving = signal(false);
   protected readonly branches = signal<ItemBranchStockDto[]>([]);
-  protected readonly canEdit = computed(() => this.authService.canWriteItems());
+  protected readonly canWrite = computed(() => this.authService.canWriteItems());
+  protected readonly isAllBranches = computed(() => this.branchService.isAllSelected());
+  protected readonly canEdit = computed(() => this.canWrite() && !this.isAllBranches());
   protected readonly canSeeCosts = computed(() => this.authService.canReadInventoryCosts());
 
   public constructor() {
+    effect(() => {
+      this.canEdit();
+      this.applyAccess();
+    });
+
     effect(() => {
       const id = this.item().id;
       this.inventoryService.getItemBranchSettings(id).subscribe({
@@ -116,5 +125,14 @@ export class ItemBranchSettingsComponent {
     }
 
     this.rows.markAsPristine();
+    this.applyAccess();
+  }
+
+  private applyAccess(): void {
+    if (this.canEdit()) {
+      this.rows.enable({ emitEvent: false });
+    } else {
+      this.rows.disable({ emitEvent: false });
+    }
   }
 }

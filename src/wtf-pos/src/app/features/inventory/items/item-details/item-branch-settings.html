@@ -83,6 +83,12 @@
         }
       </div>
 
+      @if (canWrite() && isAllBranches()) {
+        <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="branch-settings-pick-branch">
+          Pick a branch in the header to change these settings.
+        </p>
+      }
+
       @if (canEdit()) {
         <div class="flex justify-end gap-2">
           <button
