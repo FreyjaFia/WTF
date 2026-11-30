@@ -1,4 +1,4 @@
-import { APIResponse } from '@playwright/test';
+import { APIResponse, expect } from '@playwright/test';
 import { ApiClient } from '@api/client';
 import { OrderStatus, PaymentMethod } from '@data/enums';
 import { Role } from '@data/users';
@@ -82,6 +82,22 @@ export class OrdersApi {
 
   public async withStatusContaining(status: number, productId: string): Promise<readonly Order[]> {
     return (await this.withStatus(status)).filter((order) => order.items.some((line) => line.productId === productId));
+  }
+
+  public async waitForOne(status: number, productId: string, timeout: number): Promise<Order> {
+    let found: Order | undefined;
+    // The order is taken from the poll that finds it: a second list call can miss it when other tests shift rows between pages.
+    await expect
+      .poll(
+        async () => {
+          const orders = await this.withStatusContaining(status, productId);
+          found = orders[0];
+          return orders.length;
+        },
+        { timeout, message: `one order with status ${status} for the product` },
+      )
+      .toBe(1);
+    return found!;
   }
 
   public async approveHeld(id: string, role: Role = 'admin'): Promise<APIResponse> {

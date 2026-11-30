@@ -59,10 +59,7 @@ test.describe('what the cashier is told after a sync @orders @offline', () => {
     await editor.payCash(100);
     await page.context().setOffline(false);
 
-    await expect
-      .poll(async () => (await api.orders.withStatusContaining(OrderStatus.Completed, drink.id)).length, { timeout: SYNC_TIMEOUT_MS })
-      .toBe(1);
-    const [saved] = await api.orders.withStatusContaining(OrderStatus.Completed, drink.id);
+    const saved = await api.orders.waitForOne(OrderStatus.Completed, drink.id, SYNC_TIMEOUT_MS);
     const row = lastSync.row(`Saved as order #${saved.orderNumber} with a note`);
     await expect(row).toBeVisible();
     await expect(row).toContainText(STOCK_NOTE);
@@ -89,10 +86,7 @@ test.describe('what the cashier is told after a sync @orders @offline', () => {
     await editor.payCash(100);
     await page.context().setOffline(false);
 
-    await expect
-      .poll(async () => (await api.orders.withStatusContaining(OrderStatus.PendingReview, drink.id)).length, { timeout: SYNC_TIMEOUT_MS })
-      .toBe(1);
-    const [held] = await api.orders.withStatusContaining(OrderStatus.PendingReview, drink.id);
+    const held = await api.orders.waitForOne(OrderStatus.PendingReview, drink.id, SYNC_TIMEOUT_MS);
     const row = lastSync.row(`Order #${held.orderNumber} sent for review`);
     await expect(row).toBeVisible();
     await expect(row.getByRole('listitem')).toHaveCount(1);

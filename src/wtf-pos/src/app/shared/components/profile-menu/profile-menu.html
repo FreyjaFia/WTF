@@ -1,9 +1,10 @@
 <div
   tabindex="-1"
-  class="dropdown-content z-45 text-left mt-3 w-56 overflow-hidden rounded-xl border border-gray-200 bg-surface shadow-xl"
+  class="dropdown-content z-45 text-left my-3 w-56 overflow-hidden rounded-xl border border-gray-200 bg-surface shadow-xl"
   [class.right-0]="align() === 'end'"
   [class.left-0]="align() === 'start'"
 >
+  @if (showUserInfo()) {
   <div class="border-b border-gray-100 px-4 py-3" data-user-info>
     <div class="truncate text-sm font-semibold text-gray-800">{{ userFullName() }}</div>
     <div class="flex items-center gap-2 text-xs text-gray-500">
@@ -15,8 +16,8 @@
     <div class="mt-0.5 text-[10px] text-gray-400">
       {{ now() | date: 'EEE, MMM d, y • h:mm:ss a' }}
     </div>
-    <div class="mt-0.5 text-[10px] font-semibold text-gray-400" data-testid="menu-version">v{{ appVersion }}</div>
   </div>
+  }
   <div class="p-1.5">
     <div class="px-3 pb-1 pt-2 text-[10px] font-semibold tracking-wider text-gray-400 uppercase">Style</div>
     <div role="radiogroup" aria-label="Style" data-testid="menu-styles">
@@ -85,4 +86,5 @@
       <app-icon name="icon-logout" [class]="'h-4.5 w-4.5 text-red-500'" />
       Logout
     </a>
+    <div class="mt-1 border-t border-gray-100 px-3 pt-2 pb-1 text-[10px] font-semibold text-gray-400" data-testid="menu-version">{{ versionLabel }}</div>
   </div></div>

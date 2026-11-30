@@ -163,10 +163,11 @@ describe('SidebarComponent', () => {
 
   it('shows online and offline status', async () => {
     const { fixture, el, fakes } = await setup();
-    expect(el.textContent).toContain('Online');
+    const status = (): string => el.querySelector('[data-testid="sidebar-status"]')?.textContent?.trim() ?? '';
+    expect(status()).toBe('Online');
     fakes.connectivity.isOnline.set(false);
     fixture.detectChanges();
-    expect(el.textContent).toContain('Offline');
+    expect(status()).toBe('Offline');
   });
 
   it('shows permitted navigation entries', async () => {
@@ -220,14 +221,15 @@ describe('SidebarComponent', () => {
 
     expect(aside.classList).toContain('w-60');
     expect(toggle().getAttribute('aria-label')).toBe('Collapse sidebar');
-    expect(el.textContent).toContain('POS');
+    const accountName = (): string => el.querySelector('[data-testid="sidebar-account-name"]')?.textContent?.trim() ?? '';
+    expect(accountName()).not.toBe('');
 
     toggle().click();
     fixture.detectChanges();
     expect(aside.classList).toContain('w-21');
     expect(aside.classList).toContain('sidebar-collapsed');
     expect(toggle().getAttribute('aria-label')).toBe('Expand sidebar');
-    expect(el.textContent).not.toContain('POS');
+    expect(accountName()).toBe('');
 
     toggle().click();
     fixture.detectChanges();
@@ -251,6 +253,22 @@ describe('SidebarComponent', () => {
     widthListeners.forEach((fn) => fn({ matches: false }));
     fixture.detectChanges();
     expect(aside.classList).toContain('w-21');
+  });
+
+  it('keeps the account at the bottom whether the sidebar is open or collapsed', async () => {
+    const { fixture, el } = await setup();
+    const aside = el.querySelector('aside')!;
+    const accountIsLast = (): boolean => aside.lastElementChild?.querySelector('[data-testid="sidebar-account"]') !== null;
+    const menuUserInfo = (): Element | null => el.querySelector('[data-testid="sidebar-account"] [data-user-info]');
+
+    expect(accountIsLast()).toBe(true);
+    expect(menuUserInfo()).toBeNull();
+
+    (el.querySelector('[aria-label$="sidebar"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(accountIsLast()).toBe(true);
+    // The collapsed rail hides the name, so the menu shows it instead
+    expect(menuUserInfo()).not.toBeNull();
   });
 
   it('uses the same profile menu as the phone header, with the style choice inside it', async () => {
@@ -312,11 +330,12 @@ describe('SidebarComponent', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     vi.setSystemTime(new Date('2026-01-01T10:00:00'));
     const { fixture, el } = await setup();
-    expect(el.textContent).toContain('10:00 AM');
+    const clock = (): string => el.querySelector('[data-testid="sidebar-clock"]')?.textContent?.trim() ?? '';
+    expect(clock()).toBe('Thu, Jan 1 · 10:00:00 AM');
 
     vi.advanceTimersByTime(120000);
     fixture.detectChanges();
-    expect(el.textContent).toContain('10:02 AM');
+    expect(clock()).toBe('Thu, Jan 1 · 10:02:00 AM');
 
     fixture.destroy();
     expect(vi.getTimerCount()).toBe(0);

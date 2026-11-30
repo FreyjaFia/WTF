@@ -129,7 +129,7 @@ test.describe('alerts @notifications @alerts', () => {
     await page.getByTestId('alerts-back').click();
     await expect(page).toHaveURL(/\/notifications$/);
 
-    await page.locator('aside.app-sidebar .avatar').first().click();
+    await page.locator('[data-testid="sidebar-avatar"]').first().click();
     await page.locator('[data-testid="menu-alerts"]:visible').click();
     await expect(page).toHaveURL(/\/alerts$/);
   });
