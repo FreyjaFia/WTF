@@ -298,6 +298,6 @@ RBAC and plan-gating merges.
   Kitchen role lands on the board, kitchen chip and Kitchen filter in the order list, chip and "Mark served" in order details,
   "Offline: tell the kitchen" reminder after an offline sale.
 - **Decisions taken**: board off by default for new shops; served orders show for today only; no per-line state.
-- **Not built / later**: printing, per-line state, a pickup screen for customers.
+- **Not built / later**: printing, per-line state, a pickup screen for customers. Push alerts for the kitchen are planned in [kitchen-notifications](kitchen-notifications.md).
 - **Tests**: `KitchenBoardRulesTests`, `KitchenDatabaseTests`, Angular `kitchen-board.spec.ts` and `kitchen-board.spec.ts`
   (calculations), Playwright `tests/kitchen` at 375, 820 and 1440.
