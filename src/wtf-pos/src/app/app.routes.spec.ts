@@ -233,6 +233,7 @@ describe('app.routes', () => {
       'management/setup',
       'management/shop',
       'notifications',
+      'alerts',
       'my-profile',
       'not-in-plan',
     ]);

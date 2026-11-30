@@ -9,8 +9,8 @@ using WTF.Api.Services;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 using WTF.Domain.Tenancy;
-using static WTF.Tests.Features.Reports.SalesSeed;
 using WTF.Tests.Infrastructure;
+using static WTF.Tests.Features.Reports.SalesSeed;
 
 namespace WTF.Tests.Features.Orders;
 
