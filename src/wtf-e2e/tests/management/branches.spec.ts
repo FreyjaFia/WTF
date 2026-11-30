@@ -107,9 +107,22 @@ test.describe('Branches @management @branches', () => {
       // A closed branch sorts after the open ones, so with many branches in the shop it moves to a later page.
       const closedRow = page.getByTestId(`branch-row-${code}`);
       const next = page.getByTestId('pagination').getByRole('button', { name: 'Next' });
-      for (let step = 0; step < 20 && (await closedRow.count()) === 0 && (await next.isEnabled()); step++) {
-        await next.click();
-      }
+      await expect
+        .poll(
+          async () => {
+            if ((await closedRow.count()) > 0) {
+              return true;
+            }
+
+            if (await next.isEnabled()) {
+              await next.click();
+            }
+
+            return false;
+          },
+          { timeout: 30000, message: 'the closed branch shows on some page of the list' },
+        )
+        .toBe(true);
       await expect(closedRow).toContainText('Closed');
 
       const branches = await api.branches.list();
