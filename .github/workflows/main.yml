@@ -21,12 +21,12 @@ jobs:
       tag_name: ${{ steps.version.outputs.tag_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Resolve app version and validate tag
         id: version
@@ -69,15 +69,15 @@ jobs:
           - 1433:1433
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.x'
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
@@ -96,18 +96,18 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: src/wtf-pos/package-lock.json
 
       - name: Cache app node_modules
         id: app-modules
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: src/wtf-pos/node_modules
           key: ${{ runner.os }}-node20-app-modules-${{ hashFiles('src/wtf-pos/package-lock.json') }}
@@ -144,15 +144,15 @@ jobs:
           - 1433:1433
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.x'
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
@@ -160,9 +160,9 @@ jobs:
             ${{ runner.os }}-nuget-
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             src/wtf-pos/package-lock.json
@@ -170,7 +170,7 @@ jobs:
 
       - name: Cache app node_modules
         id: app-modules
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: src/wtf-pos/node_modules
           key: ${{ runner.os }}-node20-app-modules-${{ hashFiles('src/wtf-pos/package-lock.json') }}
@@ -182,7 +182,7 @@ jobs:
 
       - name: Cache test node_modules
         id: e2e-modules
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: src/wtf-e2e/node_modules
           key: ${{ runner.os }}-node20-e2e-modules-${{ hashFiles('src/wtf-e2e/package-lock.json') }}
@@ -194,7 +194,7 @@ jobs:
 
       - name: Cache Playwright browser
         id: playwright-browser
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('src/wtf-e2e/package-lock.json') }}
@@ -217,7 +217,7 @@ jobs:
 
       - name: Upload the test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: e2e-report-shard-${{ matrix.shard }}
           path: |
@@ -234,15 +234,15 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.x'
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
@@ -281,7 +281,7 @@ jobs:
 
       - name: Upload API Artifact
         if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: api-drop
           path: ./publish
@@ -293,15 +293,15 @@ jobs:
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.x'
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
@@ -337,7 +337,7 @@ jobs:
           mv ./publish/appsettings.Production.tmp.json ./publish/appsettings.Production.json
 
       - name: Upload API Artifact (staging)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: api-drop-staging
           path: ./publish
@@ -349,12 +349,12 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: src/wtf-pos/package-lock.json
 
@@ -372,7 +372,7 @@ jobs:
 
       - name: Upload Frontend Artifact
         if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frontend-drop
           path: src/wtf-pos/dist/wtf-pos/browser/
@@ -384,12 +384,12 @@ jobs:
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: src/wtf-pos/package-lock.json
 
@@ -402,7 +402,7 @@ jobs:
         run: npm run build:staging
 
       - name: Upload Frontend Artifact (staging)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frontend-drop-staging
           path: src/wtf-pos/dist/wtf-pos/browser/
@@ -414,10 +414,10 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -440,13 +440,13 @@ jobs:
         run: npx cap sync android
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -477,7 +477,7 @@ jobs:
           cp src/wtf-pos/android/app/build/outputs/apk/production/release/app-production-release.apk "src/wtf-pos/android/app/build/outputs/apk/production/release/wtf-pos-v${VERSION}.apk"
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: android-apk
           path: src/wtf-pos/android/app/build/outputs/apk/production/release/wtf-pos-v${{ needs.versioning.outputs.app_version }}.apk
@@ -489,10 +489,10 @@ jobs:
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -511,13 +511,13 @@ jobs:
         run: npx cap sync android
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -549,7 +549,7 @@ jobs:
           cp src/wtf-pos/android/app/build/outputs/apk/staging/release/app-staging-release.apk "src/wtf-pos/android/app/build/outputs/apk/staging/release/wtf-pos-staging-${VERSION}-$(echo $SHA | cut -c1-7).apk"
 
       - name: Upload APK (staging)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: android-apk-staging
           path: src/wtf-pos/android/app/build/outputs/apk/staging/release/wtf-pos-staging-*.apk
@@ -561,7 +561,7 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Apply SQL scripts in order
         env:
@@ -640,7 +640,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -784,7 +784,7 @@ jobs:
           done
 
       - name: Setup .NET 10 (seed)
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
@@ -811,7 +811,7 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Checkout app_offline.htm
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           sparse-checkout: app_offline.htm
           sparse-checkout-cone-mode: false
@@ -822,13 +822,13 @@ jobs:
           sleep 10
 
       - name: Download API Artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: api-drop
           path: ./deploy
 
       - name: Download Frontend Artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: frontend-drop
           path: ./deploy/wwwroot
@@ -863,7 +863,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout app_offline.htm
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           sparse-checkout: app_offline.htm
           sparse-checkout-cone-mode: false
@@ -874,13 +874,13 @@ jobs:
           sleep 10
 
       - name: Download API Artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: api-drop-staging
           path: ./deploy
 
       - name: Download Frontend Artifact (staging)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: frontend-drop-staging
           path: ./deploy/wwwroot
@@ -907,7 +907,7 @@ jobs:
       contents: write
     steps:
       - name: Download APK Artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: android-apk
           path: ./release-assets
