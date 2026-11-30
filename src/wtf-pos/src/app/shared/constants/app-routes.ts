@@ -40,6 +40,7 @@ export const AppRoutes = {
   InventorySuggestedOrders: '/inventory/purchase-orders/suggestions',
   InventoryReceiving: '/inventory/receiving',
   Notifications: '/notifications',
+  Alerts: '/alerts',
   ManagementRoot: '/management',
   ManagementProducts: '/management/products',
   ManagementProductsNew: '/management/products/new',

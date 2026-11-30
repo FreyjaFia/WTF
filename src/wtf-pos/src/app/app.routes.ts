@@ -61,6 +61,7 @@ import { ShopComponent } from '@features/management/shop/shop';
 import { SyncPolicyPageComponent } from '@features/management/sync-policy/sync-policy-page';
 import { NotFoundComponent } from '@features/not-found/not-found';
 import { NotInPlanComponent } from '@features/not-in-plan/not-in-plan';
+import { AlertsComponent } from '@features/notifications/alerts/alerts';
 import { NotificationsComponent } from '@features/notifications/notifications';
 import { AwaitingApproval } from '@features/orders/awaiting-approval/awaiting-approval';
 import { HeldOrders } from '@features/orders/held-orders/held-orders';
@@ -349,6 +350,10 @@ export const routes: Routes = [
       {
         path: 'notifications',
         component: NotificationsComponent,
+      },
+      {
+        path: 'alerts',
+        component: AlertsComponent,
       },
       {
         path: 'my-profile',

@@ -71,7 +71,7 @@ public class KitchenDatabaseTests
         await using var db = s.Database.CreateContext(Shop);
         var sender = Substitute.For<ISender>();
         return await new MoveKitchenOrderHandler(
-                db, TestRequest.As(s.Staff.Id, AppRoles.Kitchen), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Conversations(), sender)
+                db, TestRequest.As(s.Staff.Id, AppRoles.Kitchen), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Conversations(), sender, TestFakes.Push())
             .Handle(new MoveKitchenOrderCommand(id, to, from, bringBack), CancellationToken.None);
     }
 
@@ -206,7 +206,7 @@ public class KitchenDatabaseTests
 
         await using var db = s.Database.CreateContext(new FixedTenant(Guid.NewGuid()));
         var result = await new MoveKitchenOrderHandler(
-                db, TestRequest.As(s.Staff.Id, AppRoles.Kitchen), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Conversations(), Substitute.For<ISender>())
+                db, TestRequest.As(s.Staff.Id, AppRoles.Kitchen), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Conversations(), Substitute.For<ISender>(), TestFakes.Push())
             .Handle(new MoveKitchenOrderCommand(id, KitchenState.Preparing), CancellationToken.None);
 
         result.ShouldBeNull();

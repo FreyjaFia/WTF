@@ -30,7 +30,8 @@ public class ApproveOrderHandler(
     IAuditService auditService,
     IConversationNotifier conversationNotifier,
     ISender sender,
-    ITenantFeatures tenantFeatures) : IRequestHandler<ApproveOrderCommand, OrderDto?>
+    ITenantFeatures tenantFeatures,
+    IPushNotificationService pushNotifications) : IRequestHandler<ApproveOrderCommand, OrderDto?>
 {
     public async Task<OrderDto?> Handle(ApproveOrderCommand request, CancellationToken cancellationToken)
     {
@@ -63,6 +64,11 @@ public class ApproveOrderHandler(
 
         await OrderDecision.NotifyAsync(dashboardHub, order, cancellationToken);
         await conversationNotifier.OrderChangedAsync(order, chat, cancellationToken);
+        if (order.KitchenStatus is not null)
+        {
+            await pushNotifications.SendKitchenTicketAsync(order, userId, cancellationToken);
+        }
+
         return await sender.Send(new GetOrderByIdQuery(order.Id), cancellationToken);
     }
 }

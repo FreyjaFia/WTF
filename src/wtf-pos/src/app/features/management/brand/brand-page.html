@@ -123,6 +123,36 @@
                 data-testid="brand-kitchenBoardEnabled"
               />
             </div>
+            @if (form.controls.kitchenBoardEnabled.value) {
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+                <div>
+                  <label for="brand-kitchenAlertsEnabled" class="text-sm font-medium text-gray-900">Send kitchen alerts to devices</label>
+                  <p class="text-xs text-gray-500">A new order rings the kitchen, and a finished order rings the cashier. Each person can mute their own alerts</p>
+                </div>
+                <input
+                  id="brand-kitchenAlertsEnabled"
+                  type="checkbox"
+                  formControlName="kitchenAlertsEnabled"
+                  class="toggle toggle-neutral toggle-sm shrink-0"
+                  data-testid="brand-kitchenAlertsEnabled"
+                />
+              </div>
+              @if (form.controls.kitchenAlertsEnabled.value) {
+                <div class="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+                  <div>
+                    <label for="brand-kitchenPushChanges" class="text-sm font-medium text-gray-900">Also push ticket changes</label>
+                    <p class="text-xs text-gray-500">Changed, added and cancelled orders ring too. Off keeps them on the board only, so the kitchen is not spammed</p>
+                  </div>
+                  <input
+                    id="brand-kitchenPushChanges"
+                    type="checkbox"
+                    formControlName="kitchenPushChanges"
+                    class="toggle toggle-neutral toggle-sm shrink-0"
+                    data-testid="brand-kitchenPushChanges"
+                  />
+                </div>
+              }
+            }
           </div>
         </div>
 

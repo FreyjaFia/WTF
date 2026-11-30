@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { Device } from '@capacitor/device';
@@ -19,11 +19,18 @@ import { NotificationService } from './notification.service';
 
 type PushPlatform = 'web' | 'android' | 'huawei';
 
+/** Whether this device can ring: on (permission and a registered token), off (tap to turn on), blocked in settings, or not able. */
+export type DeviceAlertState = 'on' | 'off' | 'blocked' | 'unsupported';
+
 /** The `type` the API sends for an order a customer placed through their link (it waits for approval). */
 export const PUSH_TYPE_ONLINE_ORDER = 'online-order';
 export const PUSH_TYPE_ORDER_MESSAGE = 'order-message';
 export const PUSH_TYPE_STOCK_ALERT = 'stock-alert';
 export const PUSH_TYPE_NOTIFICATION = 'notification';
+export const PUSH_TYPE_KITCHEN_ORDER = 'kitchen-order';
+export const PUSH_TYPE_KITCHEN_CHANGE = 'kitchen-change';
+export const PUSH_TYPE_KITCHEN_STOP = 'kitchen-stop';
+export const PUSH_TYPE_ORDER_READY = 'order-ready';
 
 @Injectable({ providedIn: 'root' })
 export class PushNotificationService implements OnDestroy {
@@ -39,6 +46,9 @@ export class PushNotificationService implements OnDestroy {
   private initialized = false;
   private androidListenersReady = false;
   private androidDeviceId: string | null = null;
+  private readonly _deviceState = signal<DeviceAlertState>('off');
+
+  public readonly deviceState = this._deviceState.asReadonly();
 
   public init(): void {
     if (this.initialized) {
@@ -46,6 +56,7 @@ export class PushNotificationService implements OnDestroy {
     }
 
     this.initialized = true;
+    void this.refreshDeviceState();
     this.loginSub = this.auth.isLoggedIn$.subscribe((isLoggedIn) => {
       if (isLoggedIn) {
         void this.register();
@@ -66,6 +77,46 @@ export class PushNotificationService implements OnDestroy {
 
   public triggerRefresh(): void {
     void this.register();
+  }
+
+  /** Called from a tap ("Turn on alerts"), because a browser only shows its permission question after one. */
+  public async enableAlerts(): Promise<void> {
+    await this.register();
+    await this.refreshDeviceState();
+  }
+
+  public async refreshDeviceState(): Promise<void> {
+    this._deviceState.set(await this.readDeviceState());
+  }
+
+  private async readDeviceState(): Promise<DeviceAlertState> {
+    const hasToken = !!localStorage.getItem('pushToken');
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const permission = await PushNotifications.checkPermissions();
+        if (permission.receive === 'denied') {
+          return 'blocked';
+        }
+
+        return permission.receive === 'granted' && hasToken ? 'on' : 'off';
+      } catch {
+        return 'unsupported';
+      }
+    }
+
+    if (typeof Notification === 'undefined') {
+      return 'unsupported';
+    }
+
+    if (Notification.permission === 'denied') {
+      return 'blocked';
+    }
+
+    if (Notification.permission === 'granted' && hasToken) {
+      return 'on';
+    }
+
+    return environment.firebaseConfig && environment.firebaseVapidKey ? 'off' : 'unsupported';
   }
 
   private async register(): Promise<void> {
@@ -94,6 +145,7 @@ export class PushNotificationService implements OnDestroy {
 
     localStorage.removeItem('pushToken');
     localStorage.removeItem('pushPlatform');
+    void this.refreshDeviceState();
   }
 
   private async registerWeb(): Promise<void> {
@@ -141,6 +193,8 @@ export class PushNotificationService implements OnDestroy {
         const systemNotification = new Notification(notification.title, {
           body: notification.body,
           icon: 'assets/images/icon-192.png',
+          // The same tag replaces the banner already shown for that order instead of stacking another.
+          tag: data['tag'],
           data: payload.data || {},
         });
 
@@ -264,6 +318,7 @@ export class PushNotificationService implements OnDestroy {
     await firstValueFrom(this.http.post<void>(`${this.baseUrl}/subscribe`, payload));
     localStorage.setItem('pushToken', token);
     localStorage.setItem('pushPlatform', platform);
+    void this.refreshDeviceState();
   }
 
   private async showLocalNotification(notification: {

@@ -10,6 +10,7 @@ using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
 using WTF.Api.Hubs;
 using WTF.Api.Services;
+using WTF.Calculations.Kitchen;
 using WTF.Calculations.Orders;
 using WTF.Domain.Data;
 
@@ -214,6 +215,11 @@ public class VoidOrderHandler(
             newStatus,
             userId,
             cancellationToken);
+
+        if (KitchenBoardRules.IsStopMakingCard((int)newStatus, order.KitchenStatus, order.KitchenDismissedAt is not null))
+        {
+            await pushNotifications.SendKitchenStopAsync(order, userId, cancellationToken);
+        }
 
         await auditService.LogAsync(
             action: AuditAction.OrderVoided,

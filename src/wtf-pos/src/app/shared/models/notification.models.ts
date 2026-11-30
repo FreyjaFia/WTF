@@ -36,3 +36,11 @@ export const NOTIFICATION_KIND_LABELS: Record<string, string> = {
   Subscription: 'Subscription',
   HeldOrderReview: 'Held orders',
 };
+
+export interface AlertGroupDto {
+  key: string;
+  label: string;
+  description: string;
+  canMute: boolean;
+  muted: boolean;
+}

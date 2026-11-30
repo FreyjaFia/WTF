@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
-using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Features.Notifications;
 using WTF.Api.Services;
 using WTF.Calculations.Subscriptions;
@@ -48,11 +47,8 @@ public sealed class SubscriptionReminderService(
         if (sub is not null && ReminderFor(sub.CurrentPeriodEnd, sub.GraceDays, nowUtc.UtcDateTime) is { } text
             && sub.ReminderSentOn != DateOnly.FromDateTime(nowUtc.UtcDateTime))
         {
-            var billingRoles = SystemRolePermissions.RolesWith("subscription.billing");
-            var owners = await db.Users.AsNoTracking()
-                .Where(u => u.IsActive && billingRoles.Contains(u.Role.Name))
-                .Select(u => u.Id)
-                .ToListAsync(cancellationToken);
+            var owners = await new NotificationAudience(db)
+                .UserIdsAsync(new AudienceRequest("subscription.billing"), cancellationToken);
 
             if (owners.Count > 0 && !settings.DryRun)
             {

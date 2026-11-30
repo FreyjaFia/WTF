@@ -565,7 +565,7 @@ public class OfflineSyncTests
 
     private HeldOrderApprover Approver(WTFDbContext db)
     {
-        return new HeldOrderApprover(db, TestFakes.Hub(), _audit, TestFakes.Conversations(), TestFakes.Stock(db), TestFakes.Features);
+        return new HeldOrderApprover(db, TestFakes.Hub(), _audit, TestFakes.Conversations(), TestFakes.Stock(db), TestFakes.Features, TestFakes.Push());
     }
 
     private ISender GetSender()

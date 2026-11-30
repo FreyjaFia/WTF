@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using WTF.Api.Common.Auth;
-using WTF.Api.Features.Branches.Enums;
+using WTF.Api.Common.Tenancy;
+using WTF.Api.Features.Kitchen;
+using WTF.Api.Features.Notifications;
 using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Calculations.Kitchen;
+using WTF.Calculations.Subscriptions;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 
@@ -45,6 +48,18 @@ public interface IPushNotificationService
         CancellationToken cancellationToken,
         bool isOverride = false);
 
+    /// <summary>A ticket reached the kitchen board. Goes to the people of the branch who can move tickets, never to the actor, and never with a price.</summary>
+    Task SendKitchenTicketAsync(Order order, Guid actorUserId, CancellationToken cancellationToken);
+
+    /// <summary>An edit changed or added to a ticket the kitchen already had. Only pushed when the shop asked for ticket changes; the board shows it live either way.</summary>
+    Task SendKitchenChangeAsync(Order order, KitchenChangeKind kind, string? note, Guid actorUserId, CancellationToken cancellationToken);
+
+    /// <summary>A started ticket was cancelled or refunded (the red "stop making" card). Same rules as a changed ticket.</summary>
+    Task SendKitchenStopAsync(Order order, Guid actorUserId, CancellationToken cancellationToken);
+
+    /// <summary>The kitchen finished an order. Goes to the people of the branch who take orders (the cashier who made it among them), not to the kitchen.</summary>
+    Task SendOrderReadyAsync(Order order, Guid actorUserId, CancellationToken cancellationToken);
+
     /// <summary>Any kind of notification (see Features/Notifications). It goes to the named people only and opens <c>path</c>.</summary>
     Task SendNotificationAsync(
         IReadOnlyCollection<Guid> userIds,
@@ -62,12 +77,18 @@ public static class PushTypes
     public const string OnlineOrder = "online-order";
     public const string OrderMessage = "order-message";
     public const string Notification = "notification";
+    public const string KitchenOrder = "kitchen-order";
+    public const string KitchenChange = "kitchen-change";
+    public const string KitchenStop = "kitchen-stop";
+    public const string OrderReady = "order-ready";
 }
 
 public sealed class PushNotificationService(
     WTFDbContext db,
     IFcmPushClient fcmClient,
     IHuaweiPushClient huaweiClient,
+    INotificationAudience audience,
+    KitchenTicketBursts bursts,
     ILogger<PushNotificationService> logger) : IPushNotificationService
 {
     private const string PlatformHuawei = "huawei";
@@ -86,13 +107,13 @@ public sealed class PushNotificationService(
             ["path"] = $"/orders/editor/{order.Id}"
         };
 
-        await SendToOthersAsync(
-            order,
-            "New order created",
-            $"Order {label} • PHP {totalAmount:N2}",
+        await SendToAudienceAsync(
+            Request(order, "orders.write", NotificationGroups.Orders, actorUserId),
+            priced => ("New order created", priced ? $"Order {label} • PHP {totalAmount:N2}" : $"Order {label}"),
             data,
-            actorUserId,
-            cancellationToken);
+            $"order {order.Id}",
+            cancellationToken,
+            skipKitchenStaff: order.KitchenStatus is not null);
     }
 
     public async Task SendLinkOrderCreatedAsync(
@@ -122,14 +143,15 @@ public sealed class PushNotificationService(
             parts.Add(fulfillment.Value.ToString());
         }
 
+        var plain = string.Join(" · ", parts);
         parts.Add($"PHP {totalAmount:N2}");
+        var priced = string.Join(" · ", parts);
 
-        await SendToOthersAsync(
-            order,
-            "New online order",
-            string.Join(" · ", parts),
+        await SendToAudienceAsync(
+            Request(order, "orders.write", NotificationGroups.Orders, null),
+            seesPrices => ("New online order", seesPrices ? priced : plain),
             data,
-            Guid.Empty,
+            $"order {order.Id}",
             cancellationToken);
     }
 
@@ -152,12 +174,11 @@ public sealed class PushNotificationService(
         };
 
         var who = string.IsNullOrWhiteSpace(customerName) ? "Customer" : customerName.Trim();
-        await SendToOthersAsync(
-            order,
-            $"New message on order {label}",
-            $"{who}: {preview}",
+        await SendToAudienceAsync(
+            Request(order, "chat.write", NotificationGroups.Chat, null),
+            _ => ($"New message on order {label}", $"{who}: {preview}"),
             data,
-            Guid.Empty,
+            $"order {order.Id}",
             cancellationToken);
     }
 
@@ -188,12 +209,11 @@ public sealed class PushNotificationService(
             ["path"] = $"/orders/details/{order.Id}"
         };
 
-        await SendToOthersAsync(
-            order,
-            $"Order {statusLabel}",
-            $"Order {label} • PHP {totalAmount:N2}",
+        await SendToAudienceAsync(
+            Request(order, "orders.write", NotificationGroups.Orders, actorUserId),
+            priced => ($"Order {statusLabel}", priced ? $"Order {label} • PHP {totalAmount:N2}" : $"Order {label}"),
             data,
-            actorUserId,
+            $"order {order.Id}",
             cancellationToken);
     }
 
@@ -211,12 +231,19 @@ public sealed class PushNotificationService(
             return;
         }
 
-        var tokens = await db.PushNotificationTokens
-            .AsNoTracking()
-            .Where(t => t.IsActive && userIds.Contains(t.UserId))
-            .Select(t => new PushTarget(t.Token, t.Platform))
-            .Distinct()
-            .ToListAsync(cancellationToken);
+        // A muted group stops the device push only; the saved row in the bell list stays.
+        var recipients = userIds.ToList();
+        if (NotificationGroups.ForKind(kind) is { } group)
+        {
+            var muted = await audience.MutedAsync(recipients, group, cancellationToken);
+            recipients = [.. recipients.Where(id => !muted.Contains(id))];
+            if (recipients.Count == 0)
+            {
+                return;
+            }
+        }
+
+        var tokens = await TokensAsync(recipients, cancellationToken);
 
         var data = new Dictionary<string, string>
         {
@@ -232,13 +259,188 @@ public sealed class PushNotificationService(
         await DeliverAsync(tokens, title, body, data, $"{kind} notification", cancellationToken);
     }
 
-    private async Task SendToOthersAsync(
-        Order order,
-        string title,
-        string body,
+    public async Task SendKitchenTicketAsync(Order order, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var alerts = await KitchenAlertsAsync(order, cancellationToken);
+            if (!alerts.On)
+            {
+                return;
+            }
+
+            var label = await OrderLabelLookup.LabelAsync(db, order, cancellationToken);
+            var recent = bursts.Record(order.TenantId, order.BranchId);
+            var data = KitchenData(order, PushTypes.KitchenOrder);
+
+            string title;
+            string body;
+            if (KitchenAlertRules.IsBurst(recent))
+            {
+                // A backlog (an offline sync, a rush): one summary per branch replaces the single banners on the device.
+                title = KitchenAlertRules.BurstTitle(recent);
+                body = KitchenAlertRules.BurstBody;
+                data["tag"] = $"kitchen-batch-{order.BranchId}";
+            }
+            else
+            {
+                var items = await db.OrderItems
+                    .AsNoTracking()
+                    .Include(i => i.Product)
+                    .Where(i => i.OrderId == order.Id)
+                    .OrderBy(i => i.SortOrder)
+                    .ThenBy(i => i.Id)
+                    .ToListAsync(cancellationToken);
+                title = KitchenAlertRules.TicketTitle(label);
+                body = KitchenAlertRules.TicketBody(KitchenLineKeys.FromOrderItems(items));
+            }
+
+            await SendToAudienceAsync(
+                Request(order, "kitchen.update", NotificationGroups.Kitchen, actorUserId),
+                _ => (title, body),
+                data,
+                $"kitchen ticket {order.Id}",
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to send the kitchen ticket push for order {OrderId}.", order.Id);
+        }
+    }
+
+    public async Task SendKitchenChangeAsync(
+        Order order, KitchenChangeKind kind, string? note, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var alerts = await KitchenAlertsAsync(order, cancellationToken);
+            if (!alerts.On || !alerts.PushChanges || kind == KitchenChangeKind.None)
+            {
+                return;
+            }
+
+            var label = await OrderLabelLookup.LabelAsync(db, order, cancellationToken);
+            var title = kind == KitchenChangeKind.Added ? KitchenAlertRules.AddedTitle(label) : KitchenAlertRules.ChangedTitle(label);
+            var body = string.IsNullOrWhiteSpace(note) ? "Open the kitchen board." : note;
+
+            await SendToAudienceAsync(
+                Request(order, "kitchen.update", NotificationGroups.Kitchen, actorUserId),
+                _ => (title, body),
+                KitchenData(order, PushTypes.KitchenChange),
+                $"kitchen change {order.Id}",
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to send the kitchen change push for order {OrderId}.", order.Id);
+        }
+    }
+
+    public async Task SendKitchenStopAsync(Order order, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var alerts = await KitchenAlertsAsync(order, cancellationToken);
+            if (!alerts.On || !alerts.PushChanges)
+            {
+                return;
+            }
+
+            var label = await OrderLabelLookup.LabelAsync(db, order, cancellationToken);
+            var actorName = await db.Users
+                .AsNoTracking()
+                .Where(u => u.Id == actorUserId)
+                .Select(u => u.FirstName)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            await SendToAudienceAsync(
+                Request(order, "kitchen.update", NotificationGroups.Kitchen, actorUserId),
+                _ => (KitchenAlertRules.StopTitle(label), KitchenAlertRules.StopBody(KitchenAlertRules.FirstName(actorName))),
+                KitchenData(order, PushTypes.KitchenStop),
+                $"kitchen stop {order.Id}",
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to send the stop making push for order {OrderId}.", order.Id);
+        }
+    }
+
+    public async Task SendOrderReadyAsync(Order order, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var alerts = await KitchenAlertsAsync(order, cancellationToken);
+            if (!alerts.On)
+            {
+                return;
+            }
+
+            var label = await OrderLabelLookup.LabelAsync(db, order, cancellationToken);
+            var customerName = order.CustomerId is { } customerId
+                ? await db.Customers.AsNoTracking().Where(c => c.Id == customerId).Select(c => c.FirstName).FirstOrDefaultAsync(cancellationToken)
+                : null;
+            var data = new Dictionary<string, string>
+            {
+                ["orderId"] = order.Id.ToString(),
+                ["orderNumber"] = order.OrderNumber.ToString(),
+                ["type"] = PushTypes.OrderReady,
+                ["path"] = $"/orders/details/{order.Id}",
+                ["tag"] = $"ready-{order.Id}"
+            };
+
+            await SendToAudienceAsync(
+                Request(order, "orders.write", NotificationGroups.Orders, actorUserId),
+                _ => (KitchenAlertRules.ReadyTitle(label), KitchenAlertRules.ReadyBody(KitchenAlertRules.FirstName(customerName), label)),
+                data,
+                $"order ready {order.Id}",
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to send the order ready push for order {OrderId}.", order.Id);
+        }
+    }
+
+    private static AudienceRequest Request(Order order, string permission, string group, Guid? actorUserId) =>
+        new(permission, order.BranchId, actorUserId is { } actor && actor != Guid.Empty ? actor : null, null, group);
+
+    private static Dictionary<string, string> KitchenData(Order order, string type) => new()
+    {
+        ["orderId"] = order.Id.ToString(),
+        ["orderNumber"] = order.OrderNumber.ToString(),
+        ["type"] = type,
+        ["path"] = "/kitchen",
+        ["tag"] = $"kitchen-{order.Id}"
+    };
+
+    private sealed record KitchenAlertState(bool On, bool PushChanges);
+
+    // Kitchen alerts need the board to be on (plan and the shop's switch) and the shop's "send kitchen alerts" option, and the
+    // order must be one the board tracks.
+    private async Task<KitchenAlertState> KitchenAlertsAsync(Order order, CancellationToken cancellationToken)
+    {
+        if (order.KitchenStatus is null || !await TenantPlanLookup.HasFeatureAsync(db, PlanFeatures.Kitchen, cancellationToken))
+        {
+            return new KitchenAlertState(false, false);
+        }
+
+        var settings = await db.TenantSettings
+            .AsNoTracking()
+            .Select(s => new { s.KitchenAlertsEnabled, s.KitchenPushChanges })
+            .FirstOrDefaultAsync(cancellationToken);
+        return settings is { KitchenAlertsEnabled: true }
+            ? new KitchenAlertState(true, settings.KitchenPushChanges)
+            : new KitchenAlertState(false, false);
+    }
+
+    private async Task SendToAudienceAsync(
+        AudienceRequest request,
+        Func<bool, (string Title, string Body)> text,
         Dictionary<string, string> data,
-        Guid actorUserId,
-        CancellationToken cancellationToken)
+        string subject,
+        CancellationToken cancellationToken,
+        bool skipKitchenStaff = false)
     {
         if (!fcmClient.IsConfigured && !huaweiClient.IsConfigured)
         {
@@ -246,30 +448,45 @@ public sealed class PushNotificationService(
             return;
         }
 
-        // A branch only tells the people who work in it (and those who see every branch).
-        var branchId = order.BranchId;
-        var allBranches = (byte)BranchScopeEnum.All;
+        var members = await audience.ForAsync(request, cancellationToken);
+        if (skipKitchenStaff && members.Count > 0 && (await KitchenAlertsForBranchAsync(cancellationToken)))
+        {
+            // The kitchen staff get the ticket alert (no price) for the same order, so they are not pinged twice.
+            var kitchenStaff = (await audience.UserIdsAsync(new AudienceRequest("kitchen.update", request.BranchId), cancellationToken)).ToHashSet();
+            members = [.. members.Where(m => !kitchenStaff.Contains(m.UserId))];
+        }
 
-        var tokens = await db.PushNotificationTokens
+        foreach (var priced in new[] { true, false })
+        {
+            var ids = members.Where(m => m.SeesPrices == priced).Select(m => m.UserId).ToList();
+            if (ids.Count == 0)
+            {
+                continue;
+            }
+
+            var tokens = await TokensAsync(ids, cancellationToken);
+            var (title, body) = text(priced);
+            await DeliverAsync(tokens, title, body, data, subject, cancellationToken);
+        }
+    }
+
+    private async Task<bool> KitchenAlertsForBranchAsync(CancellationToken cancellationToken)
+    {
+        if (!await TenantPlanLookup.HasFeatureAsync(db, PlanFeatures.Kitchen, cancellationToken))
+        {
+            return false;
+        }
+
+        return await db.TenantSettings.AsNoTracking().Select(s => s.KitchenAlertsEnabled).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private Task<List<PushTarget>> TokensAsync(List<Guid> userIds, CancellationToken cancellationToken) =>
+        db.PushNotificationTokens
             .AsNoTracking()
-            .Where(t => t.IsActive)
-            .Join(db.Users.Where(u => u.IsActive
-                    && (u.BranchScope == allBranches || db.UserBranches.Any(ub => ub.UserId == u.Id && ub.BranchId == branchId))),
-                token => token.UserId,
-                user => user.Id,
-                (token, user) => new { token, user.RoleId })
-            .Join(db.UserRoles,
-                joined => joined.RoleId,
-                role => role.Id,
-                (joined, role) => new { joined.token, role.Name })
-            .Where(x => x.Name != AppRoles.AdminViewer)
-            .Where(x => x.token.UserId != actorUserId)
-            .Select(x => new PushTarget(x.token.Token, x.token.Platform))
+            .Where(t => t.IsActive && userIds.Contains(t.UserId))
+            .Select(t => new PushTarget(t.Token, t.Platform))
             .Distinct()
             .ToListAsync(cancellationToken);
-
-        await DeliverAsync(tokens, title, body, data, $"order {order.Id}", cancellationToken);
-    }
 
     private sealed record PushTarget(string Token, string Platform);
 

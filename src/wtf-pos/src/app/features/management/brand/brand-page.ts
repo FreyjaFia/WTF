@@ -8,7 +8,7 @@ import { AppRoutes } from '@shared/constants/app-routes';
 import { BrandDto } from '@shared/models/subscription.models';
 
 type BrandField = {
-  name: Exclude<keyof BrandDto, 'logoUrl' | 'seniorPwdEnabled' | 'vatRegistered' | 'kitchenBoardEnabled'>;
+  name: Exclude<keyof BrandDto, 'logoUrl' | 'seniorPwdEnabled' | 'vatRegistered' | 'kitchenBoardEnabled' | 'kitchenAlertsEnabled' | 'kitchenPushChanges'>;
   label: string;
   placeholder: string;
 };
@@ -57,6 +57,8 @@ export class BrandPageComponent implements OnInit {
     seniorPwdEnabled: [false],
     vatRegistered: [false],
     kitchenBoardEnabled: [false],
+    kitchenAlertsEnabled: [true],
+    kitchenPushChanges: [false],
   });
 
   protected readonly logoUrl = signal<string | null>(null);
@@ -135,6 +137,8 @@ export class BrandPageComponent implements OnInit {
       seniorPwdEnabled: value.seniorPwdEnabled,
       vatRegistered: value.vatRegistered,
       kitchenBoardEnabled: value.kitchenBoardEnabled,
+      kitchenAlertsEnabled: value.kitchenAlertsEnabled,
+      kitchenPushChanges: value.kitchenPushChanges,
     };
 
     this.isSaving.set(true);
@@ -168,6 +172,8 @@ export class BrandPageComponent implements OnInit {
       seniorPwdEnabled: brand.seniorPwdEnabled ?? false,
       vatRegistered: brand.vatRegistered ?? false,
       kitchenBoardEnabled: brand.kitchenBoardEnabled ?? false,
+      kitchenAlertsEnabled: brand.kitchenAlertsEnabled ?? true,
+      kitchenPushChanges: brand.kitchenPushChanges ?? false,
     };
   }
 

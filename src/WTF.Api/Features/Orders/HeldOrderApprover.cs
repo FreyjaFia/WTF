@@ -22,7 +22,8 @@ public class HeldOrderApprover(
     IAuditService auditService,
     IConversationNotifier conversationNotifier,
     IOrderStockService stockService,
-    ITenantFeatures tenantFeatures) : IHeldOrderApprover
+    ITenantFeatures tenantFeatures,
+    IPushNotificationService pushNotifications) : IHeldOrderApprover
 {
     public async Task ApproveAsync(Order order, Guid userId, CancellationToken cancellationToken)
     {
@@ -53,5 +54,9 @@ public class HeldOrderApprover(
 
         await OrderDecision.NotifyAsync(dashboardHub, order, cancellationToken);
         await conversationNotifier.OrderChangedAsync(order, null, cancellationToken);
+        if (order.KitchenStatus is not null)
+        {
+            await pushNotifications.SendKitchenTicketAsync(order, userId, cancellationToken);
+        }
     }
 }

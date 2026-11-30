@@ -37,6 +37,12 @@ export class ProfileMenuComponent implements OnInit, OnDestroy {
     }
   }
 
+  protected goToAlerts(event?: Event): void {
+    event?.preventDefault();
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.router.navigateByUrl(AppRoutes.Alerts);
+  }
+
   protected goToMyProfile(event?: Event): void {
     event?.preventDefault();
     (document.activeElement as HTMLElement | null)?.blur();

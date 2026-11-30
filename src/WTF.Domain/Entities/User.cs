@@ -141,6 +141,8 @@ public partial class User
 
     public virtual ICollection<UserBranch> UserBranches { get; set; } = new List<UserBranch>();
 
+    public virtual ICollection<UserNotificationMute> UserNotificationMutes { get; set; } = new List<UserNotificationMute>();
+
     public virtual UserImage? UserImage { get; set; }
 
     public virtual ICollection<WasteReason> WasteReasonCreatedByNavigations { get; set; } = new List<WasteReason>();

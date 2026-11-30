@@ -9,8 +9,8 @@ using WTF.Api.Services;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 using WTF.Domain.Tenancy;
-using WTF.Tests.Infrastructure;
 using static WTF.Tests.Features.Reports.SalesSeed;
+using WTF.Tests.Infrastructure;
 
 namespace WTF.Tests.Features.Orders;
 
@@ -25,7 +25,7 @@ public class HeldOrderBulkApproveTests
     private Product? _product;
 
     private HeldOrderApprover Approver(WTFDbContext db) =>
-        new(db, TestFakes.Hub(), _audit, TestFakes.Conversations(), TestFakes.Stock(db), TestFakes.Features);
+        new(db, TestFakes.Hub(), _audit, TestFakes.Conversations(), TestFakes.Stock(db), TestFakes.Features, TestFakes.Push());
 
     private BulkApproveHeldOrdersHandler Bulk(IHeldOrderApprover? approver = null, WTFDbContext? db = null)
     {

@@ -45,5 +45,9 @@ public partial class TenantSetting
 
     public bool KitchenBoardEnabled { get; set; }
 
+    public bool KitchenAlertsEnabled { get; set; }
+
+    public bool KitchenPushChanges { get; set; }
+
     public virtual Tenant Tenant { get; set; } = null!;
 }

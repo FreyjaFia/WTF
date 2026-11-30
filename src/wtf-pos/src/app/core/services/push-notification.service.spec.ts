@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   isSupported: vi.fn(),
   onMessage: vi.fn(),
   pushRequestPermissions: vi.fn(),
+  pushCheckPermissions: vi.fn(),
   pushRegister: vi.fn(),
   pushAddListener: vi.fn(),
   localRequestPermissions: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('firebase/messaging', () => ({
 vi.mock('@capacitor/push-notifications', () => ({
   PushNotifications: {
     requestPermissions: mocks.pushRequestPermissions,
+    checkPermissions: mocks.pushCheckPermissions,
     register: mocks.pushRegister,
     addListener: mocks.pushAddListener,
   },
@@ -338,6 +340,16 @@ describe('PushNotificationService', () => {
         expect(shown.options).toMatchObject({ data: { type: 'stock-alert', path: '/inventory/alerts' } });
       });
 
+      it('shows a kitchen ticket with its tag so a newer alert replaces the banner, and opens the board', () => {
+        onMessageHandler({
+          notification: { title: 'New order #12', body: '2x Latte' },
+          data: { type: 'kitchen-order', orderId: '42', path: '/kitchen', tag: 'kitchen-42' },
+        });
+
+        const shown = FakeNotification.instances[0];
+        expect(shown.options).toMatchObject({ tag: 'kitchen-42', data: { path: '/kitchen' } });
+      });
+
       it('shows a system notification with title, body and icon', () => {
         onMessageHandler({
           notification: { title: 'New order', body: 'Order #1' },
@@ -589,6 +601,18 @@ describe('PushNotificationService', () => {
       const tap = (data: unknown): void =>
         listener('pushNotificationActionPerformed')({ notification: { data } } as never);
 
+      it('opens the kitchen board for a kitchen alert, though the payload names an order', async () => {
+        tap({ type: 'kitchen-order', orderId: '9', path: '/kitchen' });
+
+        await vi.waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/kitchen'));
+      });
+
+      it('opens the order details for an order that is ready', async () => {
+        tap({ type: 'order-ready', orderId: '9', path: '/orders/details/9' });
+
+        await vi.waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/orders/details/9'));
+      });
+
       it('navigates to the order details for an orderId', async () => {
         tap({ orderId: '9' });
 
@@ -698,6 +722,48 @@ describe('PushNotificationService', () => {
         );
         expect(alerts.error).toHaveBeenCalledWith(ServiceErrorMessages.Auth.SessionExpired);
       });
+    });
+  });
+
+  describe('device alert state', () => {
+    beforeEach(() => setup());
+
+    it('is on when the browser allows alerts and a token is registered', async () => {
+      FakeNotification.permission = 'granted';
+      localStorage.setItem('pushToken', 'web-token');
+
+      await service.refreshDeviceState();
+
+      expect(service.deviceState()).toBe('on');
+    });
+
+    it('is blocked when the browser refused alerts', async () => {
+      FakeNotification.permission = 'denied';
+
+      await service.refreshDeviceState();
+
+      expect(service.deviceState()).toBe('blocked');
+    });
+
+    it('is unsupported where the browser has no notifications', async () => {
+      vi.stubGlobal('Notification', undefined);
+
+      await service.refreshDeviceState();
+
+      expect(service.deviceState()).toBe('unsupported');
+    });
+
+    it('reads the phone permission in the app', async () => {
+      vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+      localStorage.setItem('pushToken', 'fcm-token');
+      mocks.pushCheckPermissions.mockResolvedValue({ receive: 'granted' });
+
+      await service.refreshDeviceState();
+      expect(service.deviceState()).toBe('on');
+
+      mocks.pushCheckPermissions.mockResolvedValue({ receive: 'denied' });
+      await service.refreshDeviceState();
+      expect(service.deviceState()).toBe('blocked');
     });
   });
 
