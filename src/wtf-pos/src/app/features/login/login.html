@@ -1,4 +1,6 @@
-<div class="app-login relative flex h-full flex-col items-center overflow-x-hidden px-4 py-6 overflow-y-auto">
+<div
+  class="app-login relative flex h-full flex-col items-center overflow-x-hidden overflow-y-auto px-4 py-6"
+>
   <div class="login-art" aria-hidden="true">
     <span class="login-art__orb login-art__orb--a"></span>
     <span class="login-art__orb login-art__orb--b"></span>
@@ -6,88 +8,102 @@
     <span class="login-art__awning"></span>
   </div>
 
-  <!-- Logo -->
-  <div class="relative z-10 mt-auto mb-6 text-center">
-    <img src="/assets/images/logo_new.png" alt="WTF Logo" class="mx-auto h-32 w-32" />
-  </div>
-
-  <!-- POS Portal Badge -->
-  <div class="relative z-10 mb-8">
-    <span class="rounded-full bg-ink px-6 py-2 text-sm font-medium text-on-ink">POS PORTAL</span>
-  </div>
-
-  <!-- Login Form -->
-  <div class="app-login-card relative z-10 w-full max-w-md rounded-xl bg-surface p-8 shadow-lg">
-    <form
-      [formGroup]="loginForm"
-      (ngSubmit)="login()"
-      [class.pointer-events-none]="checkingSession()"
-      [class.opacity-70]="checkingSession()"
-      [attr.aria-busy]="checkingSession() ? 'true' : null"
-    >
-      <!-- Username -->
-      <div class="mb-4">
-        <label for="username" class="mb-2 block text-sm font-medium text-gray-700">Username</label>
-        <input
-          id="username"
-          formControlName="username"
-          type="text"
-          placeholder="Enter your username"
-          [disabled]="checkingSession() || loading()"
-          class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-gray-400 focus:ring-1 focus:ring-gray-400 focus:outline-none"
-        />
-      </div>
-
-      <!-- Password -->
-      <div class="mb-4">
-        <label for="password" class="mb-2 block text-sm font-medium text-gray-700">Password</label>
-        <div class="relative">
-          <input
-            id="password"
-            formControlName="password"
-            [type]="showPassword ? 'text' : 'password'"
-            placeholder="Enter your password"
-            [disabled]="checkingSession() || loading()"
-            class="w-full rounded-lg border border-gray-300 px-4 py-2.5 pr-16 text-sm focus:border-gray-400 focus:ring-1 focus:ring-gray-400 focus:outline-none"
-          />
-          <button
-            type="button"
-            class="app-btn app-btn-ghost absolute inset-y-0 right-2 my-auto h-8 px-2 text-xs"
-            (click)="togglePasswordVisibility()"
-            [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
-          >
-            {{ showPassword ? 'Hide' : 'Show' }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Login Button -->
-      <button
-        type="submit"
-        [disabled]="checkingSession() || loading() || loginForm.invalid"
-        class="app-btn app-btn-dark inline-flex w-full items-center justify-center py-3 text-sm"
+  <div
+    class="login-layout relative z-10 my-auto flex w-full flex-col items-center md:flex-row md:justify-center md:gap-16 lg:gap-24"
+  >
+    <div class="login-brand flex flex-col items-center text-center">
+      <img
+        src="/assets/images/logo_new.png"
+        alt="WTF Logo"
+        class="mx-auto h-32 w-32 md:h-48 md:w-48"
+      />
+      <span class="login-badge bg-ink text-on-ink mt-6 rounded-full px-6 py-2 text-sm font-medium"
+        >POS PORTAL</span
       >
-        @if (loading()) {
-          <span class="loading loading-spinner loading-sm mr-2 text-white"></span>
-          <span>Logging in...</span>
-        } @else {
-          <span>Login</span>
-        }
-      </button>
-    </form>
-  </div>
+      <p class="login-tagline mt-4 hidden text-lg font-medium text-gray-500 md:block">
+        Wake. Taste. Focus.
+      </p>
+    </div>
 
-  <!-- Style switch -->
-  <div class="relative z-10 mt-6 w-56">
-    <app-theme-switcher [outlined]="true" placement="top-center" />
-  </div>
+    <div class="login-main flex w-full max-w-md flex-col items-center">
+      <!-- Login Form -->
+      <div class="app-login-card bg-surface w-full rounded-xl p-8 shadow-lg">
+        <form
+          [formGroup]="loginForm"
+          (ngSubmit)="login()"
+          [class.pointer-events-none]="checkingSession()"
+          [class.opacity-70]="checkingSession()"
+          [attr.aria-busy]="checkingSession() ? 'true' : null"
+        >
+          <!-- Username -->
+          <div class="mb-4">
+            <label for="username" class="mb-2 block text-sm font-medium text-gray-700"
+              >Username</label
+            >
+            <input
+              id="username"
+              formControlName="username"
+              type="text"
+              placeholder="Enter your username"
+              [disabled]="checkingSession() || loading()"
+              class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-gray-400 focus:ring-1 focus:ring-gray-400 focus:outline-none"
+            />
+          </div>
 
-  <!-- Footer -->
-  <div class="relative z-10 mt-6 mb-auto text-center">
-    <p class="mb-1 text-xs font-medium text-gray-400">Version v{{ appVersion }}</p>
-    <p class="text-xs text-gray-500">
-      © {{ currentYear }} Wake.Taste.Focus by Faith All rights reserved.
-    </p>
+          <!-- Password -->
+          <div class="mb-4">
+            <label for="password" class="mb-2 block text-sm font-medium text-gray-700"
+              >Password</label
+            >
+            <div class="relative">
+              <input
+                id="password"
+                formControlName="password"
+                [type]="showPassword ? 'text' : 'password'"
+                placeholder="Enter your password"
+                [disabled]="checkingSession() || loading()"
+                class="w-full rounded-lg border border-gray-300 px-4 py-2.5 pr-16 text-sm focus:border-gray-400 focus:ring-1 focus:ring-gray-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                class="app-btn app-btn-ghost absolute inset-y-0 right-2 my-auto h-8 px-2 text-xs"
+                (click)="togglePasswordVisibility()"
+                [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+              >
+                {{ showPassword ? 'Hide' : 'Show' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Login Button -->
+          <button
+            type="submit"
+            [disabled]="checkingSession() || loading() || loginForm.invalid"
+            class="app-btn app-btn-dark inline-flex w-full items-center justify-center py-3 text-sm"
+          >
+            @if (loading()) {
+              <span class="loading loading-spinner loading-sm mr-2 text-white"></span>
+              <span>Logging in...</span>
+            } @else {
+              <span>Login</span>
+            }
+          </button>
+        </form>
+      </div>
+
+      <!-- Style switch -->
+      <div class="mt-6 w-56">
+        <app-theme-switcher [outlined]="true" placement="top-center" />
+      </div>
+
+      <!-- Footer -->
+      <div class="mt-6 text-center">
+        <p class="mb-1 text-xs font-medium text-gray-400">Version v{{ appVersion }}</p>
+        <p class="text-xs text-gray-500">
+          © {{ currentYear }} Wake.Taste.Focus by Faith All rights reserved.
+        </p>
+      </div>
+    </div>
   </div>
 </div>
 
