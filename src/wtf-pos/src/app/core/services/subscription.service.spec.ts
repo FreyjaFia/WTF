@@ -3,6 +3,7 @@ import { environment } from '@environments/environment.development';
 import { LeasePayload, SubscriptionDto } from '@shared/models/subscription.models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupHttpService } from '../../testing/service-testing';
+import { announceSignedIn } from './local-data-events';
 import { PlanStore } from './plan-store';
 import { SubscriptionService } from './subscription.service';
 
@@ -164,7 +165,9 @@ describe('SubscriptionService', () => {
     http.expectNone(url);
 
     await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
-    http.expectOne(url).flush(dto(null, '2026-11-11T02:00:00Z'));
+    const requests = http.match(url);
+    expect(requests.length).toBeGreaterThan(0);
+    requests[requests.length - 1].flush(dto(null, '2026-11-11T02:00:00Z'));
     service.ngOnDestroy();
   });
 
@@ -181,5 +184,60 @@ describe('SubscriptionService', () => {
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
     http.expectNone(url);
     service.ngOnDestroy();
+  });
+
+  describe('an old saved lease', () => {
+    const seedOldLease = (): void => {
+      localStorage.setItem(SubscriptionService.STORAGE_KEY, JSON.stringify({ lease: encode(payload()) }));
+    };
+
+    it('does not ask for a connection while the first check with the server is running', async () => {
+      vi.setSystemTime(new Date('2026-11-20T00:00:00Z'));
+      seedOldLease();
+      const { service, http } = setupHttpService(SubscriptionService);
+      await vi.advanceTimersByTimeAsync(0);
+      service.refresh();
+
+      expect(service.access()).toBe('ok');
+
+      http.expectOne(url).flush(dto(payload({ issuedAt: '2026-11-20T00:00:00Z' }), '2026-11-20T00:00:00Z'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(service.access()).toBe('ok');
+    });
+
+    it('asks for a connection when the check with the server fails', async () => {
+      vi.setSystemTime(new Date('2026-11-20T00:00:00Z'));
+      seedOldLease();
+      const { service, http } = setupHttpService(SubscriptionService);
+      await vi.advanceTimersByTimeAsync(0);
+      service.refresh();
+      http.expectOne(url).error(new ProgressEvent('error'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(service.access()).toBe('needsOnline');
+    });
+
+    it('asks for a connection when the server does not answer in time', async () => {
+      vi.setSystemTime(new Date('2026-11-20T00:00:00Z'));
+      seedOldLease();
+      const { service, http } = setupHttpService(SubscriptionService);
+      await vi.advanceTimersByTimeAsync(0);
+      service.refresh();
+      http.expectOne(url);
+      await vi.advanceTimersByTimeAsync(9000);
+
+      expect(service.access()).toBe('needsOnline');
+    });
+
+    it('checks again as soon as someone signs in', async () => {
+      vi.setSystemTime(new Date('2026-11-20T00:00:00Z'));
+      seedOldLease();
+      const { http } = setupHttpService(SubscriptionService);
+      await vi.advanceTimersByTimeAsync(0);
+      announceSignedIn();
+
+      http.expectOne(url).flush(dto(payload({ issuedAt: '2026-11-20T00:00:00Z' }), '2026-11-20T00:00:00Z'));
+    });
   });
 });

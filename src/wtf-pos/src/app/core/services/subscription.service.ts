@@ -10,7 +10,8 @@ import {
   warningLevel,
 } from '@shared/calculations/subscription-rules';
 import { LeasePayload, SubscriptionDto, TenantInvoiceDto } from '@shared/models/subscription.models';
-import { firstValueFrom, Observable } from 'rxjs';
+import { firstValueFrom, Observable, Subscription, timeout } from 'rxjs';
+import { signedIn$ } from './local-data-events';
 import { PlanStore } from './plan-store';
 
 interface StoredLease {
@@ -27,6 +28,7 @@ export class SubscriptionService implements OnDestroy {
   private static readonly SHOP_TIME_ZONE = 'Asia/Manila';
   private static readonly TICK_MS = 60 * 1000;
   private static readonly VISIBLE_REFRESH_MS = 60 * 1000;
+  private static readonly REFRESH_TIMEOUT_MS = 8000;
 
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/subscription`;
@@ -50,6 +52,8 @@ export class SubscriptionService implements OnDestroy {
     }
   };
 
+  private readonly _refreshing = signal(true);
+  private readonly signedInSubscription: Subscription;
   private readonly _maxUsers = signal<number | null>(null);
   private readonly _activeUsers = signal(0);
   private readonly _usersOverCap = signal(0);
@@ -101,11 +105,18 @@ export class SubscriptionService implements OnDestroy {
       return 'locked';
     }
 
+    // While a check with the server is running, the saved lease may only be out of date, so do not ask for a connection yet.
+    if (this._refreshing()) {
+      return 'ok';
+    }
+
     return leaseTooOld(new Date(lease.issuedAt), this.now(), lease.maxAgeDays) ? 'needsOnline' : 'ok';
   });
 
   public constructor() {
     void this.restore();
+    // A person who signs in again after a lapsed session gets a fresh lease straight away, not at the next daily check.
+    this.signedInSubscription = signedIn$.subscribe(() => this.refresh());
   }
 
   public start(): void {
@@ -129,6 +140,7 @@ export class SubscriptionService implements OnDestroy {
   }
 
   public ngOnDestroy(): void {
+    this.signedInSubscription.unsubscribe();
     this.timers.forEach((t) => clearInterval(t));
     window.removeEventListener('online', this.onlineHandler);
     document.removeEventListener('visibilitychange', this.visibleHandler);
@@ -144,17 +156,22 @@ export class SubscriptionService implements OnDestroy {
     }
 
     this.refreshInFlight = true;
+    this._refreshing.set(true);
     const day = this.shopDay();
-    this.http.get<SubscriptionDto>(this.baseUrl).subscribe({
-      next: (dto) => {
-        this.refreshedOnDay = day;
-        this.refreshInFlight = false;
-        void this.accept(dto);
-      },
-      error: () => {
-        this.refreshInFlight = false;
-      },
-    });
+    this.http
+      .get<SubscriptionDto>(this.baseUrl)
+      .pipe(timeout(SubscriptionService.REFRESH_TIMEOUT_MS))
+      .subscribe({
+        next: (dto) => {
+          this.refreshedOnDay = day;
+          this.refreshInFlight = false;
+          void this.accept(dto).finally(() => this._refreshing.set(false));
+        },
+        error: () => {
+          this.refreshInFlight = false;
+          this._refreshing.set(false);
+        },
+      });
   }
 
   public async loadPlan(): Promise<boolean> {
