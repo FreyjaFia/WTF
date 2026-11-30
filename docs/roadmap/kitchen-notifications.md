@@ -1,4 +1,4 @@
-## Kitchen Notifications (push for the kitchen board) [Planned]
+## Kitchen Notifications (push for the kitchen board) [Built]
 
 Added 30 Nov 2026. Pogi asked: "Kitchen process? No notifs?" This plan adds push notifications to the kitchen flow. Planning
 only, no code. Written against the release branch `release/offline7-kitchen-branches` (kitchen board built, not on main).
@@ -256,3 +256,19 @@ recommendations stand unless he says otherwise).
 3. **Staging and docs:** seed tweaks, roadmap rows, the E2E at three widths.
 4. **Later:** distinct sound, per-station alerts (when stations exist), a "late ticket" push when a card stays New for
    more than 10 minutes (reuse the age constants), a daily "unserved from yesterday" push to the manager.
+
+### As built (30 Nov 2026)
+
+SQL script `tools/sql/20270104_add_notification_audience.sql` must be run on the real WTF database first, then `tools/dbsync.bat`
+(the entity files were written by hand in scaffold style, not scaffolded).
+
+Choices made while building, each the recommended option:
+
+- The kitchen ticket push replaces the "New order created" price push for people holding `kitchen.update`, so nobody gets both.
+- Stock alerts keep `stock.write` as the default audience (chosen recipients are narrowed by `stock.read`).
+- Ready goes to `orders.write` holders of the branch except the person who moved it, and opens `/orders/details/{id}`.
+- More than 3 tickets in 10 seconds in one branch send one "N new orders" push (tag `kitchen-batch-{branch}`).
+- Ready is sent only when an order moves into Ready from below, not for Served or a step back.
+- Muting stops device pushes only; bell rows are still saved. Subscription and offline-orders groups cannot be muted.
+- No new kitchen kinds in the bell inbox.
+- A persistent inline banner shows the device state (the shared alert component auto-dismisses).
