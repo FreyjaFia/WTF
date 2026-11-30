@@ -221,13 +221,13 @@
 [data-theme='cafe']
   :is(
     input:not(
-        [type='checkbox'],
-        [type='radio'],
-        [type='range'],
-        [type='file'],
-        [type='color'],
-        .app-search-input__input
-      ),
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='file'],
+      [type='color'],
+      .app-search-input__input
+    ),
     select,
     textarea,
     .input,
@@ -263,7 +263,10 @@
   box-shadow: none;
 }
 
-[data-theme='cafe'] .app-content app-pagination select:is(:hover, :focus, :focus-visible, :focus-within) {
+[data-theme='cafe']
+  .app-content
+  app-pagination
+  select:is(:hover, :focus, :focus-visible, :focus-within) {
   border: 0;
   background-color: rgb(74 44 22 / 0.07);
   box-shadow: none;
@@ -375,7 +378,9 @@
 }
 
 /* Let the paper canvas show through page wrappers so titles are not flush against a box edge. */
-[data-theme='cafe'] .app-content .bg-surface.rounded-t-2xl:not(.fixed):not(.absolute):not(.app-dialog) {
+[data-theme='cafe']
+  .app-content
+  .bg-surface.rounded-t-2xl:not(.fixed):not(.absolute):not(.app-dialog) {
   background-color: transparent;
 }
 
@@ -503,22 +508,14 @@
   padding: 4.75rem 1rem 1.5rem;
 }
 
-@media (max-height: 820px) {
+@media (max-height: 820px) and (max-width: 767px) {
   [data-theme='cafe'] .app-login img[alt='WTF Logo'] {
     width: 5.5rem;
     height: 5.5rem;
   }
-
-  [data-theme='cafe'] .app-login > div:nth-child(2) {
-    margin-bottom: 1rem;
-  }
-
-  [data-theme='cafe'] .app-login > div:nth-child(3) {
-    margin-bottom: 1.25rem;
-  }
 }
 
-@media (max-height: 700px) {
+@media (max-height: 700px) and (max-width: 767px) {
   [data-theme='cafe'] .app-login {
     padding: 3.75rem 1rem 0.5rem;
   }
@@ -526,13 +523,5 @@
   [data-theme='cafe'] .app-login img[alt='WTF Logo'] {
     width: 4.5rem;
     height: 4.5rem;
-  }
-
-  [data-theme='cafe'] .app-login > div:nth-child(2) {
-    margin-bottom: 0.75rem;
-  }
-
-  [data-theme='cafe'] .app-login > div:nth-child(3) {
-    margin-bottom: 1rem;
   }
 }
