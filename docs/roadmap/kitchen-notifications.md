@@ -105,8 +105,7 @@ Rules for every row:
 - One new per-shop option under the existing switch (Brand page): **"Send kitchen alerts to devices"** (default **on** when
   the board is on). Off gives today's board-only behaviour. Column on `TenantSettings`, same script style as
   `KitchenBoardEnabled`.
-- Per-user mute for kitchen alerts: a boolean on the user's push token rows is not enough (it is per device); store it
-  per user (`Users.MuteKitchenAlerts`, or a user-settings row if one exists by build time; check first).
+- Per-user mute: see "Every notification is permission-based" (per group, stored per user).
 - Branch scope: `SendToOthersAsync` already limits to the order's branch or users who see all branches. Kitchen pushes
   reuse that exact filter, so a Main kitchen never hears a Branch-2 order, and an "All branches" owner hears every branch
   (they can mute).
@@ -165,6 +164,61 @@ Rules for every row:
 - The audience query joins roles and permissions per send; it runs once per event (not per token) and uses indexes that
   exist. Measure on the staging seed before the build is called done.
 
+### Every notification is permission-based (added 30 Nov 2026, Pogi's request)
+
+Pogi asked that notifications follow permissions, not "everyone with a device in the branch". This applies to **all** push
+kinds, not only the kitchen ones. Today (checked in code): order pushes (`SendToOthersAsync`) pick by branch and a
+hard-coded "not Admin viewer" rule; stock, waste review and held-order review already pick by **role lists** built from the
+catalog (`SystemRolePermissions.RolesWith("stock.read")`, `RolesWith("orders.override")`, and `stock.waste.review` for waste),
+which ignore custom roles and per-user overrides; subscription goes to billing owners. The order pushes are the outlier.
+
+**One rule, one place.** A new `NotificationAudience` class in `Features/Notifications` answers "who is told about this
+kind, for this branch". Every kind calls it and nothing builds its own recipient query. It returns active users who:
+
+1. hold the kind's permission key, resolved the same way the API policies resolve it (system role, custom role, per-user
+   overrides, and the shop's plan features, so a downgraded plan or a removed permission stops pushes with no cleanup);
+2. work in the subject's branch (scope "all branches" or listed in `UserBranches`), for kinds that belong to a branch;
+3. are not the actor (the person who caused it), and have not muted that group (below).
+
+| Kind | Permission needed | Branch? | Price in text? |
+| ---- | ----------------- | ------- | -------------- |
+| New order created (POS or offline sync) | `orders.write` | yes | only if the user also holds `orders.read` (always true with `orders.write`); otherwise the no-price text |
+| New online (customer link) order | `orders.write` (the people who can accept it) | yes | same |
+| Order status changed (completed, cancelled, refunded, overridden) | `orders.write` | yes | same |
+| Order chat message from a customer | `chat.write` (people who can reply; replaces "never viewers") | yes | no money in chat previews |
+| Kitchen: new, changed, added, stop-making | `kitchen.update` | yes | never a price |
+| Kitchen: order Ready | `orders.write` | yes | no price (order label only) |
+| Low stock / stock reminder | `stock.read`; the per-item recipients list keeps narrowing it | yes (per branch stock) | no cost (needs `inventory.costs.read`, which pushes never use) |
+| Waste to review | `stock.waste.review` | yes | no cost |
+| Held offline orders to review | `orders.override` | yes | amount only if the user holds `orders.read` |
+| Subscription / billing | `subscription.billing` | no (shop-wide) | n/a |
+
+- **Price rule, stated once.** A push text may contain an amount only for a user who holds `orders.read`. The audience class
+  returns two groups (with and without price), and the sender builds the matching text for each group. The pure Kitchen role
+  therefore never receives "PHP 180.00" (this replaces the "skip Kitchen role" patch in "Stop the accidental pushes"; that
+  section now just means: the order pushes move onto `NotificationAudience` and the hard-coded Admin viewer check is
+  deleted, because viewers do not hold `orders.write` and are excluded by the rule itself).
+- **No new permission keys needed.** Existing keys already say who acts on each thing, so an owner changes who rings by
+  changing roles on the existing Roles page. If Pogi later wants "can see alerts" separate from "can do the work", add
+  `notifications.*` keys then (see question 15).
+- **Per-user mute** grows from kitchen-only to **groups**: Orders, Chat, Kitchen, Stock and waste. Stored per user (one
+  small table `UserNotificationMutes(UserId, Group)`, or a bitmask column on `Users` if a user-settings row does not exist
+  by build time; check first). Subscription and held-order review **cannot** be muted (money and approvals). Muting only
+  stops the device push; the bell inbox rows for stock, waste, subscription and review still save as today.
+- **Same on the app side.** The profile menu gets one "Alerts" page listing only the groups the user's permissions give
+  them (a cashier never sees "Stock"), each with a switch, plus the device permission status ("Alerts on / off: tap to turn
+  on"). Shared components, POS classes, filters not needed; tested at 375 / 820 / 1440.
+- **Registering a device stays open to any signed-in user** (a token is harmless without a matching audience).
+- **Tests.** One audience test per kind in `WTF.Tests`: has the key (told), lacks it (not told), custom role with the key
+  (told), per-user override removes it (not told), other branch (not told), all-branches user (told), actor (not told),
+  muted (not told except the two unmutable kinds), board off or plan without `kitchen` (no kitchen kinds), and the
+  price-free text for a user without `orders.read`.
+- **Staging seed.** The seeded roles already differ (admin, manager, cashier, viewer, stockmgr, itemmgr, kitchen). Check
+  that each shows the expected alert groups on the Alerts page; no new seed data beyond one muted-group example for the
+  manager.
+- **Rollout risk.** Behaviour changes for people who got pushes by accident (viewer-like or kitchen roles, and everyone
+  with a custom role lacking the key). That is the intent; say it in the release notes. Existing stock recipient choices stay.
+
 ### Decisions (open, with recommendations)
 
 Pogi said yes to planning this; nothing below is built yet. The thread chose the recommendation for each (Pogi's rule:
@@ -184,10 +238,16 @@ recommendations stand unless he says otherwise).
 | 10 | Distinct kitchen sound? | Not in version one; high-importance channel with the default sound |
 | 11 | Customer-facing "Preparing" push? | No (kitchen plan decision 12 stays) |
 | 12 | Which device is the supported kitchen device? | The Android app on a tablet; web push works where the browser allows it |
+| 13 | Should every notification (orders, online orders, chat, status, stock, waste, held-order review, subscription) be permission-based per branch, not "all branch staff"? | Yes. One `NotificationAudience` class resolves permission, branch, actor and mute for every kind |
+| 14 | Which permission rings for order pushes? | `orders.write` (people who act on orders), `chat.write` for chat, `kitchen.update` for kitchen, `stock.read` and `stock.waste.review` for stock and waste, `orders.override` for held-order review, `subscription.billing` for billing. No new keys |
+| 15 | Add separate `notifications.*` keys so "sees alerts" differs from "does the work"? | Not now. Existing keys already match who needs each alert; add later only if an owner needs the split |
+| 16 | Prices in push text? | Only for users holding `orders.read`; everyone else gets a no-price text. Never costs |
+| 17 | Mute: kitchen only, or per group? | Per group (Orders, Chat, Kitchen, Stock and waste); subscription and held-order review cannot be muted |
+| 18 | Should the hard-coded "not Admin viewer" rule stay? | No, delete it; viewers lack `orders.write` so the rule covers them |
 
 ### Build phases
 
-1. **Backend:** script, settings, `KitchenAlerts` helper, audience query, five pushes, stop the price push for the Kitchen
+1. **Backend:** `NotificationAudience` first (all kinds move onto it, with the per-kind tests), then script, settings, `KitchenAlerts` helper, audience query, five pushes, stop the price push for the Kitchen
    role, tests. Fakes for the push clients.
 2. **App:** new push types routing, foreground chime, board header alert status and permission button, profile mute.
 3. **Staging and docs:** seed tweaks, roadmap rows, the E2E at three widths.
