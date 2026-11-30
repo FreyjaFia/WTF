@@ -331,11 +331,11 @@ describe('SidebarComponent', () => {
     vi.setSystemTime(new Date('2026-01-01T10:00:00'));
     const { fixture, el } = await setup();
     const clock = (): string => el.querySelector('[data-testid="sidebar-clock"]')?.textContent?.trim() ?? '';
-    expect(clock()).toBe('Thu, Jan 1 · 10:00 AM');
+    expect(clock()).toBe('Thu, Jan 1 · 10:00:00 AM');
 
     vi.advanceTimersByTime(120000);
     fixture.detectChanges();
-    expect(clock()).toBe('Thu, Jan 1 · 10:02 AM');
+    expect(clock()).toBe('Thu, Jan 1 · 10:02:00 AM');
 
     fixture.destroy();
     expect(vi.getTimerCount()).toBe(0);
