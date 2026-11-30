@@ -195,7 +195,7 @@ public class OfflineStockNoteTests
         dto!.Status.ShouldBe(OrderStatusEnum.Cancelled);
         StockSeed.Movements(_db, _beans).ShouldBeEmpty();
         StockSeed.Balance(_db, _beans).ShouldBe(10m);
-        await _audit.DidNotReceive().LogAsync(AuditAction.OrderStockWasted, Arg.Any<AuditEntityType>(), Arg.Any<string?>(),
+        await _audit.DidNotReceive().LogAsync(AuditAction.OrderStockWasted, Arg.Any<AuditEntityType>(), Arg.Any<string>(),
             Arg.Any<object?>(), Arg.Any<object?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 

@@ -12,7 +12,6 @@ public class PlatformLoginHandler(
     WTFDbContext db,
     IJwtService jwtService,
     IPlatformAuditService audit,
-    IConfiguration config,
     TimeProvider clock) : IRequestHandler<PlatformLoginCommand, LoginDto?>
 {
     public const int MaxFailedAttempts = 5;

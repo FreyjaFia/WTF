@@ -120,6 +120,9 @@ public partial class WTFDbContext
         modelBuilder.Entity<PurchaseOrderLine>().HasQueryFilter(BranchFilterName, l => !BranchFilterEnabled || VisibleBranchIds.Contains(l.PurchaseOrder.BranchId));
 
         // Stock is per branch (ItemBranchStock). The old shop-wide columns stay in the table as the last values before branches.
+        // The scaffold maps these two explicitly; remove that mapping first so Ignore does not log a "mapped then ignored" warning.
+        RemoveScaffoldedItemProperty(modelBuilder, nameof(Item.CurrentQuantity));
+        RemoveScaffoldedItemProperty(modelBuilder, nameof(Item.LastAlertStatus));
         modelBuilder.Entity<Item>().Ignore(i => i.CurrentQuantity);
         modelBuilder.Entity<Item>().Ignore(i => i.LastAlertStatus);
 
@@ -130,6 +133,16 @@ public partial class WTFDbContext
         modelBuilder.Entity<RolePermission>().HasQueryFilter(p => !TenantFilterEnabled || p.Role.TenantId == null || p.Role.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<OrderItem>().ToTable(t => t.HasCheckConstraint("CK_OrderItems_Quantity_Range", "[Quantity] >= 1 AND [Quantity] <= 9999"));
+    }
+
+    private static void RemoveScaffoldedItemProperty(ModelBuilder modelBuilder, string propertyName)
+    {
+        var entityType = modelBuilder.Entity<Item>().Metadata;
+        var property = entityType.FindProperty(propertyName);
+        if (property != null)
+        {
+            entityType.RemoveProperty(property);
+        }
     }
 
     private void ApplyTenantFilter<TEntity>(ModelBuilder modelBuilder)

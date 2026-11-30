@@ -381,7 +381,7 @@ app.Use(async (context, next) =>
 
         context.Response.Clear();
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-        await context.Response.WriteAsJsonAsync(new { message = ShopUnavailableException.Message, shopName = ex.ShopName, phone = ex.Phone });
+        await context.Response.WriteAsJsonAsync(new { message = ShopUnavailableException.DefaultMessage, shopName = ex.ShopName, phone = ex.Phone });
     }
     catch (KeyNotFoundException ex)
     {

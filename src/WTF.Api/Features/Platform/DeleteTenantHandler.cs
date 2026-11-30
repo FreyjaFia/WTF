@@ -9,6 +9,9 @@ using WTF.Domain.Data;
 using WTF.Domain.Entities;
 using WTF.Domain.Tenancy;
 
+// EF1002: interpolated parts are table names from TenantTables and fixed names, never user input; values are SqlParameters
+#pragma warning disable EF1002
+
 namespace WTF.Api.Features.Platform;
 
 public record GetDeletionPreviewQuery(Guid TenantId) : IRequest<DeletionPreviewDto>;
