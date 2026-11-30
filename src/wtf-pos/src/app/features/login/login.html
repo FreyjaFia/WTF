@@ -8,6 +8,8 @@
     <span class="login-art__awning"></span>
   </div>
 
+  <h1 class="sr-only">Sign in to WTF POS</h1>
+
   <div
     class="login-layout relative z-10 my-auto flex w-full flex-col items-center gap-8 md:grid md:grid-cols-[auto_minmax(0,28rem)] md:items-center md:justify-center md:gap-x-16 lg:gap-x-24"
   >
@@ -44,6 +46,7 @@
             <input
               id="username"
               formControlName="username"
+              autocomplete="username"
               type="text"
               placeholder="Enter your username"
               [disabled]="checkingSession() || loading()"
@@ -60,6 +63,7 @@
               <input
                 id="password"
                 formControlName="password"
+                autocomplete="current-password"
                 [type]="showPassword ? 'text' : 'password'"
                 placeholder="Enter your password"
                 [disabled]="checkingSession() || loading()"

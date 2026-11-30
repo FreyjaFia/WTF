@@ -90,6 +90,14 @@ describe('Login', () => {
       expect(el.textContent).toContain(String(new Date().getFullYear()));
     });
 
+    it('names the page and lets password managers fill the fields', () => {
+      const fixture = create();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('h1')?.textContent).toContain('Sign in');
+      expect(el.querySelector('#username')?.getAttribute('autocomplete')).toBe('username');
+      expect(el.querySelector('#password')?.getAttribute('autocomplete')).toBe('current-password');
+    });
+
     it('disables submit while the form is empty or partial', () => {
       const fixture = create();
       expect(submitButton(fixture).disabled).toBe(true);
