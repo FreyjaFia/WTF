@@ -19,7 +19,7 @@ test.describe('the header, the profile menu and the branch code @layout @branche
           await page.goto(ROUTES.ordersList);
           const phone = viewport.width < 640;
           const bar = page.locator(phone ? '.navbar' : 'aside.app-sidebar');
-          const avatar = bar.locator('.avatar').first();
+          const avatar = phone ? bar.locator('.avatar').first() : page.locator('[data-testid="sidebar-avatar"]');
           await expect(avatar).toBeVisible();
 
           await expect(page.locator('app-theme-switcher:visible')).toHaveCount(0);

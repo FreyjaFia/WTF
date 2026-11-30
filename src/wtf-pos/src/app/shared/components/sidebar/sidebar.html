@@ -155,7 +155,7 @@
         [attr.aria-label]="'Account menu for ' + userFullName"
         [attr.title]="isCollapsed() ? userFullName + ' · ' + userRoleLabel : null"
       >
-        <span class="relative flex-none">
+        <span class="relative flex-none" data-testid="sidebar-avatar">
           <span class="block h-9 w-9 overflow-hidden rounded-full">
             @if (imageUrl) {
               <img class="h-full w-full object-cover" alt="User avatar" [src]="imageUrl" />
