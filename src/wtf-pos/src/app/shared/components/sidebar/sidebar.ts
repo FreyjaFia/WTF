@@ -70,7 +70,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
   protected userFullName = 'User';
   protected userRoleLabel = 'Unknown';
   protected readonly now = signal(new Date());
-  protected readonly appVersion = appVersion;
+  protected readonly versionLabel = `v${appVersion}`;
   protected readonly isOnline = this.connectivity.isOnline;
   private readonly narrowQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 640px) and (max-width: 1023px)') : null;
   private userToggled = false;

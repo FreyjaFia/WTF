@@ -19,10 +19,11 @@ export class ProfileMenuComponent implements OnInit, OnDestroy {
   public readonly userFullName = input.required<string>();
   public readonly userRoleLabel = input.required<string>();
   public readonly align = input<'start' | 'end'>('end');
+  public readonly showUserInfo = input(true);
   public readonly logoutRequested = output<void>();
 
   protected readonly now = signal(new Date());
-  protected readonly appVersion = appVersion;
+  protected readonly versionLabel = `v${appVersion}`;
   protected readonly isOnline = this.connectivity.isOnline;
   private clockIntervalId: ReturnType<typeof setInterval> | null = null;
 

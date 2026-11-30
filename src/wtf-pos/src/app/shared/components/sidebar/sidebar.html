@@ -19,12 +19,6 @@
         @if (!isCollapsed()) {
           <span class="flex min-w-0 flex-col leading-tight">
             <span class="text-xs font-normal tracking-wider text-gray-500 uppercase">POS</span>
-            <span
-              class="min-w-0 truncate text-[10px] font-semibold tracking-wide text-gray-400"
-              [title]="'v' + appVersion"
-            >
-              v{{ appVersion }}
-            </span>
           </span>
         }
       </div>
@@ -40,13 +34,18 @@
     </div>
   }
 
-  <div class="overflow-visible border-b border-gray-200 px-4 py-4">
+  <div
+    class="overflow-visible border-gray-200 px-4 py-4"
+    [class.border-b]="!isCollapsed()"
+    [class.border-t]="isCollapsed()"
+    [class.order-1]="isCollapsed()"
+  >
     <div
       class="flex items-center gap-3"
       [class.justify-center]="isCollapsed()"
       [class.flex-col]="isCollapsed()"
     >
-      <div class="dropdown dropdown-bottom z-45">
+      <div class="dropdown z-45" [class.dropdown-bottom]="!isCollapsed()" [class.dropdown-top]="isCollapsed()">
         <div
           tabindex="0"
           role="button"
@@ -60,7 +59,7 @@
             }
           </div>
         </div>
-        <app-profile-menu [userFullName]="userFullName" [userRoleLabel]="userRoleLabel" align="start" (logoutRequested)="requestLogout()" />
+        <app-profile-menu [userFullName]="userFullName" [userRoleLabel]="userRoleLabel" align="start" [showUserInfo]="false" (logoutRequested)="requestLogout()" />
       </div>
 
       <div class="min-w-0" [class.hidden]="isCollapsed()">
@@ -185,10 +184,10 @@
     </div>
   </nav>
 
-  <div class="space-y-1 border-t border-gray-200 p-2.5">
+  <div class="border-t border-gray-200 p-2.5" [class.flex]="!isCollapsed()" [class.items-center]="!isCollapsed()" [class.order-2]="isCollapsed()">
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
+      class="flex w-full min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
       (click)="toggleSidebar()"
       [attr.aria-label]="isCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
       [class.justify-center]="isCollapsed()"
@@ -201,6 +200,17 @@
       />
       <span [class.hidden]="isCollapsed()">Collapse</span>
     </button>
+    @if (!isCollapsed()) {
+    <div
+      class="min-w-0 flex-none truncate pr-2.5 text-center text-[10px] font-semibold tracking-wide text-gray-400"
+     
+      [class.pr-2.5]="true"
+      [title]="versionLabel"
+      data-testid="sidebar-version"
+    >
+      {{ versionLabel }}
+    </div>
+    }
   </div>
 </aside>
 
