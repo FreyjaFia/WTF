@@ -163,10 +163,11 @@ describe('SidebarComponent', () => {
 
   it('shows online and offline status', async () => {
     const { fixture, el, fakes } = await setup();
-    expect(el.textContent).toContain('Online');
+    const status = (): string => el.querySelector('[data-testid="sidebar-status"]')?.textContent?.trim() ?? '';
+    expect(status()).toBe('Online');
     fakes.connectivity.isOnline.set(false);
     fixture.detectChanges();
-    expect(el.textContent).toContain('Offline');
+    expect(status()).toBe('Offline');
   });
 
   it('shows permitted navigation entries', async () => {
@@ -329,11 +330,12 @@ describe('SidebarComponent', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     vi.setSystemTime(new Date('2026-01-01T10:00:00'));
     const { fixture, el } = await setup();
-    expect(el.textContent).toContain('10:00 AM');
+    const clock = (): string => el.querySelector('[data-testid="sidebar-clock"]')?.textContent?.trim() ?? '';
+    expect(clock()).toBe('Thu, Jan 1 · 10:00 AM');
 
     vi.advanceTimersByTime(120000);
     fixture.detectChanges();
-    expect(el.textContent).toContain('10:02 AM');
+    expect(clock()).toBe('Thu, Jan 1 · 10:02 AM');
 
     fixture.destroy();
     expect(vi.getTimerCount()).toBe(0);

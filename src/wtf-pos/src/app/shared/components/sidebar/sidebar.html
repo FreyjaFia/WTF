@@ -178,13 +178,13 @@
             <span class="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
               <span class="truncate">{{ userRoleLabel }}</span>
               <span aria-hidden="true">·</span>
-              <!-- Online is the normal state and the dot shows it; offline is worth spelling out -->
-              @if (isOnline()) {
-                <span class="flex-none tabular-nums">{{ now() | date: 'h:mm a' }}</span>
-              } @else {
-                <span class="flex-none font-medium text-amber-700">Offline</span>
-              }
+              <span class="flex-none" [class.text-emerald-700]="isOnline()" [class.text-amber-700]="!isOnline()" data-testid="sidebar-status">{{
+                isOnline() ? 'Online' : 'Offline'
+              }}</span>
             </span>
+            <span class="mt-0.5 block truncate text-[10px] text-gray-400 tabular-nums" data-testid="sidebar-clock">{{
+              now() | date: 'EEE, MMM d · h:mm a'
+            }}</span>
           </span>
         }
       </div>
