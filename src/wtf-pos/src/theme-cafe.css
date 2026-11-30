@@ -517,3 +517,22 @@
     margin-bottom: 1.25rem;
   }
 }
+
+@media (max-height: 700px) {
+  [data-theme='cafe'] .app-login {
+    padding: 3.75rem 1rem 0.5rem;
+  }
+
+  [data-theme='cafe'] .app-login img[alt='WTF Logo'] {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
+  [data-theme='cafe'] .app-login > div:nth-child(2) {
+    margin-bottom: 0.75rem;
+  }
+
+  [data-theme='cafe'] .app-login > div:nth-child(3) {
+    margin-bottom: 1rem;
+  }
+}
