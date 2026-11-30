@@ -113,7 +113,18 @@ test.describe('alerts @notifications @alerts', () => {
     const page = await signIn('cashier');
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/notifications');
-    await page.getByTestId('notifications-alerts-link').click();
+    mkdirSync(SHOTS, { recursive: true });
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.screenshot({ path: `${SHOTS}/notifications-header-${viewport.width}.png`, clip: { x: 0, y: 0, width: viewport.width, height: 180 } });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const link = page.getByTestId('notifications-alerts-link');
+    const neighbour = page.getByTestId('mark-all-read');
+    for (const property of ['borderTopWidth', 'height', 'borderRadius', 'transitionDuration'] as const) {
+      expect(await link.evaluate((el, p) => getComputedStyle(el)[p], property)).toBe(await neighbour.evaluate((el, p) => getComputedStyle(el)[p], property));
+    }
+    await link.click();
     await expect(page).toHaveURL(/\/alerts$/);
     await page.getByTestId('alerts-back').click();
     await expect(page).toHaveURL(/\/notifications$/);

@@ -87,6 +87,14 @@ describe('NotificationsComponent', () => {
     expect(el.querySelector('[data-testid="notifications-summary"]')?.textContent).toContain('caught up');
   });
 
+  it('styles the Alerts link as the same pill button as Mark All Read', () => {
+    const { el } = setup();
+    const alerts = el.querySelector('[data-testid="notifications-alerts-link"]') as HTMLElement;
+    const markAll = el.querySelector('[data-testid="mark-all-read"]') as HTMLElement;
+
+    expect(alerts.className).toBe(markAll.className);
+  });
+
   it('shows an empty state', () => {
     const { el } = setup({ items: [] });
 
