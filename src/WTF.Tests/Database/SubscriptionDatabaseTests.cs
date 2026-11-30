@@ -114,7 +114,7 @@ public class SubscriptionDatabaseTests
 
         await using var db = database.CreateContext();
         var entry = await db.PlatformAuditLogs.SingleAsync(l => l.TenantId == shop.Tenant.Id && l.Action == PlatformActions.TenantCreated);
-        entry.Details.ShouldContain("Starter");
+        entry.Details!.ShouldContain("Starter");
     }
 
     [SqlFact]

@@ -204,7 +204,6 @@ export class OrderList implements OnInit, OnDestroy {
         this.wasOnline = online;
         this.wasSyncingOffline = syncingOffline;
       },
-      { allowSignalWrites: true },
     );
   }
 

@@ -211,7 +211,7 @@ public class PlatformDatabaseTests
         async Task<WTF.Api.Features.Auth.DTOs.LoginDto?> TryAsync(string password)
         {
             await using var db = database.CreateContext();
-            return await new PlatformLoginHandler(db, new JwtService(Config(), TestRequest.None()), Audit(db), Config(), TimeProvider.System)
+            return await new PlatformLoginHandler(db, new JwtService(Config(), TestRequest.None()), Audit(db), TimeProvider.System)
                 .Handle(new PlatformLoginCommand("boss", password), CancellationToken.None);
         }
 
@@ -236,7 +236,7 @@ public class PlatformDatabaseTests
 
         await using var db = database.CreateContext();
         var jwt = new JwtService(Config(), TestRequest.None());
-        var result = await new PlatformLoginHandler(db, jwt, Audit(db), Config(), TimeProvider.System)
+        var result = await new PlatformLoginHandler(db, jwt, Audit(db), TimeProvider.System)
             .Handle(new PlatformLoginCommand("boss", AdminPassword), CancellationToken.None);
 
         result.ShouldNotBeNull();
@@ -381,7 +381,7 @@ public class PlatformDatabaseTests
         BCrypt.Net.BCrypt.Verify(reset.TemporaryPassword, owner.PasswordHash).ShouldBeTrue();
         owner.MustChangePassword.ShouldBeTrue();
         (await check.RefreshTokens.SingleAsync(t => t.UserId == ownerId)).IsRevoked.ShouldBeTrue();
-        (await check.PlatformAuditLogs.Where(l => l.Action == PlatformActions.PasswordReset).Select(l => l.Details).SingleAsync())
+        (await check.PlatformAuditLogs.Where(l => l.Action == PlatformActions.PasswordReset).Select(l => l.Details!).SingleAsync())
             .ShouldNotContain(reset.TemporaryPassword);
 
         var systemId = await check.Users.Where(u => u.Username == "customer-link.cafe").Select(u => u.Id).SingleAsync();
@@ -419,7 +419,7 @@ public class PlatformDatabaseTests
         principal.IsInRole(AppRoles.Owner).ShouldBeTrue();
 
         await using var check = database.CreateContext();
-        (await check.PlatformAuditLogs.Where(l => l.Action == PlatformActions.ImpersonationStarted).Select(l => l.Details).SingleAsync())
+        (await check.PlatformAuditLogs.Where(l => l.Action == PlatformActions.ImpersonationStarted).Select(l => l.Details!).SingleAsync())
             .ShouldContain("Customer asked for help");
     }
 
