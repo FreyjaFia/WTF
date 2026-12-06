@@ -152,6 +152,22 @@
                   />
                 </div>
               }
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+                <div>
+                  <label for="brand-kitchenTargetMinutes" class="text-sm font-medium text-gray-900">Target time to Ready</label>
+                  <p class="text-xs text-gray-500">Minutes from taking an order to Ready. The Kitchen Speed report shows how many orders were slower</p>
+                </div>
+                <input
+                  id="brand-kitchenTargetMinutes"
+                  type="number"
+                  min="1"
+                  max="120"
+                  step="1"
+                  formControlName="kitchenTargetMinutes"
+                  class="input input-sm w-20 shrink-0 bg-surface text-right"
+                  data-testid="brand-kitchenTargetMinutes"
+                />
+              </div>
             }
           </div>
         </div>

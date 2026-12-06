@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace WTF.Domain.Entities;
+﻿namespace WTF.Domain.Entities;
 
 public partial class TenantSetting
 {
@@ -48,6 +45,8 @@ public partial class TenantSetting
     public bool KitchenAlertsEnabled { get; set; }
 
     public bool KitchenPushChanges { get; set; }
+
+    public int KitchenTargetMinutes { get; set; }
 
     public virtual Tenant Tenant { get; set; } = null!;
 }
