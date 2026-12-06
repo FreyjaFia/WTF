@@ -106,23 +106,21 @@ test.describe('Branches @management @branches', () => {
       await expect(page.getByTestId('close-branch-check')).toHaveCount(0);
       // A closed branch sorts after the open ones, so with many branches in the shop it moves to a later page.
       const closedRow = page.getByTestId(`branch-row-${code}`);
-      const next = page.getByTestId('pagination').getByRole('button', { name: 'Next' });
-      await expect
-        .poll(
-          async () => {
-            if ((await closedRow.count()) > 0) {
-              return true;
-            }
-
-            if (await next.isEnabled()) {
-              await next.click();
-            }
-
-            return false;
-          },
-          { timeout: 30000, message: 'the closed branch shows on some page of the list' },
-        )
-        .toBe(true);
+      const pagination = page.getByTestId('pagination');
+      const next = pagination.getByRole('button', { name: 'Next' });
+      // Start from the first page and walk forward, waiting for each page to load, so a slow machine cannot skip a page.
+      await go(page, '/management/branches');
+      await expect(page.getByTestId('branch-list')).toBeVisible();
+      const rows = page.locator('[data-testid^="branch-row-"]');
+      await expect(rows.first()).toBeVisible();
+      for (let pageNumber = 1; (await closedRow.count()) === 0; pageNumber++) {
+        expect(pageNumber, 'the closed branch shows on some page of the list').toBeLessThan(200);
+        await expect(rows.first()).toBeVisible();
+        await expect(next, 'the closed branch shows on some page of the list').toBeEnabled();
+        const range = await pagination.getByTestId('pagination-range').textContent();
+        await next.click();
+        await expect(pagination.getByTestId('pagination-range')).not.toHaveText(range ?? '');
+      }
       await expect(closedRow).toContainText('Closed');
 
       const branches = await api.branches.list();

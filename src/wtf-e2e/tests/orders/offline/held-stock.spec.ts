@@ -38,10 +38,7 @@ test.describe('stock and a held offline sale @orders @offline @inventory', () =>
     const { drink, item } = await stockedDrink(api, 20);
     const page = await signIn('cashier');
     await sellOffline(page, drink.name, () => api.products.setPrice(drink.id, 120));
-    await expect
-      .poll(async () => (await api.orders.withStatusContaining(OrderStatus.PendingReview, drink.id)).length, { timeout: SYNC_TIMEOUT_MS })
-      .toBe(1);
-    const [held] = await api.orders.withStatusContaining(OrderStatus.PendingReview, drink.id);
+    const held = await api.orders.waitForOne(OrderStatus.PendingReview, drink.id, SYNC_TIMEOUT_MS);
     expect(await api.items.balance(item.id)).toBe(20);
     return { drink, item, held };
   }
@@ -107,10 +104,7 @@ test.describe('stock and a held offline sale @orders @offline @inventory', () =>
     const { drink, item } = await stockedDrink(api, 2);
     const page = await signIn('cashier');
     await sellOffline(page, drink.name);
-    await expect
-      .poll(async () => (await api.orders.withStatusContaining(OrderStatus.Completed, drink.id)).length, { timeout: SYNC_TIMEOUT_MS })
-      .toBe(1);
-    const [saved] = await api.orders.withStatusContaining(OrderStatus.Completed, drink.id);
+    const saved = await api.orders.waitForOne(OrderStatus.Completed, drink.id, SYNC_TIMEOUT_MS);
     expect(await api.items.balance(item.id)).toBe(-1);
 
     const admin = await signIn('admin');
