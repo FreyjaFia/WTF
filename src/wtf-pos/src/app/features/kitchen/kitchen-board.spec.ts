@@ -101,6 +101,27 @@ describe('KitchenBoardComponent', () => {
     expect(kitchen.move).toHaveBeenCalledWith('id-1', { to: KitchenStateEnum.Preparing, from: KitchenStateEnum.Ready });
   });
 
+  it('gives Back and Bring back the same button style', () => {
+    const { el } = setup([order(1, KitchenStateEnum.Ready), order(2, KitchenStateEnum.Served)]);
+    const undo = el.querySelector('[data-testid="kitchen-undo"]') as HTMLElement;
+    const bringBack = el.querySelector('[data-testid="kitchen-bring-back"]');
+    expect(bringBack).toBeNull();
+    expect(undo.className).toContain('app-btn-secondary');
+    expect(undo.className).toContain('min-h-12');
+  });
+
+  it('shows the loader while switching between Board and Served today', () => {
+    const pending = new Subject<{ orders: KitchenOrderDto[]; serverTime: string }>();
+    const { fixture, el } = setup([order(1, KitchenStateEnum.New)]);
+    kitchen.getBoard.mockReturnValue(pending);
+    (el.querySelector('[data-testid="kitchen-view-served"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="kitchen-loading"]')).not.toBeNull();
+    pending.next({ orders: [], serverTime: new Date().toISOString() });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="kitchen-loading"]')).toBeNull();
+  });
+
   it('hides the buttons from someone who cannot update the kitchen', () => {
     const { el } = setup([order(1, KitchenStateEnum.New)], false);
     expect(el.querySelector('[data-testid="kitchen-advance"]')).toBeNull();

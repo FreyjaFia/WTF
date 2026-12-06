@@ -160,7 +160,9 @@
 
   <div class="min-h-0 flex-1 overflow-y-auto pb-4">
     @if (isLoading()) {
-      <p class="py-10 text-center text-sm text-gray-500">Loading orders…</p>
+      <div class="flex justify-center py-10" role="status" aria-label="Loading orders" data-testid="kitchen-loading">
+        <span class="loading loading-spinner loading-lg"></span>
+      </div>
     } @else if (view() === 'served') {
       @if (servedOrders().length === 0) {
         <p class="py-10 text-center text-sm text-gray-500" data-testid="kitchen-served-empty">Nothing served yet today.</p>
@@ -394,7 +396,7 @@
           @if (canStepBack(order)) {
             <button
               type="button"
-              class="app-btn app-btn-ghost min-h-10 w-full text-sm"
+              class="app-btn app-btn-secondary min-h-12 w-full"
               [disabled]="isBusy(order)"
               (click)="stepBack(order)"
               data-testid="kitchen-undo"

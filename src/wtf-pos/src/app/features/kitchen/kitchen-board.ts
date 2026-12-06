@@ -194,6 +194,7 @@ export class KitchenBoardComponent implements OnInit, OnDestroy {
     }
 
     this.view.set(view);
+    this.isLoading.set(this.connectivity.isOnline());
     this.forgetKnownOrders();
     this.load();
   }
