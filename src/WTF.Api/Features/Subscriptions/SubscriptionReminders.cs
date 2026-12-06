@@ -59,7 +59,7 @@ public sealed class SubscriptionReminderService(
                         text.Severity,
                         text.Title,
                         text.Body,
-                        "/management/subscription",
+                        "/management/shop/plan",
                         tenantId),
                     cancellationToken);
 

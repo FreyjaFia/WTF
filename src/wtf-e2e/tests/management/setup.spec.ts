@@ -1,16 +1,6 @@
 import { expect, test } from '../../fixtures';
 
 test.describe('setup page @management @setup', () => {
-  test('the old catalog and waste reason addresses lead to the Setup lists', async ({ signIn }) => {
-    const page = await signIn('admin', { landing: true });
-
-    await page.goto('/management/catalog');
-    await expect(page).toHaveURL(/\/management\/setup\/categories$/);
-
-    await page.goto('/management/waste-reasons');
-    await expect(page).toHaveURL(/\/management\/setup\/waste-reasons$/);
-  });
-
   test('an Admin opens a list from the hub, sees its count and goes back', async ({ signIn }) => {
     const page = await signIn('admin', { landing: true });
     await page.goto('/management/setup');

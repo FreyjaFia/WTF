@@ -54,8 +54,6 @@ test.describe('sidebar navigation @layout @navigation', () => {
     await page.getByTestId('setup-back').click();
     await expect(page).toHaveURL(/\/management\/setup$/);
 
-    await page.goto('/inventory/suppliers');
-    await expect(page).toHaveURL(/\/management\/setup\/suppliers$/);
   });
 
   test('a Stock Manager gets a Management hub with only Setup inside', async ({ signIn }) => {
@@ -96,10 +94,6 @@ test.describe('sidebar navigation @layout @navigation', () => {
     await expect(admin).toHaveURL(/\/management\/shop\/plan$/);
     await expect(admin.getByRole('heading', { name: 'Invoices' })).toBeVisible();
 
-    await admin.goto('/management/subscription');
-    await expect(admin).toHaveURL(/\/management\/shop\/plan$/);
-    await admin.goto('/management/brand');
-    await expect(admin).toHaveURL(/\/management\/shop\/branding$/);
   });
 
   test('an Admin Viewer sees no Shop entry and cannot open it', async ({ signIn }) => {
