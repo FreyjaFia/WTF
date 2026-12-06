@@ -1017,6 +1017,96 @@ async Task SeedMainShopAsync()
 
         added.Add($"{branchKitchenSpecs.Count} kitchen board orders at BGC and Quezon City");
     }
+
+    // Two weeks of finished kitchen orders, so the Kitchen Speed report has a history: the morning rush and the lunch peak run
+    // slower than the quiet afternoon, BGC is the slowest branch and Quezon City the quickest. Fixed patterns, no random numbers.
+    if (!await db.Orders.IgnoreQueryFilters().AnyAsync(o => o.TenantId == shopId && o.KitchenServedAt != null && o.CreatedAt < now.AddDays(-1)))
+    {
+        var vatForHistory = settings?.VatRegistered ?? false;
+        var historyPricing = await LoadBranchPricingAsync(db, shopId);
+        var historyStatusIds = await db.Statuses.Select(s => s.Id).ToListAsync();
+        var manilaOffset = TimeSpan.FromHours(8);
+        var localToday = (now + manilaOffset).Date;
+
+        // Local hour, minutes into the hour, the order, and a speed from 0 (quick) to 3 (slow day for the kitchen)
+        var rushes = new (int Hour, int Minute, string[] Products, string Customer)[]
+        {
+            (7, 20, ["Latte", "Croissant"], "Maria"),
+            (8, 5, ["Cappuccino", "Ham and Cheese Sandwich"], "Juan"),
+            (8, 40, ["Iced Americano"], ""),
+            (9, 30, ["Spanish Latte", "Croissant"], "Ana"),
+            (11, 50, ["Matcha Latte"], ""),
+            (12, 10, ["Garlic Rice with Tapa", "Iced Americano"], "Maria"),
+            (12, 35, ["Pasta Aglio e Olio", "Latte"], "Juan"),
+            (13, 15, ["Chicken Pesto Panini", "Mango Smoothie"], "Ana"),
+            (15, 25, ["Espresso", "Chocolate Cake Slice"], ""),
+            (17, 45, ["Cappuccino"], ""),
+        };
+
+        // Minutes after the order was taken: Preparing, Ready, Served. Rows are quick, usual, busy and slow.
+        var paces = new (int Started, int Ready, int Served)[]
+        {
+            (1, 5, 6),
+            (2, 7, 9),
+            (2, 9, 11),
+            (4, 13, 16),
+        };
+
+        var historySpecs = new List<OrderSpec>();
+        for (var day = 1; day <= 14; day++)
+        {
+            for (var i = 0; i < rushes.Length; i++)
+            {
+                var rush = rushes[i];
+                var busy = rush.Hour is 12 or 13 || rush.Hour is 8 && day % 3 == 0;
+                var weekend = (localToday.AddDays(-day).DayOfWeek) is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                var pace = paces[Math.Min(3, (busy ? 2 : 0) + ((day + i) % 4 == 0 ? 1 : 0) + (weekend && rush.Hour >= 11 ? 1 : 0))];
+                var branchCode = (day + i) % 5 == 0 ? "BGC" : (day + i) % 7 == 0 ? "QC" : null;
+                if (branchCode == "BGC")
+                {
+                    pace = (pace.Started + 1, pace.Ready + 3, pace.Served + 3);
+                }
+                else if (branchCode == "QC")
+                {
+                    pace = (1, Math.Max(4, pace.Ready - 2), Math.Max(5, pace.Served - 2));
+                }
+
+                var takenAt = localToday.AddDays(-day).AddHours(rush.Hour).AddMinutes(rush.Minute) - manilaOffset;
+                var cash = (day + i) % 2 == 0;
+                var lines = rush.Products.Select(name => new OrderLineSpec(name, name is "Latte" or "Cappuccino" or "Iced Americano" or "Spanish Latte" or "Matcha Latte" ? 1 + (i % 2) : 1, [])).ToArray();
+                historySpecs.Add(new OrderSpec(
+                    $"kitchen history day {day} #{i}",
+                    null,
+                    OrderStatusEnum.Completed,
+                    cash ? PaymentMethodEnum.Cash : PaymentMethodEnum.GCash,
+                    rush.Customer.Length == 0 ? null : rush.Customer,
+                    0,
+                    lines,
+                    MinutesAgo: (int)Math.Round((takenAt - now).TotalMinutes),
+                    BranchCode: branchCode,
+                    Kitchen: new KitchenSpec(KitchenState.Served, pace.Started, pace.Ready, pace.Served)));
+            }
+        }
+
+        var historyCount = 0;
+        foreach (var spec in historySpecs.Where(sp => historyStatusIds.Contains((int)sp.Status)).OrderBy(sp => sp.MinutesAgo))
+        {
+            if (spec.BranchCode is { } code && !branchRows.ContainsKey(code))
+            {
+                continue;
+            }
+
+            AddOrder(db, spec, products, addOnProducts, customers, cashier, shopId, now, vatForHistory, historyPricing);
+            historyCount++;
+            if (historyCount % 20 == 0)
+            {
+                await db.SaveChangesAsync();
+            }
+        }
+
+        await db.SaveChangesAsync();
+        added.Add($"{historyCount} finished kitchen orders over the last two weeks (for the Kitchen Speed report)");
+    }
 }
 
 
