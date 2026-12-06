@@ -108,7 +108,7 @@ public sealed class HeldOrderReminderService(
                     NotificationSeverity.Warning,
                     multiBranch ? $"Offline orders waiting for review ({branch.Name})" : "Offline orders waiting for review",
                     HeldOrderRules.AgedInsightText(held.AgedCount, held.AgedAmount, agedAfterDays),
-                    "/orders/held?agedOnly=true"),
+                    "/orders/attention/review?agedOnly=true"),
                 cancellationToken);
             reminded.UnionWith(recipients);
         }

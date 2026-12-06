@@ -127,11 +127,4 @@ test.describe('par levels and the suggested orders view @inventory @suggested-or
     await expect(page).toHaveURL(/\/inventory\/purchase-orders$/);
     await expect(orders.heading).toBeVisible();
   });
-
-  test('the old Reorder address leads to the suggestions', async ({ signIn }) => {
-    const page = await signIn('admin');
-    await page.goto(ROUTES.reorderLegacy);
-    await expect(page).toHaveURL(/\/inventory\/purchase-orders\/suggestions$/);
-    await expect(new SuggestedOrdersPage(page).heading).toBeVisible();
-  });
 });

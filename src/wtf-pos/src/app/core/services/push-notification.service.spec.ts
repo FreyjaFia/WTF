@@ -321,7 +321,7 @@ describe('PushNotificationService', () => {
 
         onMessageHandler({
           notification: { title: 'Low stock: Milk', body: '400 ml left.' },
-          data: { type: 'stock-alert', path: '/inventory/alerts', itemId: 'i1' },
+          data: { type: 'stock-alert', path: '/inventory/attention', itemId: 'i1' },
         });
         onMessageHandler({ notification: { title: 'New order' }, data: { orderId: '42' } });
 
@@ -333,11 +333,11 @@ describe('PushNotificationService', () => {
 
         onMessageHandler({
           notification: { title: 'Low stock: Milk' },
-          data: { type: 'stock-alert', path: '/inventory/alerts', itemId: 'i1' },
+          data: { type: 'stock-alert', path: '/inventory/attention', itemId: 'i1' },
         });
 
         const shown = FakeNotification.instances[0];
-        expect(shown.options).toMatchObject({ data: { type: 'stock-alert', path: '/inventory/alerts' } });
+        expect(shown.options).toMatchObject({ data: { type: 'stock-alert', path: '/inventory/attention' } });
       });
 
       it('shows a kitchen ticket with its tag so a newer alert replaces the banner, and opens the board', () => {
@@ -534,7 +534,7 @@ describe('PushNotificationService', () => {
         listener('pushNotificationReceived')({
           title: 'Low stock: Milk',
           body: '400 ml left.',
-          data: { type: 'stock-alert', path: '/inventory/alerts' },
+          data: { type: 'stock-alert', path: '/inventory/attention' },
         } as never);
         listener('pushNotificationReceived')({ title: 'Order', data: { orderId: '7' } } as never);
 

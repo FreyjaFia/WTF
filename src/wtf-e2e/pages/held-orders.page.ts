@@ -17,7 +17,7 @@ export class HeldOrdersPage {
   public readonly dialogTotal: Locator;
 
   public constructor(private readonly page: Page) {
-    this.heading = page.getByRole('heading', { name: 'Held orders', exact: true });
+    this.heading = page.getByRole('heading', { name: 'Offline review', exact: true });
     this.summary = page.getByTestId('held-summary');
     this.agedTile = page.getByTestId('tile-aged');
     this.empty = page.getByTestId('held-empty');

@@ -55,7 +55,6 @@ describe('ManagementHubComponent', () => {
       'customers',
       'reports',
       'expenses',
-      'unsynced-orders',
       'users',
       'branches',
       'roles',

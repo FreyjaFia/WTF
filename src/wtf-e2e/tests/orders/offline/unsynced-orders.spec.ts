@@ -191,18 +191,18 @@ test.describe('Unsynced orders @orders @offline', () => {
       expect((await api.client.call(role, 'POST', `orders/unsynced/${id}/discard`, { body: { reason: 'x' } })).status(), `${role} discard`).toBe(403);
 
       const page = await signIn(role);
-      await page.goto('/orders/unsynced', { waitUntil: 'commit' });
-      await page.waitForURL((url) => !url.pathname.startsWith('/orders/unsynced') && !url.pathname.startsWith('/orders/attention/unsynced'));
+      await page.goto('/orders/attention/unsynced', { waitUntil: 'commit' });
+      await page.waitForURL((url) => !url.pathname.startsWith('/orders/attention/unsynced'));
       await expect(page.getByRole('heading', { name: 'Unsynced Orders', exact: true })).toHaveCount(0);
     }
 
     expect((await rowFor(api, localId)).status).toBe(1);
   });
 
-  test('the Admin sees the Management card and the Admin Viewer does not', async ({ signIn }) => {
+  test('Unsynced Orders has no Management card for anyone, since the header button is the way in', async ({ signIn }) => {
     const admin = await signIn('admin');
     await admin.goto('/management', { waitUntil: 'commit' });
-    await expect(admin.getByTestId('management-card-unsynced-orders')).toBeVisible();
+    await expect(admin.getByTestId('management-card-unsynced-orders')).toHaveCount(0);
 
     const viewer = await signIn('viewer');
     await viewer.goto('/management', { waitUntil: 'commit' });

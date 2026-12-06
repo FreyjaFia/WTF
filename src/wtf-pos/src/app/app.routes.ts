@@ -157,8 +157,6 @@ export const routes: Routes = [
             canDeactivate: [unsavedChangesGuard],
             data: { permission: Permissions.OrdersWrite },
           },
-          { path: 'held', redirectTo: 'attention/review', pathMatch: 'full' },
-          { path: 'unsynced', redirectTo: 'attention/unsynced', pathMatch: 'full' },
           {
             path: 'attention',
             component: NeedsAttention,
@@ -279,11 +277,6 @@ export const routes: Routes = [
             data: { permission: Permissions.StockRead },
           },
           {
-            path: 'reorder',
-            redirectTo: 'purchase-orders/suggestions',
-            pathMatch: 'full',
-          },
-          {
             path: 'purchase-orders/suggestions',
             component: SuggestedOrdersComponent,
             canActivate: [roleGuard],
@@ -301,8 +294,6 @@ export const routes: Routes = [
             canActivate: [roleGuard],
             data: { permission: Permissions.PurchasingRead },
           },
-          { path: 'suppliers', redirectTo: '/management/setup/suppliers', pathMatch: 'full' },
-          { path: 'suppliers/:id', redirectTo: '/management/setup/suppliers/:id', pathMatch: 'full' },
           {
             path: 'waste',
             component: WasteComponent,
@@ -321,16 +312,6 @@ export const routes: Routes = [
             canActivate: [roleGuard],
             canDeactivate: [unsavedChangesGuard],
             data: { permission: Permissions.StockWasteRecord },
-          },
-          {
-            path: 'alerts',
-            redirectTo: 'attention',
-            pathMatch: 'full',
-          },
-          {
-            path: 'coverage',
-            redirectTo: 'ingredients',
-            pathMatch: 'full',
           },
           {
             path: 'ingredients',
@@ -581,8 +562,6 @@ export const routes: Routes = [
             canActivate: [roleGuard],
             data: { permission: Permissions.ExpensesRead },
           },
-          { path: 'catalog', redirectTo: 'setup/categories', pathMatch: 'full' },
-          { path: 'waste-reasons', redirectTo: 'setup/waste-reasons', pathMatch: 'full' },
           {
             path: 'setup',
             component: SetupComponent,
@@ -607,8 +586,6 @@ export const routes: Routes = [
             canActivate: [roleGuard],
             data: { permission: Permissions.ProductsRead },
           },
-          { path: 'subscription', redirectTo: 'shop/plan', pathMatch: 'full' },
-          { path: 'brand', redirectTo: 'shop/branding', pathMatch: 'full' },
           {
             path: 'shop',
             component: ShopComponent,
@@ -620,12 +597,6 @@ export const routes: Routes = [
             component: BrandPageComponent,
             canActivate: [roleGuard],
             data: { permission: Permissions.BrandManage },
-          },
-          {
-            path: 'unsynced-orders',
-            component: UnsyncedOrders,
-            canActivate: [roleGuard],
-            data: { permission: Permissions.OrdersOverride },
           },
           {
             path: 'sync-policy',
