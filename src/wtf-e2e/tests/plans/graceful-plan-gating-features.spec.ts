@@ -33,6 +33,7 @@ const REFUSED_WITH_FEATURE: ReadonlyArray<{ path: string; feature: string }> = [
   { path: 'suppliers', feature: 'purchasing' },
   { path: 'purchase-orders', feature: 'purchasing' },
   { path: 'reports/customer-links', feature: 'orderlinks' },
+  { path: 'reports/kitchen-speed', feature: 'kitchen' },
   { path: 'conversations', feature: 'chat' },
   { path: 'reports/monthly-workbook/status', feature: 'workbook' },
 ];

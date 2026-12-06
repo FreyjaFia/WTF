@@ -1894,4 +1894,18 @@
     { "name": "only the plans that hold it", "feature": "inventory", "plans": [{ "name": "Starter", "features": "" }, { "name": "Pro", "features": "inventory,expenses" }, { "name": "Business", "features": "purchasing" }], "expected": ["Pro", "Business"] },
     { "name": "nobody holds it", "feature": "audit", "plans": [{ "name": "Starter", "features": "pos" }], "expected": [] },
     { "name": "core is in every plan", "feature": "core", "plans": [{ "name": "Starter", "features": "" }], "expected": ["Starter"] }
-  ]}
+  ],
+  "kitchenCombine": [
+    { "name": "weighted by how many orders each row has", "parts": [{ "average": 6, "count": 3 }, { "average": 10, "count": 1 }], "expected": 7 },
+    { "name": "a row with no known time is left out", "parts": [{ "average": null, "count": 0 }, { "average": 8, "count": 2 }], "expected": 8 },
+    { "name": "a row with no count is left out even with an average", "parts": [{ "average": 99, "count": 0 }, { "average": 4, "count": 4 }], "expected": 4 },
+    { "name": "nothing known stays unknown", "parts": [{ "average": null, "count": 0 }], "expected": null },
+    { "name": "no rows", "parts": [], "expected": null }
+  ],
+  "kitchenOverTarget": [
+    { "name": "one in four", "over": 1, "known": 4, "expected": 25 },
+    { "name": "does not divide evenly", "over": 1, "known": 3, "expected": 33.33 },
+    { "name": "none known", "over": 0, "known": 0, "expected": 0 },
+    { "name": "all over", "over": 5, "known": 5, "expected": 100 }
+  ]
+}

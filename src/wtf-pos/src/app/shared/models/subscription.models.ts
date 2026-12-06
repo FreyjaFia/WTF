@@ -100,6 +100,7 @@ export interface BrandDto {
   kitchenBoardEnabled?: boolean;
   kitchenAlertsEnabled?: boolean;
   kitchenPushChanges?: boolean;
+  kitchenTargetMinutes?: number;
 }
 
 export interface PublicBrandDto {

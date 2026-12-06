@@ -2232,6 +2232,7 @@ public partial class WTFDbContext : DbContext
                 .HasDefaultValueSql("(nchar((8369)))", "DF_TenantSettings_CurrencySymbol");
             entity.Property(e => e.Email).HasMaxLength(150);
             entity.Property(e => e.KitchenAlertsEnabled).HasDefaultValue(true, "DF_TenantSettings_KitchenAlertsEnabled");
+            entity.Property(e => e.KitchenTargetMinutes).HasDefaultValue(10, "DF_TenantSettings_KitchenTargetMinutes");
             entity.Property(e => e.LogoUrl)
                 .HasMaxLength(500)
                 .IsUnicode(false);

@@ -14,5 +14,6 @@ describe('report features', () => {
   it('leaves a report with no plan feature open', () => {
     expect(reportFeatureOf('daily-sales')).toBeNull();
     expect(reportFeatureOf('waste')).toBe('inventory');
+    expect(reportFeatureOf('kitchen-speed')).toBe('kitchen');
   });
 });

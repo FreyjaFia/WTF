@@ -6,6 +6,7 @@ using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.OrderLinks;
 using WTF.Api.Services;
 using WTF.Calculations.Branding;
+using WTF.Calculations.Kitchen;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 using WTF.Domain.Tenancy;
@@ -28,7 +29,8 @@ public record BrandDto(
     bool? VatRegistered = null,
     bool? KitchenBoardEnabled = null,
     bool? KitchenAlertsEnabled = null,
-    bool? KitchenPushChanges = null);
+    bool? KitchenPushChanges = null,
+    int? KitchenTargetMinutes = null);
 
 // What the public customer page may know: the look and the contact lines, nothing about the shop's setup.
 public record PublicBrandDto(
@@ -49,7 +51,7 @@ public static class BrandDefaults
     public static BrandDto ToDto(TenantSetting s) => new(
         s.ShopName, s.ShortName, s.Tagline, s.LogoUrl, s.Address, s.Phone, s.Email, s.ReceiptHeader, s.ReceiptFooter,
         s.RegistrationText, s.PrimaryColor, s.SeniorPwdEnabled, s.VatRegistered, s.KitchenBoardEnabled,
-        s.KitchenAlertsEnabled, s.KitchenPushChanges);
+        s.KitchenAlertsEnabled, s.KitchenPushChanges, s.KitchenTargetMinutes);
 
     public static BrandDto WithAbsoluteLogo(BrandDto brand, IHttpContextAccessor http) =>
         brand with { LogoUrl = UrlExtensions.ToAbsoluteUrl(http, brand.LogoUrl) };
@@ -86,6 +88,12 @@ public static class BrandDefaults
         CheckLength(brand.ReceiptFooter, 300, "Receipt footer");
         CheckLength(brand.RegistrationText, 150, "Registration text");
 
+        if (brand.KitchenTargetMinutes is { } target && !KitchenSpeedRules.IsValidTarget(target))
+        {
+            throw new InvalidOperationException(
+                $"Kitchen target time must be between {KitchenSpeedRules.MinTargetMinutes} and {KitchenSpeedRules.MaxTargetMinutes} minutes.");
+        }
+
         if (!ColorRules.TryParseHex(brand.PrimaryColor, out _))
         {
             throw new InvalidOperationException("Colour must look like #6f4e37.");
@@ -116,6 +124,7 @@ public static class BrandDefaults
             CurrencyCode = "PHP",
             CurrencyDecimals = 2,
             KitchenAlertsEnabled = true,
+            KitchenTargetMinutes = KitchenSpeedRules.DefaultTargetMinutes,
         };
         db.TenantSettings.Add(settings);
         return settings;
@@ -161,6 +170,11 @@ public static class BrandDefaults
         if (brand.KitchenPushChanges is { } kitchenPushChanges)
         {
             settings.KitchenPushChanges = kitchenPushChanges;
+        }
+
+        if (brand.KitchenTargetMinutes is { } kitchenTargetMinutes)
+        {
+            settings.KitchenTargetMinutes = kitchenTargetMinutes;
         }
 
         settings.UpdatedAt = DateTime.UtcNow;

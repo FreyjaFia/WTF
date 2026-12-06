@@ -9,6 +9,7 @@ export const REPORT_FEATURES: Readonly<Partial<Record<ReportType, PlanFeatureKey
   'profit-loss': 'inventory',
   promotions: 'promotions',
   'customer-links': 'orderlinks',
+  'kitchen-speed': 'kitchen',
 };
 
 export function reportFeatureOf(type: ReportType): PlanFeatureKey | null {

@@ -8,7 +8,7 @@ import { AppRoutes } from '@shared/constants/app-routes';
 import { BrandDto } from '@shared/models/subscription.models';
 
 type BrandField = {
-  name: Exclude<keyof BrandDto, 'logoUrl' | 'seniorPwdEnabled' | 'vatRegistered' | 'kitchenBoardEnabled' | 'kitchenAlertsEnabled' | 'kitchenPushChanges'>;
+  name: Exclude<keyof BrandDto, 'logoUrl' | 'seniorPwdEnabled' | 'vatRegistered' | 'kitchenBoardEnabled' | 'kitchenAlertsEnabled' | 'kitchenPushChanges' | 'kitchenTargetMinutes'>;
   label: string;
   placeholder: string;
 };
@@ -59,6 +59,7 @@ export class BrandPageComponent implements OnInit {
     kitchenBoardEnabled: [false],
     kitchenAlertsEnabled: [true],
     kitchenPushChanges: [false],
+    kitchenTargetMinutes: [10, [Validators.required, Validators.min(1), Validators.max(120)]],
   });
 
   protected readonly logoUrl = signal<string | null>(null);
@@ -139,6 +140,7 @@ export class BrandPageComponent implements OnInit {
       kitchenBoardEnabled: value.kitchenBoardEnabled,
       kitchenAlertsEnabled: value.kitchenAlertsEnabled,
       kitchenPushChanges: value.kitchenPushChanges,
+      kitchenTargetMinutes: value.kitchenTargetMinutes,
     };
 
     this.isSaving.set(true);
@@ -174,6 +176,7 @@ export class BrandPageComponent implements OnInit {
       kitchenBoardEnabled: brand.kitchenBoardEnabled ?? false,
       kitchenAlertsEnabled: brand.kitchenAlertsEnabled ?? true,
       kitchenPushChanges: brand.kitchenPushChanges ?? false,
+      kitchenTargetMinutes: brand.kitchenTargetMinutes ?? 10,
     };
   }
 

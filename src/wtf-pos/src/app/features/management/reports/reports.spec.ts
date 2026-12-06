@@ -194,8 +194,8 @@ describe('ReportsComponent', () => {
       await create();
 
       const types = t.catalog().flatMap((section) => section.reports.map((r) => r.type));
-      expect(types.length).toBe(19);
-      expect(new Set(types).size).toBe(19);
+      expect(types.length).toBe(20);
+      expect(new Set(types).size).toBe(20);
       expect(t.catalog().map((s) => s.group)).toEqual([
         'Sales',
         'Products',

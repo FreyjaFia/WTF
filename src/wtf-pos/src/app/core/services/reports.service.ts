@@ -140,7 +140,7 @@ export class ReportsService {
       fromDate: query.fromDate,
       toDate: query.toDate,
       source: query.source,
-      groupBy: query.wasteGroupBy ?? query.groupBy,
+      groupBy: query.wasteGroupBy ?? query.kitchenGroupBy ?? query.groupBy,
       itemId: query.itemId,
       wasteReasonId: query.wasteReasonId,
       categoryId: query.categoryId,

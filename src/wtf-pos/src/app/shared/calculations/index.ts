@@ -22,3 +22,4 @@ export * from './order-list-filter';
 export * from './kitchen-board';
 export * from './branch-stock';
 export * from './product-availability';
+export * from './kitchen-speed';

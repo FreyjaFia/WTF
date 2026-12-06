@@ -49,5 +49,7 @@ public partial class TenantSetting
 
     public bool KitchenPushChanges { get; set; }
 
+    public int KitchenTargetMinutes { get; set; }
+
     public virtual Tenant Tenant { get; set; } = null!;
 }

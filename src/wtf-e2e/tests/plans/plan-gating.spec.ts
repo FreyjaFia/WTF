@@ -59,6 +59,7 @@ const GATED_ON_STARTER: ReadonlyArray<string> = [
   'reports/stock-variance',
   'reports/promotions',
   'reports/customer-links',
+  'reports/kitchen-speed',
 ];
 
 const OPEN_ON_STARTER: ReadonlyArray<string> = ['products', 'customers', 'subscription', 'auth/permissions'];

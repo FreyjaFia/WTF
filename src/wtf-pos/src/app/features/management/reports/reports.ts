@@ -39,6 +39,7 @@ import {
   ReportType,
   UserDto,
   WasteReportGroupBy,
+  KitchenSpeedGroupBy,
   formatSubCategoryName,
 } from '@shared/models';
 import { map, startWith } from 'rxjs';
@@ -175,6 +176,14 @@ export class ReportsComponent implements OnInit, OnDestroy {
       { value: 'staff', label: 'Staff' },
       { value: 'day', label: 'Day' },
     ];
+  protected readonly kitchenGroupByOptions: readonly {
+    value: KitchenSpeedGroupBy;
+    label: string;
+  }[] = [
+    { value: 'day', label: 'Day' },
+    { value: 'hour', label: 'Hour of day' },
+    { value: 'slowest', label: 'Slowest orders' },
+  ];
   protected readonly sourceOptions: readonly { value: ReportSource | null; label: string }[] = [
     { value: null, label: 'All Orders' },
     { value: 0, label: 'Shop Orders' },
@@ -222,6 +231,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
       validators: [Validators.required],
     }),
     wasteGroupBy: this.formBuilder.control<WasteReportGroupBy>('item', { nonNullable: true }),
+    kitchenGroupBy: this.formBuilder.control<KitchenSpeedGroupBy>('day', { nonNullable: true }),
     categoryId: this.formBuilder.control<number | null>(null),
     subCategoryId: this.formBuilder.control<number | null>(null),
     staffId: this.formBuilder.control<string | null>(null),
@@ -656,6 +666,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
     if (this.hasFilter('wasteGroupBy')) {
       query.wasteGroupBy = form.wasteGroupBy;
+    }
+
+    if (this.hasFilter('kitchenGroupBy')) {
+      query.kitchenGroupBy = form.kitchenGroupBy;
     }
 
     if (this.hasFilter('productCategory')) {

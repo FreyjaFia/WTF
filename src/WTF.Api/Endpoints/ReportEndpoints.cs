@@ -195,6 +195,25 @@ public static class ReportEndpoints
             })
             .RequireAuthorization(AppPolicies.RequireFeature(PlanFeatures.Promotions));
 
+        reportsGroup.MapGet("/kitchen-speed",
+            async (HttpContext httpContext, [AsParameters] GetKitchenSpeedReportQuery query, ISender sender) =>
+            {
+                var validationResult = ValidateReportFilters(query.FromDate, query.ToDate, query.Source);
+                if (validationResult != null)
+                {
+                    return validationResult;
+                }
+
+                if (!GetKitchenSpeedReportHandler.IsValidGroupBy(query.GroupBy))
+                {
+                    return Results.BadRequest(new { message = "groupBy must be day, hour or slowest." });
+                }
+
+                var result = await sender.Send(query);
+                return BuildReportResponse(httpContext, result, ReportTables.KitchenSpeed, query.FromDate!.Value, query.ToDate!.Value, query.Source);
+            })
+            .RequireAuthorization(AppPolicies.RequireFeature(PlanFeatures.Kitchen));
+
         reportsGroup.MapGet("/customer-links",
             async (HttpContext httpContext, [AsParameters] GetCustomerLinkReportQuery query, ISender sender) =>
             {
