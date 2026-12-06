@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Http;
 using NSubstitute;
 using System.Text;
 using WTF.Api.Endpoints;
+using WTF.Api.Features.Reports;
 using WTF.Api.Features.Reports.DTOs;
 using WTF.Api.Features.Reports.Enums;
-using WTF.Api.Features.Reports;
 
 namespace WTF.Tests.Endpoints;
 
@@ -23,6 +23,37 @@ public class ReportTableTests : IDisposable
     public void Dispose() => _host.Dispose();
 
     private static string[] Methods(IReadOnlyList<PaymentsReportRowDto> rows) => rows.Select(r => r.PaymentMethod).ToArray();
+
+    [Fact]
+    public void KitchenSpeed_SummaryWeighsEachRowByItsOwnKnownCount()
+    {
+        IReadOnlyList<KitchenSpeedReportRowDto> rows =
+        [
+            new("a", "Dec 01, 2026", 3, 2d, 3, 6d, 3, 1d, 3, 8d, 3, 1, 33.33m),
+            new("b", "Dec 02, 2026", 1, null, 0, 10d, 1, null, 0, 10d, 1, 0, 0m),
+        ];
+
+        var summary = ReportTables.KitchenSpeed.Summary(rows).ToDictionary(x => x.Label, x => x.Value);
+
+        summary["Orders"].ShouldBe("4");
+        summary["Wait"].ShouldBe("2 min");
+        summary["Making"].ShouldBe("7 min");
+        summary["Pickup"].ShouldBe("1 min");
+        summary["Order to Ready"].ShouldBe("8 min");
+        summary["Over Target"].ShouldBe("25.00%");
+    }
+
+    [Fact]
+    public void KitchenSpeed_SortsTheGroupColumnByItsKeySoDaysStayInOrder()
+    {
+        IReadOnlyList<KitchenSpeedReportRowDto> rows =
+        [
+            new("2026-12-02", "Dec 02, 2026", 1, null, 0, null, 0, null, 0, 5d, 1, 0, 0m),
+            new("2026-11-30", "Nov 30, 2026", 1, null, 0, null, 0, null, 0, 5d, 1, 0, 0m),
+        ];
+
+        ReportTables.KitchenSpeed.Apply(rows, null, "label", false).Select(r => r.GroupKey).ShouldBe(["2026-11-30", "2026-12-02"]);
+    }
 
     [Fact]
     public void Apply_NoSearchOrSort_KeepsRowsAsTheyCame() =>

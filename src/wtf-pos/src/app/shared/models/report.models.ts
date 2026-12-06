@@ -18,6 +18,7 @@ export type ReportType =
   | 'voids'
   | 'senior-pwd'
   | 'customer-links'
+  | 'kitchen-speed'
   | 'stock-status'
   | 'waste'
   | 'stock-variance'
@@ -25,6 +26,8 @@ export type ReportType =
   | 'profit-loss';
 
 export type WasteReportGroupBy = 'item' | 'reason' | 'staff' | 'day';
+
+export type KitchenSpeedGroupBy = 'day' | 'hour' | 'slowest';
 
 export type ReportSortDirection = 'asc' | 'desc';
 
@@ -39,6 +42,7 @@ export interface ReportQuery {
   staffId?: string;
   splitAddOns?: boolean;
   wasteGroupBy?: WasteReportGroupBy;
+  kitchenGroupBy?: KitchenSpeedGroupBy;
   itemId?: string;
   wasteReasonId?: number;
 }
@@ -292,6 +296,23 @@ export interface WasteReportRowDto {
   quantity: number;
   disputedCount: number;
   disputedQuantity: number;
+}
+
+export interface KitchenSpeedReportRowDto {
+  groupKey: string;
+  label: string;
+  orderCount: number;
+  averageWaitMinutes: number | null;
+  waitCount: number;
+  averageMakingMinutes: number | null;
+  makingCount: number;
+  averagePickupMinutes: number | null;
+  pickupCount: number;
+  averageTotalMinutes: number | null;
+  totalCount: number;
+  overTargetCount: number;
+  overTargetPercent: number;
+  orderedAt?: string | null;
 }
 
 export interface MonthlyReportWorkbookStatusDto {

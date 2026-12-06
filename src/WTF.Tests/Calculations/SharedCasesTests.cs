@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using WTF.Api.Features.Subscriptions;
 using WTF.Calculations.Inventory;
+using WTF.Calculations.Kitchen;
 using WTF.Calculations.Orders;
 using WTF.Calculations.Sales;
 using WTF.Calculations.Subscriptions;
@@ -39,6 +40,12 @@ public class SharedCasesTests
 
     private sealed record BestDiscountCase(
         string Name, decimal BasePrice, List<IdQuantity> CartAddOns, List<RuleCase> Rules, ExpectedDiscount? Expected, int? Quantity = null);
+
+    private sealed record KitchenPartCase(double? Average, int Count);
+
+    private sealed record KitchenCombineCase(string Name, List<KitchenPartCase> Parts, double? Expected);
+
+    private sealed record KitchenOverTargetCase(string Name, int Over, int Known, decimal Expected);
 
     private sealed record AverageCase(string Name, decimal Amount, int Count, decimal Expected);
 
@@ -119,7 +126,9 @@ public class SharedCasesTests
         List<SeniorPwdEligibilityCase> SeniorPwdEligibility,
         List<PlanFeatureDefinitionCase> PlanFeatureCatalog,
         List<PlanFeatureCase> PlanFeatures,
-        List<PlansContainingCase> PlansContaining);
+        List<PlansContainingCase> PlansContaining,
+        List<KitchenCombineCase> KitchenCombine,
+        List<KitchenOverTargetCase> KitchenOverTarget);
 
     private sealed record RecipePreviewSizeAmountCase(string SizeProductId, decimal Quantity);
 
@@ -236,6 +245,10 @@ public class SharedCasesTests
     public static IEnumerable<object[]> BestDiscountCaseNames() => Loaded.Value.BestDiscount.Select(c => new object[] { c.Name });
 
     public static IEnumerable<object[]> ScheduleCaseNames() => Loaded.Value.ScheduleOpen.Select(c => new object[] { c.Name });
+
+    public static IEnumerable<object[]> KitchenCombineCaseNames() => Loaded.Value.KitchenCombine.Select(c => new object[] { c.Name });
+
+    public static IEnumerable<object[]> KitchenOverTargetCaseNames() => Loaded.Value.KitchenOverTarget.Select(c => new object[] { c.Name });
 
     public static IEnumerable<object[]> AverageCaseNames() => Loaded.Value.Average.Select(c => new object[] { c.Name });
 
@@ -621,6 +634,33 @@ public class SharedCasesTests
         var c = Loaded.Value.StockAdjustment.Single(x => x.Name == name);
 
         StockRules.AdjustmentDelta(c.Shown, c.Counted).ShouldBe(c.Expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(KitchenCombineCaseNames))]
+    public void KitchenCombine_MatchesTheSharedCase(string name)
+    {
+        var c = Loaded.Value.KitchenCombine.Single(x => x.Name == name);
+
+        var result = KitchenSpeedRules.CombineAverages(c.Parts.Select(p => new AverageWithCount(p.Average, p.Count)));
+
+        if (c.Expected is null)
+        {
+            result.ShouldBeNull();
+        }
+        else
+        {
+            result.ShouldNotBeNull().ShouldBe(c.Expected.Value, 0.0001);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(KitchenOverTargetCaseNames))]
+    public void KitchenOverTarget_MatchesTheSharedCase(string name)
+    {
+        var c = Loaded.Value.KitchenOverTarget.Single(x => x.Name == name);
+
+        KitchenSpeedRules.OverTargetPercent(c.Over, c.Known).ShouldBe(c.Expected);
     }
 
     [Theory]

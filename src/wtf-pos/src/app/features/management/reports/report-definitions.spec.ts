@@ -32,6 +32,7 @@ const ALL_TYPES = [
   'profit-loss',
   'menu-engineering',
   'category-sales',
+  'kitchen-speed',
 ];
 
 const totalsOf = (type: string, rows: ReportRow[]): Record<string, number> =>
@@ -155,6 +156,53 @@ describe('report definitions', () => {
 
       expect(totals['Total Revenue']).toBe(700);
       expect(totals['Peak Hour Revenue']).toBe(400);
+    });
+
+    it('kitchen speed weighs each row by its own known count and shows the share over target', () => {
+      const definition = findReportDefinition('kitchen-speed');
+      const totals = definition.totals([
+        {
+          orderCount: 3,
+          averageWaitMinutes: 2,
+          waitCount: 3,
+          averageMakingMinutes: 6,
+          makingCount: 3,
+          averagePickupMinutes: 1,
+          pickupCount: 3,
+          averageTotalMinutes: 8,
+          totalCount: 3,
+          overTargetCount: 1,
+        },
+        {
+          orderCount: 1,
+          averageWaitMinutes: null,
+          waitCount: 0,
+          averageMakingMinutes: 10,
+          makingCount: 1,
+          averagePickupMinutes: null,
+          pickupCount: 0,
+          averageTotalMinutes: 10,
+          totalCount: 1,
+          overTargetCount: 0,
+        },
+      ]);
+      const byLabel = Object.fromEntries(totals.map((t) => [t.label, t]));
+
+      expect(byLabel['Orders'].value).toBe(4);
+      expect(byLabel['Avg Wait'].value).toBe(2);
+      expect(byLabel['Avg Making'].value).toBe(7);
+      expect(byLabel['Avg Pickup'].value).toBe(1);
+      expect(byLabel['Avg Order to Ready'].value).toBe(8.5);
+      expect(byLabel['Over Target'].value).toBe(25);
+    });
+
+    it('kitchen speed marks an average nobody measured as unavailable', () => {
+      const totals = findReportDefinition('kitchen-speed').totals([
+        { orderCount: 1, averageTotalMinutes: 5, totalCount: 1, overTargetCount: 0 },
+      ]);
+
+      expect(totals.find((t) => t.label === 'Avg Wait')?.unavailable).toBe(true);
+      expect(totals.find((t) => t.label === 'Avg Order to Ready')?.unavailable).toBeFalsy();
     });
 
     it('stock status counts out of stock and low items and values the stock', () => {

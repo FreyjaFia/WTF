@@ -1,5 +1,7 @@
 import {
   average,
+  combineAverages,
+  overTargetPercent,
   marginPercentOf,
   ProfitRow,
   sumAmounts,
@@ -13,6 +15,7 @@ import {
   DailySalesReportRowDto,
   GrossProfitReportRowDto,
   HourlySalesReportRowDto,
+  KitchenSpeedReportRowDto,
   PaymentsReportRowDto,
   ProductMarginReportRowDto,
   ProductSalesReportRowDto,
@@ -45,6 +48,7 @@ export type ReportGroup = 'Sales' | 'Products' | 'Staff' | 'Customers' | 'Operat
 export type ReportFilterKind =
   | 'groupBy'
   | 'wasteGroupBy'
+  | 'kitchenGroupBy'
   | 'productCategory'
   | 'staff'
   | 'splitAddOns';
@@ -68,7 +72,7 @@ export interface ReportColumn {
 export interface ReportTotal {
   label: string;
   value: number;
-  format: 'money' | 'integer' | 'percent';
+  format: 'money' | 'integer' | 'percent' | 'minutes';
   unavailable?: boolean;
 }
 
@@ -1123,6 +1127,75 @@ const waste: ReportDefinition = {
   },
 };
 
+const kitchenSpeed: ReportDefinition = {
+  type: 'kitchen-speed',
+  title: 'Kitchen Speed',
+  description: 'How long orders wait, take to make and sit ready, against your target time',
+  note: 'Counts orders the kitchen marked Ready. Wait is order to Preparing, Making is Preparing to Ready, Pickup is Ready to Served. Over Target is the share slower than the target set on the Brand page, from the moment the order was taken.',
+  group: 'Operations',
+  icon: 'icon-coffee',
+  columns: [
+    { key: 'label', header: 'Group', format: 'text' },
+    { key: 'orderCount', header: 'Orders', format: 'integer', align: 'end' },
+    { key: 'averageWaitMinutes', header: 'Wait', format: 'minutes', align: 'end' },
+    { key: 'averageMakingMinutes', header: 'Making', format: 'minutes', align: 'end' },
+    { key: 'averagePickupMinutes', header: 'Pickup', format: 'minutes', align: 'end' },
+    { key: 'averageTotalMinutes', header: 'Order to Ready', format: 'minutes', align: 'end' },
+    { key: 'overTargetPercent', header: 'Over Target', format: 'percent', align: 'end' },
+    { key: 'orderedAt', header: 'Ordered', format: 'dateTime' },
+  ],
+  defaultSort: null,
+  filters: ['kitchenGroupBy'],
+  usesDateRange: true,
+  usesSource: true,
+  totals: (all) => {
+    const rows = rowsOf<KitchenSpeedReportRowDto>(all);
+    const known = (value: number | null): number => value ?? 0;
+    const averageOf = (
+      pick: (row: KitchenSpeedReportRowDto) => [number | null, number],
+    ): number | null =>
+      combineAverages(
+        rows.map((row) => {
+          const [value, count] = pick(row);
+          return { average: value, count };
+        }),
+      );
+    const totalCount = sum(rows, (row) => row.totalCount);
+    const wait = averageOf((row) => [row.averageWaitMinutes, row.waitCount]);
+    const making = averageOf((row) => [row.averageMakingMinutes, row.makingCount]);
+    const pickup = averageOf((row) => [row.averagePickupMinutes, row.pickupCount]);
+    const ready = averageOf((row) => [row.averageTotalMinutes, row.totalCount]);
+    return [
+      { label: 'Orders', value: sum(rows, (row) => row.orderCount), format: 'integer' },
+      { label: 'Avg Wait', value: known(wait), format: 'minutes', unavailable: wait === null },
+      {
+        label: 'Avg Making',
+        value: known(making),
+        format: 'minutes',
+        unavailable: making === null,
+      },
+      {
+        label: 'Avg Pickup',
+        value: known(pickup),
+        format: 'minutes',
+        unavailable: pickup === null,
+      },
+      {
+        label: 'Avg Order to Ready',
+        value: known(ready),
+        format: 'minutes',
+        unavailable: ready === null,
+      },
+      {
+        label: 'Over Target',
+        value: overTargetPercent(sum(rows, (row) => row.overTargetCount), totalCount),
+        format: 'percent',
+        unavailable: totalCount === 0,
+      },
+    ];
+  },
+};
+
 const quantityLabel =
   (key: string) =>
   (row: ReportRow): string =>
@@ -1360,6 +1433,7 @@ export const REPORT_DEFINITIONS: readonly ReportDefinition[] = [
   customers,
   voids,
   customerLinks,
+  kitchenSpeed,
   stockStatus,
   waste,
   stockVariance,

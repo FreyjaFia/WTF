@@ -1,8 +1,9 @@
 using System.Globalization;
+using WTF.Api.Features.Reports;
 using WTF.Api.Features.Reports.DTOs;
 using WTF.Api.Features.Reports.Enums;
-using WTF.Api.Features.Reports;
 using WTF.Calculations.Inventory;
+using WTF.Calculations.Kitchen;
 using WTF.Calculations.Sales;
 using static WTF.Api.Endpoints.ReportFormat;
 
@@ -290,6 +291,28 @@ internal static class ReportTables
             ("Total Uses", Number(rows.Sum(r => r.Uses))),
             ("Total Revenue", Money(rows.Sum(r => r.Revenue))),
             ("Discount Given", Money(rows.Sum(r => r.DiscountGiven ?? 0m)))
+        ]);
+
+    public static readonly ReportTable<KitchenSpeedReportRowDto> KitchenSpeed = new(
+        "Kitchen Speed",
+        [
+            new("label", "Group", r => r.Label, r => r.GroupKey, false, 1.6f),
+            new("orderCount", "Orders", r => Number(r.OrderCount), r => r.OrderCount, true, 0.8f),
+            new("averageWaitMinutes", "Wait", r => Minutes(r.AverageWaitMinutes), r => r.AverageWaitMinutes, true, 1f),
+            new("averageMakingMinutes", "Making", r => Minutes(r.AverageMakingMinutes), r => r.AverageMakingMinutes, true, 1f),
+            new("averagePickupMinutes", "Pickup", r => Minutes(r.AveragePickupMinutes), r => r.AveragePickupMinutes, true, 1f),
+            new("averageTotalMinutes", "Order to Ready", r => Minutes(r.AverageTotalMinutes), r => r.AverageTotalMinutes, true, 1.2f),
+            new("overTargetPercent", "Over Target", r => Percent(r.OverTargetPercent), r => r.OverTargetPercent, true, 1f),
+            new("orderedAt", "Ordered", r => r.OrderedAt.HasValue ? Date(r.OrderedAt.Value) : "-", r => r.OrderedAt, false, 1.5f)
+        ],
+        rows =>
+        [
+            ("Orders", Number(rows.Sum(r => r.OrderCount))),
+            ("Wait", Minutes(KitchenSpeedRules.CombineAverages(rows.Select(r => new AverageWithCount(r.AverageWaitMinutes, r.WaitCount))))),
+            ("Making", Minutes(KitchenSpeedRules.CombineAverages(rows.Select(r => new AverageWithCount(r.AverageMakingMinutes, r.MakingCount))))),
+            ("Pickup", Minutes(KitchenSpeedRules.CombineAverages(rows.Select(r => new AverageWithCount(r.AveragePickupMinutes, r.PickupCount))))),
+            ("Order to Ready", Minutes(KitchenSpeedRules.CombineAverages(rows.Select(r => new AverageWithCount(r.AverageTotalMinutes, r.TotalCount))))),
+            ("Over Target", Percent(KitchenSpeedRules.OverTargetPercent(rows.Sum(r => r.OverTargetCount), rows.Sum(r => r.TotalCount))))
         ]);
 
     public static readonly ReportTable<CustomerLinkReportRowDto> CustomerLinks = new(

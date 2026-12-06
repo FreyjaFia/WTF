@@ -252,6 +252,7 @@ public class RouteTableTests : IDisposable
         "GET /api/reports/daily-close => ReportsRead",
         "GET /api/reports/daily-sales => ReportsRead",
         "GET /api/reports/hourly => ReportsRead",
+        "GET /api/reports/kitchen-speed => ReportsRead+Feature:kitchen",
         "GET /api/reports/monthly-workbook/download => ReportsRead+Feature:workbook",
         "POST /api/reports/monthly-workbook/generate => ReportsRead+ReportsGenerate",
         "GET /api/reports/monthly-workbook/status => ReportsRead+Feature:workbook",

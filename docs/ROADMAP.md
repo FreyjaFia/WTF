@@ -22,6 +22,7 @@ update its file and the status in the table below.
 | Receipt and Kitchen Printing | Planned | [receipt-and-kitchen-printing](roadmap/receipt-and-kitchen-printing.md) |
 | Kitchen Orders View (kitchen board) | Built on branch `claude/project-thread-gugale`, not merged | [kitchen-orders-view](roadmap/kitchen-orders-view.md) |
 | Kitchen Notifications (push for the kitchen) | Built (30 Nov 2026), on the release branch | [kitchen-notifications](roadmap/kitchen-notifications.md) |
+| Kitchen Speed report | Built (6 Dec 2026), on the release branch | [kitchen-speed-report](roadmap/kitchen-speed-report.md) |
 | Temperature (Hot / Iced) add-on type | First cut built on branch `temperature-addon` (not merged) | [temperature-addon](roadmap/temperature-addon.md) |
 | Setup lists (units and similar) | Setup page built; units and other lists planned | [setup-lists](roadmap/setup-lists.md) |
 | Dynamic Catalog Management | Built 6 Nov 2026; browser run and production check to do | [dynamic-catalog](roadmap/dynamic-catalog.md) |
