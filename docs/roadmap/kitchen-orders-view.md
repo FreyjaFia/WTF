@@ -301,3 +301,7 @@ RBAC and plan-gating merges.
 - **Not built / later**: printing, per-line state, a pickup screen for customers. Push alerts for the kitchen are built, see [kitchen-notifications](kitchen-notifications.md).
 - **Tests**: `KitchenBoardRulesTests`, `KitchenDatabaseTests`, Angular `kitchen-board.spec.ts` and `kitchen-board.spec.ts`
   (calculations), Playwright `tests/kitchen` at 375, 820 and 1440.
+
+### Later: shop day for night shifts (planned, 6 Dec 2026)
+
+A shop-day start hour setting (stale check and Served view), an optional Served date picker tied to shop days with "Bring back" limited to the current shop day, and a note on Clear old vs the Kitchen Speed report. Needs one SQL script (run on the real DB, then dbsync). Full plan: [kitchen-shop-day](kitchen-shop-day.md).
