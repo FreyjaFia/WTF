@@ -158,7 +158,6 @@ export const routes: Routes = [
             data: { permission: Permissions.OrdersWrite },
           },
           { path: 'held', redirectTo: 'attention/review', pathMatch: 'full' },
-          { path: 'unsynced', redirectTo: 'attention/unsynced', pathMatch: 'full' },
           {
             path: 'attention',
             component: NeedsAttention,

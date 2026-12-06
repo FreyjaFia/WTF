@@ -229,5 +229,5 @@ the API back and check what is held, noted, approved and what the reports, the d
   note" use the row's branch. Held orders were already branch-scoped because they are orders.
 - **Needs attention page** (`/orders/attention`): a warning icon with a count in the header, next to the bell (shown only when
   something waits). Tabs: Awaiting approval (customer link orders), Unsynced, Offline review. The Orders page no longer has
-  the three banners; `/orders/held` and `/orders/unsynced` redirect to the new tabs. The counts refresh every minute and when a
+  the three banners; `/orders/held` redirects to the Review tab (`/orders/unsynced` was removed; the tab is `/orders/attention/unsynced`). The counts refresh every minute and when a
   tab acts.
