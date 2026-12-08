@@ -30,10 +30,11 @@ async function showOnlyRowOf(page: Page, api: Api, role: 'owner' | 'cashier' | '
   );
 }
 
+// The label is "#7" in a one-branch shop and "MKT-0007" once any test in the shared shop adds a second branch.
 async function clickRow(page: Page, title: RegExp, orderNumber: number | string): Promise<void> {
   const bell = new NotificationBell(page);
   await bell.open();
-  await bell.panel.locator('[data-bell-item]').filter({ hasText: title }).filter({ hasText: typeof orderNumber === 'string' ? orderNumber : new RegExp(`\\b${orderNumber}\\b`) }).first().click();
+  await bell.panel.locator('[data-bell-item]').filter({ hasText: title }).filter({ hasText: typeof orderNumber === 'string' ? orderNumber : new RegExp(`(?:#|-0*)${orderNumber}\\b`) }).first().click();
 }
 
 async function linkOrder(api: Api) {
@@ -57,7 +58,7 @@ test.describe('every kind of bell row opens its own page with its own record @no
 
         const page = await signIn('owner', { landing: true });
         await showOnlyRowOf(page, api, 'owner', 'OrderMessage', order.id);
-        await clickRow(page, /New message on order/, order.orderNumber);
+        await clickRow(page, /New message on order/, message);
         await expect(page).toHaveURL(new RegExp(`/orders/details/${order.id}`));
         await expect(page.getByText(message).first()).toBeVisible();
       });

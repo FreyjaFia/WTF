@@ -55,6 +55,7 @@ async function syncOne(session: ShopSession, productId: string, quoted: number):
     ],
   });
   expect(results).toHaveLength(1);
+  expect(results[0].error, `sync answered with an error: ${results[0].error}`).toBeNull();
   return results[0];
 }
 
