@@ -71,7 +71,13 @@ public class PushNotificationServiceTests
         db.SaveChanges();
     }
 
-    private Task SendCreated() => Service().SendOrderCreatedAsync(_order, 1234.5m, _actor, CancellationToken.None);
+    private Task SendCreated() => SendCreated(OrderStatusEnum.Pending);
+
+    private Task SendCreated(OrderStatusEnum status)
+    {
+        _order.StatusId = (int)status;
+        return Service().SendOrderCreatedAsync(_order, 1234.5m, _actor, CancellationToken.None);
+    }
 
     private Task SendStatus(OrderStatusEnum status) =>
         Service().SendOrderStatusChangedAsync(_order, 99m, status, _actor, CancellationToken.None);
@@ -417,6 +423,8 @@ public class PushNotificationServiceTests
     [Theory]
     [InlineData(OrderStatusEnum.PendingApproval, "details")]
     [InlineData(OrderStatusEnum.Pending, "editor")]
+    [InlineData(OrderStatusEnum.Completed, "details")]
+    [InlineData(OrderStatusEnum.Cancelled, "details")]
     public async Task SendOrderMessageAsync_OpensTheScreenThatCanShowThatOrder(OrderStatusEnum status, string screen)
     {
         AddToken(AddUser(), "t1");
@@ -424,7 +432,7 @@ public class PushNotificationServiceTests
         await SendMessage(status);
 
         var data = (IReadOnlyDictionary<string, string>)Sends(_fcm).Single().GetArguments()[3]!;
-        data["path"].ShouldBe($"/orders/{screen}/{_order.Id}");
+        data["path"].ShouldBe($"/orders/{screen}/{_order.Id}?chat=open");
     }
 
     [Fact]
@@ -551,6 +559,17 @@ public class PushNotificationServiceTests
         data.ContainsKey("type").ShouldBeFalse();
         data["path"].ShouldStartWith("/orders/editor/");
     }
+    [Fact]
+    public async Task SendOrderCreatedAsync_ForAPaidOrder_OpensTheDetailsPage()
+    {
+        AddToken(AddUser(), "t1");
+
+        await SendCreated(OrderStatusEnum.Completed);
+
+        var data = (IReadOnlyDictionary<string, string>)Sends(_fcm).Single().GetArguments()[3]!;
+        data["path"].ShouldBe($"/orders/details/{_order.Id}");
+    }
+
     [Fact]
     public async Task SendNotificationAsync_GoesOnlyToTheNamedUsers_AndOpensThePath()
     {

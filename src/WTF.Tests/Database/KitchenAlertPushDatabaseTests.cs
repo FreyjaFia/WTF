@@ -128,7 +128,7 @@ public class KitchenAlertPushDatabaseTests
 
         await TicketAsync(w, order, w.Cashier.Id);
 
-        w.SentTo(w.Kitchen).Single().Title.ShouldBe("New order #" + order.OrderNumber);
+        w.SentTo(w.Kitchen).Single().Title.ShouldBe("Kitchen ticket #" + order.OrderNumber);
         w.SentTo(w.Kitchen).Single().Body.ShouldBe("2x Latte, 1x Mocha");
         w.SentTo(w.Kitchen).Single().Data["path"].ShouldBe("/kitchen");
         w.SentTo(w.Kitchen).Single().Data["type"].ShouldBe(PushTypes.KitchenOrder);
@@ -171,8 +171,8 @@ public class KitchenAlertPushDatabaseTests
         // The manager also moves tickets, so the ticket alert replaces the order alert for them; the kitchen role never held orders.write.
         w.Sent().ShouldBeEmpty();
         await TicketAsync(w, order, w.Cashier.Id);
-        w.SentTo(w.Manager).Select(s => s.Title).ShouldBe(["New order #" + order.OrderNumber]);
-        w.SentTo(w.Kitchen).Select(s => s.Title).ShouldBe(["New order #" + order.OrderNumber]);
+        w.SentTo(w.Manager).Select(s => s.Title).ShouldBe(["Kitchen ticket #" + order.OrderNumber]);
+        w.SentTo(w.Kitchen).Select(s => s.Title).ShouldBe(["Kitchen ticket #" + order.OrderNumber]);
     }
 
     [SqlFact]
@@ -302,9 +302,9 @@ public class KitchenAlertPushDatabaseTests
         }
 
         var titles = w.SentTo(w.Kitchen).Select(s => s.Title).ToList();
-        titles.Take(3).ShouldAllBe(t => t.StartsWith("New order #"));
-        titles[3].ShouldBe("4 new orders");
-        titles[4].ShouldBe("5 new orders");
+        titles.Take(3).ShouldAllBe(t => t.StartsWith("Kitchen ticket #"));
+        titles[3].ShouldBe("4 new kitchen tickets");
+        titles[4].ShouldBe("5 new kitchen tickets");
         w.SentTo(w.Kitchen)[3].Data["tag"].ShouldStartWith("kitchen-batch-");
     }
 

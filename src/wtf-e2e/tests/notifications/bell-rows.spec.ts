@@ -91,7 +91,7 @@ test.describe('the bell holds what was pushed @notifications @bell', () => {
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto('/notifications');
-      await expect(page.getByText(/^New order (#\d+|[A-Z0-9]+-\d+)$/).first()).toBeVisible();
+      await expect(page.getByText(/^Kitchen ticket (#\d+|[A-Z0-9]+-\d+)$/).first()).toBeVisible();
       expect(overflowProblem(await measureOverflow(page))).toBeNull();
       await page.screenshot({ path: `${SHOTS}/bell-rows-${viewport.width}.png` });
     }
