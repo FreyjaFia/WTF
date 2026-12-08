@@ -29,6 +29,7 @@ update its file and the status in the table below.
 | Promotions / Bundles | Phase 1 completed; ideas for later | [promotions](roadmap/promotions.md) |
 | List paging (infinite scroll for Orders, pagination elsewhere) | Built on branch `list-paging`, not merged | [list-paging](roadmap/list-paging.md) |
 | Automated Testing Plan | Mostly completed | [automated-testing](roadmap/automated-testing.md) |
+| Faster Test Runs (.NET, Angular, Playwright) | Planned, plan written from CI timings (8 Dec 2026); nothing built | [test-runtime](roadmap/test-runtime.md) |
 | Customer Ordering Links | Completed | [customer-ordering-links](roadmap/customer-ordering-links.md) (design; [build history](roadmap/customer-ordering-links-build-history.md)) |
 | Button States and Text Audit | Partly done | [button-audit](roadmap/button-audit.md) |
 | Completed Order Override | Implemented | [order-override](roadmap/order-override.md) |
