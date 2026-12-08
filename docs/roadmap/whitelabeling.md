@@ -162,6 +162,22 @@ generates 192, 512, maskable and apple-touch sizes and the favicon (server-side 
 `images/{tenantId}/brand/`). Fallback: the default WTF icons. Limit: an already-installed PWA only refreshes its
 name/icon when the browser re-reads the manifest (usually days), and iOS caches the home-screen icon at install time.
 
+#### 4.7 Logo links home (and optional shop website)
+
+- **In the app** (header on mobile, sidebar on desktop): the shop logo + name is a link (`routerLink`) to the signed-in
+  user's home page, the same place the first menu item goes (the role's landing page: Orders/POS for staff, Kitchen for
+  the Kitchen role). Real `<a>` with `aria-label="{shop name} home"`, keyboard focus ring, no full reload; hidden or
+  inert on the lock screen. Also on the 404 and "not available" pages (link goes to home, or to login when signed out).
+  Unsaved-changes guard still asks "Discard Changes?" when leaving an edit page by the logo.
+- **Login page**: the logo links to the shop's optional website (`WebsiteUrl`) when set, opening in a new tab with
+  `rel="noopener noreferrer"`; when not set it is not a link (the login page is already "home"; no loop to itself).
+- **Customer page / receipt**: the customer-facing logo links to the shop website only when `WebsiteUrl` is set; nothing
+  otherwise. Printed/PNG receipts show the address as plain text (no link).
+- **Shop website setting**: new optional field on the Brand/Shop page, validated as `https://` or `http://` only (no
+  `javascript:` or other schemes), max 300 characters, normalised on save; shown in the public brand object so the login
+  and customer pages can use it. Available on all plans (basic field, no gating).
+- Offline: the in-app home link works offline (route only); the website link just does nothing without a connection.
+
 ### 5. Options and recommendation
 
 | Option | What | Pros | Cons |
@@ -185,6 +201,7 @@ never overwrites data, nothing dropped). Keep dbsync output as generated; the cl
 - `AccentColor nvarchar(7) NULL`
 - `ThemeBase nvarchar(20) NOT NULL DEFAULT 'light'` (`light` or `cafe`)
 - `LoginHeadline nvarchar(150) NULL`, `FooterText nvarchar(200) NULL` (replaces the hard-coded copyright line)
+- `WebsiteUrl nvarchar(300) NULL` (optional shop website; target of the logo link on login and customer pages)
 - `ShowPoweredBy` is **not stored**: computed from the plan feature.
 
 New table `TenantDomains` (phase 5): `Id uniqueidentifier`, `TenantId`, `Host nvarchar(200)` unique, `IsPrimary bit`,
@@ -204,10 +221,10 @@ Each phase is releasable alone. Every phase updates the staging seed (see CLAUDE
 | Phase | Content | Effort | Needs |
 | ----- | ------- | ------ | ----- |
 | 0 | Decide the open questions (section 9), product name, plan for `whitelabel` | 0.5 day | Pogi |
-| 1 | **Make the existing brand visible.** Logo in header/sidebar/login-after-known-shop/404/customer page; receipt header/footer/registration; `--shop-primary` actually drives the primary colour (4.4); page title; default name constant; footer text; alt/CSS selector cleanup; move logo to `images/{tenantId}/brand` and add to stale-image cleanup | 3 days | no SQL except `FooterText`, `ThemeBase`, `AccentColor` |
+| 1 | **Make the existing brand visible.** Logo in header/sidebar/login-after-known-shop/404/customer page; logo links to home (4.7); receipt header/footer/registration; `--shop-primary` actually drives the primary colour (4.4); page title; default name constant; footer text; alt/CSS selector cleanup; move logo to `images/{tenantId}/brand` and add to stale-image cleanup | 3 days | no SQL except `FooterText`, `ThemeBase`, `AccentColor` |
 | 2 | **Public brand + login + PWA.** `GET /api/public/brand`, `BrandResolver` (host / `?shop=`), start-up load with cache, remembered shop on login, shop login link + QR, dynamic manifest, icon upload with generated sizes, favicon swap | 5 days | SQL (`IconUrl`, `LoginHeadline`) |
 | 3 | **Exports and notifications.** PDF logo and company name, Excel names, file names, push payload `shopName`/`icon`, service worker and gallery album name, grep tests | 3 days | none |
-| 4 | **Plan gating and platform admin.** `whitelabel` feature, "Powered by" line (login, customer page, receipt footer option), brand tab shows all new fields, downgrade behaviour, not-in-plan states | 2 days | data script on `Plans` |
+| 4 | **Plan gating and platform admin.** `whitelabel` feature, "Powered by" line (login, customer page, receipt footer option), brand tab shows all new fields (incl. website link), downgrade behaviour, not-in-plan states | 2 days | data script on `Plans` |
 | 5 | **Custom domains.** `TenantDomains`, platform admin adds/verifies a host, CORS allow-list from the table, Android allowed hosts, subdomain login (needs the domain question answered) | 4 days | SQL + DNS + hosting wildcard support |
 | 6 | **Branded Android build (on request).** Brand folder (`brand.json` + icon/splash sources), `@capacitor/assets`, Gradle flavor dimension, per-brand Firebase/Huawei entries, manual workflow producing a signed AAB with the store's own keystore, update source per brand, runbook | 1-2 weeks the first time, then ~1 day per store | store accounts, keystore, Huawei app |
 
@@ -260,6 +277,7 @@ Each was decided by recommendation, as agreed, and is listed so nothing is hidde
 | 10 | Logo format | PNG/JPEG/WebP only, no SVG in v1 |
 | 11 | Platform admin area | Stays WTF-branded |
 | 12 | Email | None today; rule written for the future |
+| 13 | Where does the logo click go? | In the app: home page of the signed-in user. Login and customer pages: the shop's optional website, only if set (new `WebsiteUrl` field), else not a link |
 
 **Still needs Pogi's answer before phase 5/6** (not blocking phases 1-4): which domain subdomains live under (and whether
 the host allows wildcards); price of the branded app add-on; whether Business really is the top plan name for
