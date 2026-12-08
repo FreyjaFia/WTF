@@ -270,6 +270,11 @@ jobs:
               exit 0
             fi
             echo "Browser install attempt $attempt did not finish; trying again."
+            # The cut-off only stops the wrapper: an apt-get it started can still hold the package lock and fail the next try.
+            sudo pkill -9 -x apt-get || true
+            sudo pkill -9 -x apt || true
+            sudo pkill -9 -x dpkg || true
+            sleep 3
           done
           exit 1
 
