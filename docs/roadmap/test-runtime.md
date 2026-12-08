@@ -148,4 +148,32 @@ the e2e job in about 4-5 minutes, and the staging deploy path about 3-4 minutes 
 
 ### Status
 
-- 8 Dec 2026: plan written from CI timings and cloud runs. Nothing built.
+- 8 Dec 2026: plan written from CI timings and cloud runs.
+- 8 Dec 2026: first round built on the hotfix branch (not yet seen in GitHub Actions):
+  - **.NET database drops (new, found while measuring).** Timing each step of a test database showed the real cost: the
+    drop takes a steady 3 s (`SET SINGLE_USER ... DROP`), every test waited for it, while building the schema takes
+    0.6-0.9 s. The drop now runs in the background and the run waits for unfinished drops at exit (leftovers are still
+    cleaned by the stale-database sweep). Full suite in the 4-core cloud box: 7m21s down to 5m12s. A subset of 29
+    database tests went from 70 s to 24 s. The machine is now CPU-bound (user time 6m43s of 5m15s wall), so the next gains
+    need less work per test, not less waiting.
+  - **Option A (schema once) was tried and dropped:** no measurable change (70 s vs 69 s on the subset), so it was not kept.
+  - **Option J and I (CI):** a new `build-e2e` job builds the API and the app once; the shards download them
+    (`E2E_PREBUILT=1`, `E2E_APP_DIST` in `run.sh`), and there are 6 shards instead of 4. Checked locally with the
+    prebuilt switch on the hotfix's new notification and customer-order specs (40 passed). In the cloud box the API build
+    takes about 10 s and the app build about 16 s when warm, so the saving per shard is probably 30-60 s, not the 60-90 s
+    first estimated. The shard split is still by test order, not by measured time.
+  - **Option H:** the Node cache key now says `node22`.
+  - **Option E (`--no-build`) skipped:** `dotnet test` builds once anyway, so there is nothing to save.
+  - **Option F (happy-dom) tried, not adopted.** All specs passed except 12 tests in 6 files, and the Angular run went from
+    104 s to 82 s (about 20 %, 35-50 s in CI). happy-dom also tries real network connections for calls the specs do not
+    mock (about 1,100 refused connections in the log), which makes a spec's result depend on the network. The frontend job
+    is not on the critical path (the API job is), so the gain is small for the risk. Revisit if the Angular job becomes the
+    slowest.
+  - **M and N (fixed waits, viewport loops) not done yet.** They need the per-test e2e times from step 1 to pick the
+    worth-it ones, and they touch spec files the notification and customer-order threads are changing. The one 8 s wait
+    (`sale-and-sync`) is a deliberate "nothing extra happens" wait, not a plain delay. The 400 ms waits are settle times
+    before screenshots.
+- Still open: the `SubscriptionDatabaseTests.TheShopsPlanDecidesItsFeatures...` failure (the hotfix touched this test; it
+  still failed in my run on top of the hotfix, so it needs its own look), and one deadlock seen once in
+  `OrderStockDatabaseTests.StockIn_WhileSalesComplete_KeepsEveryChange` (SQL Server chose a deadlock victim; passed in
+  the other two runs).
