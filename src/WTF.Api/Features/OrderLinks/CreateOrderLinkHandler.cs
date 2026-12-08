@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.Extensions;
 using WTF.Api.Features.Audit.Enums;
 using WTF.Api.Features.OrderLinks.DTOs;
+using WTF.Api.Features.Orders;
 using WTF.Api.Services;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
@@ -61,7 +62,7 @@ public class CreateOrderLinkHandler(
             action: AuditAction.OrderLinkCreated,
             entityType: AuditEntityType.OrderLink,
             entityId: link.Id.ToString(),
-            newValues: new { CustomerId = customer.Id, link.ExpiresAt },
+            newValues: new { CustomerId = customer.Id, link.ExpiresAt, link.BranchId },
             userId: userId,
             cancellationToken: cancellationToken);
 
@@ -70,7 +71,15 @@ public class CreateOrderLinkHandler(
             .Select(u => u.FirstName + " " + u.LastName)
             .FirstOrDefaultAsync(cancellationToken);
 
+        var branch = await OrderLabelLookup.IsMultiBranchAsync(db, cancellationToken)
+            ? await db.Branches.IgnoreQueryFilters([WTFDbContext.BranchFilterName])
+                .AsNoTracking()
+                .Where(b => b.Id == link.BranchId)
+                .Select(b => new { b.Name, b.Code })
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
         return new OrderLinkDto(link.Id, link.Token, OrderLinkStatus.Of(link, now), link.CreatedAt,
-            createdByName, link.ExpiresAt, link.RevokedAt, link.LastUsedAt);
+            createdByName, link.ExpiresAt, link.RevokedAt, link.LastUsedAt, 0, branch?.Name, branch?.Code);
     }
 }

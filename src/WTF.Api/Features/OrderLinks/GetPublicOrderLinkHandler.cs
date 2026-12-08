@@ -6,6 +6,7 @@ using WTF.Api.Common.Tenancy;
 using WTF.Api.Common.Time;
 using WTF.Api.Features.Catalog;
 using WTF.Api.Features.OrderLinks.DTOs;
+using WTF.Api.Features.Orders;
 using WTF.Api.Features.Products.DTOs;
 using WTF.Api.Features.Sync;
 using WTF.Domain.Data;
@@ -47,6 +48,15 @@ public class GetPublicOrderLinkHandler(WTFDbContext db, IHttpContextAccessor htt
             .Select(ci => ci.Image.ImageUrl)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // The branch is only named once the shop has more than one, so a single-branch shop's page stays as it is.
+        var branch = await OrderLabelLookup.IsMultiBranchAsync(db, cancellationToken)
+            ? await db.Branches.IgnoreQueryFilters([WTFDbContext.BranchFilterName])
+                .AsNoTracking()
+                .Where(b => b.Id == access.Link.BranchId)
+                .Select(b => new { b.Name, b.Code })
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
         return new PublicOrderLinkDto(
             access.Customer.FirstName,
             access.Customer.Address,
@@ -62,7 +72,9 @@ public class GetPublicOrderLinkHandler(WTFDbContext db, IHttpContextAccessor htt
                             (int)group.Type, group.DisplayName, [.. group.Options.Select(ToPublic)], group.IsRequired, group.MinSelect, group.MaxSelect, group.DefaultAddOnId))
                         .ToList()),
                 deals,
-                await CatalogLookupLoader.LoadAsync(db, cancellationToken)));
+                await CatalogLookupLoader.LoadAsync(db, cancellationToken)),
+            branch?.Name,
+            branch?.Code);
     }
 
 

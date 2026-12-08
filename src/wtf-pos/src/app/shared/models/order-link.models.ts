@@ -11,6 +11,9 @@ export interface OrderLinkDto {
   lastUsedAt?: string | null;
   /** How many orders customers placed through this link, whatever became of them. */
   ordersCount?: number;
+  /** Only set when the shop has more than one branch. */
+  branchName?: string | null;
+  branchCode?: string | null;
 }
 
 export interface OrderingLinkAccessDto {

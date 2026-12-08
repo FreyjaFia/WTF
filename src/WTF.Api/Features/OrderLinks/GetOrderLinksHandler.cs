@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Features.OrderLinks.DTOs;
+using WTF.Api.Features.Orders;
 using WTF.Domain.Data;
 
 namespace WTF.Api.Features.OrderLinks;
@@ -31,6 +32,14 @@ public class GetOrderLinksHandler(WTFDbContext db) : IRequestHandler<GetOrderLin
             .Select(g => new { LinkId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.LinkId, x => x.Count, cancellationToken);
 
+        var multiBranch = await OrderLabelLookup.IsMultiBranchAsync(db, cancellationToken);
+        var branches = multiBranch
+            ? await db.Branches.IgnoreQueryFilters([WTFDbContext.BranchFilterName])
+                .AsNoTracking()
+                .Select(b => new { b.Id, b.Name, b.Code })
+                .ToDictionaryAsync(b => b.Id, cancellationToken)
+            : [];
+
         return links
             .Select(l => new OrderLinkDto(
                 l.Id,
@@ -43,7 +52,9 @@ public class GetOrderLinksHandler(WTFDbContext db) : IRequestHandler<GetOrderLin
                 l.ExpiresAt,
                 l.RevokedAt,
                 l.LastUsedAt,
-                counts.GetValueOrDefault(l.Id)))
+                counts.GetValueOrDefault(l.Id),
+                branches.TryGetValue(l.BranchId, out var branch) ? branch.Name : null,
+                branches.TryGetValue(l.BranchId, out branch) ? branch.Code : null))
             .ToList();
     }
 }

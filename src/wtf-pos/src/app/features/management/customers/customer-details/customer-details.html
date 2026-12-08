@@ -192,6 +192,14 @@
                     </div>
                     <p class="mt-1 text-xs text-gray-400">
                       Leave the end date empty for a link that never expires.
+                      @if (branchService.isMultiBranch()) {
+                        @if (branchService.isAllSelected()) {
+                          Choose a branch in the branch switcher to create a link for it.
+                        } @else {
+                          Orders from a new link go to
+                          <span class="font-semibold text-gray-500" data-link-branch-hint>{{ branchService.activeLabel() }}</span>.
+                        }
+                      }
                     </p>
 
                     @if (isLoadingLinks()) {
@@ -209,6 +217,16 @@
                                 <app-badge [variant]="linkStatusVariants[link.status]">{{
                                   link.status
                                 }}</app-badge>
+                                @if (link.branchName) {
+                                  <span
+                                    class="inline-flex max-w-48 items-center gap-1 text-xs font-semibold text-gray-600"
+                                    [attr.title]="link.branchName"
+                                    data-link-branch
+                                  >
+                                    <app-icon name="icon-storefront" [class]="'h-3.5 w-3.5 shrink-0 text-gray-500'" />
+                                    <span class="truncate">{{ link.branchName }}</span>
+                                  </span>
+                                }
                                 <span class="text-xs text-gray-500">
                                   Created {{ link.createdAt | date: 'd MMM y, h:mm a' }}
                                   @if (link.createdByName) {
