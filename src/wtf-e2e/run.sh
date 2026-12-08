@@ -56,8 +56,12 @@ wait_for() {
   return 1
 }
 
-echo "Building the API and the database tool..."
-dotnet build "$ROOT/src/WTF.E2E.Database/WTF.E2E.Database.csproj" -c Release -v q --nologo >/dev/null
+# E2E_PREBUILT=1: the API, the database tool and the built app (E2E_APP_DIST) were built once by another job and
+# unpacked in their usual places, so every shard skips its own build.
+if [ -z "${E2E_PREBUILT:-}" ]; then
+  echo "Building the API and the database tool..."
+  dotnet build "$ROOT/src/WTF.E2E.Database/WTF.E2E.Database.csproj" -c Release -v q --nologo >/dev/null
+fi
 
 # A run that was cut short leaves its database behind: remove those first. This also waits for a SQL Server that is
 # still starting (a container takes a while before it accepts logins).
@@ -101,11 +105,14 @@ echo "Building the app (e2e configuration) and serving it on $APP_PORT..."
 if [ -n "${E2E_DEV_SERVER:-}" ]; then
   setsid bash -c "cd '$ROOT/src/wtf-pos' && exec npx ng serve --configuration e2e --port $APP_PORT" >"$LOGS/app.log" 2>&1 &
 else
-  (cd "$ROOT/src/wtf-pos" && npx ng build --configuration e2e --output-path "$LOGS/app-dist" >"$LOGS/app-build.log" 2>&1) || {
-    tail -n 40 "$LOGS/app-build.log"
-    exit 1
-  }
-  setsid bash -c "exec node '$ROOT/src/wtf-e2e/static-server.js' '$LOGS/app-dist/browser' $APP_PORT" >"$LOGS/app.log" 2>&1 &
+  APP_DIST="${E2E_APP_DIST:-$LOGS/app-dist}"
+  if [ -z "${E2E_PREBUILT:-}" ]; then
+    (cd "$ROOT/src/wtf-pos" && npx ng build --configuration e2e --output-path "$APP_DIST" >"$LOGS/app-build.log" 2>&1) || {
+      tail -n 40 "$LOGS/app-build.log"
+      exit 1
+    }
+  fi
+  setsid bash -c "exec node '$ROOT/src/wtf-e2e/static-server.js' '$APP_DIST/browser' $APP_PORT" >"$LOGS/app.log" 2>&1 &
 fi
 APP_PID=$!
 wait_for "http://localhost:$APP_PORT" 300 "The app"
