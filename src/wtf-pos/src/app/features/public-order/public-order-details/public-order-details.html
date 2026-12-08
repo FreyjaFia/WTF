@@ -45,6 +45,37 @@
           </div>
         </div>
 
+        <dl
+          class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-100 text-sm xl:grid-cols-4"
+          data-order-facts
+        >
+          <div class="bg-surface px-3 py-2.5">
+            <dt class="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">Items</dt>
+            <dd class="mt-0.5 font-medium text-gray-900">{{ itemCount() }}</dd>
+          </div>
+          <div class="bg-surface px-3 py-2.5">
+            <dt class="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">Payment</dt>
+            <dd class="mt-0.5 font-medium text-gray-900">{{ order().paymentMethod || 'Not set' }}</dd>
+          </div>
+          @if (order().fulfillmentType || order().deliveryAddress) {
+            <div class="bg-surface px-3 py-2.5">
+              <dt class="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">Handover</dt>
+              <dd class="mt-0.5 truncate font-medium text-gray-900">
+                {{ order().fulfillmentType || 'Not set' }}
+              </dd>
+              @if (order().deliveryAddress) {
+                <dd class="text-xs wrap-break-word text-gray-500">{{ order().deliveryAddress }}</dd>
+              }
+            </div>
+          }
+          @if (order().contactNumber) {
+            <div class="bg-surface px-3 py-2.5">
+              <dt class="text-[11px] font-semibold tracking-wide text-gray-500 uppercase">Contact</dt>
+              <dd class="mt-0.5 font-medium text-gray-900">{{ order().contactNumber }}</dd>
+            </div>
+          }
+        </dl>
+
         <p
           class="mt-4 rounded-xl px-4 py-3 text-sm font-medium"
           [class]="noteClass()"
@@ -228,38 +259,6 @@
       </div>
 
       <aside class="space-y-4 lg:sticky lg:top-16">
-        @if (order().fulfillmentType || order().deliveryAddress || order().contactNumber) {
-          <section class="rounded-2xl bg-surface p-4 shadow-lg sm:p-5">
-            <h3 class="mb-3 text-xs font-semibold tracking-wide text-gray-500 uppercase">
-              How it gets to you
-            </h3>
-            <div class="space-y-2 text-sm">
-              @if (order().fulfillmentType) {
-                <div class="flex items-start justify-between gap-3">
-                  <span class="text-gray-500">Handover</span>
-                  <span class="text-right font-medium text-gray-900">{{
-                    order().fulfillmentType
-                  }}</span>
-                </div>
-              }
-              @if (order().deliveryAddress) {
-                <div class="flex items-start justify-between gap-3">
-                  <span class="text-gray-500">Address</span>
-                  <span class="text-right wrap-break-word text-gray-900">{{
-                    order().deliveryAddress
-                  }}</span>
-                </div>
-              }
-              @if (order().contactNumber) {
-                <div class="flex items-start justify-between gap-3">
-                  <span class="text-gray-500">Contact</span>
-                  <span class="text-right text-gray-900">{{ order().contactNumber }}</span>
-                </div>
-              }
-            </div>
-          </section>
-        }
-
         <section class="rounded-2xl border p-4 sm:p-5" [class]="accent().panel">
           <h3
             class="mb-3 text-xs font-semibold tracking-wide uppercase"
