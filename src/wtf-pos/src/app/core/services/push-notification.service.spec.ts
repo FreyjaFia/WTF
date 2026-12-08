@@ -342,7 +342,7 @@ describe('PushNotificationService', () => {
 
       it('shows a kitchen ticket with its tag so a newer alert replaces the banner, and opens the board', () => {
         onMessageHandler({
-          notification: { title: 'New order #12', body: '2x Latte' },
+          notification: { title: 'Kitchen ticket #12', body: '2x Latte' },
           data: { type: 'kitchen-order', orderId: '42', path: '/kitchen', tag: 'kitchen-42' },
         });
 

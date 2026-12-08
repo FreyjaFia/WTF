@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using WTF.Api.Features.Branches;
 using WTF.Api.Features.Branches.Enums;
 using WTF.Api.Features.Branding;
+using WTF.Api.Features.Conversations;
 using WTF.Api.Features.Inventory;
 using WTF.Api.Features.Inventory.Counts;
 using WTF.Api.Features.Inventory.Purchasing;
@@ -795,6 +796,7 @@ async Task SeedMainShopAsync()
                 Held: new("OFF-0421", 0m, [new("SeniorPwdIdMissing", ReviewSeverityEnum.Hold, "The Senior Citizen ID number was left blank on the device")])),
             new("office catering order, many lines", "Team meeting at 3 PM, please pack the pastries in separate boxes", OrderStatusEnum.Completed, PaymentMethodEnum.GCash, "Maria", -18, [new("Latte", 3, ["Large", "Vanilla"]), new("Cappuccino", 2, ["Medium", "Hot"]), new("Iced Americano", 4, ["Large"]), new("Matcha Latte", 2, ["Large", "Iced", "Oat Milk"]), new("Flat White", 2, []), new("Chai Latte", 1, []), new("Croissant", 6, []), new("Blueberry Muffin", 4, []), new("Cinnamon Roll", 3, []), new("Ham and Cheese Sandwich", 3, []), new("Chicken Pesto Panini", 2, []), new("Basque Cheesecake Slice", 4, []), new("Brownie", 4, [])]),
             new("customer link order waiting approval", "Please deliver to the front gate", OrderStatusEnum.PendingApproval, null, "Maria", -2, [new("Cappuccino", 2, ["Large", "Caramel"])], FromLink: true),
+            new("customer link order waiting approval, second", "Pickup at 4 PM, name on the cup: Juan", OrderStatusEnum.PendingApproval, null, "Juan", -1, [new("Iced Americano", 2, ["Large"]), new("Croissant", 1, [])], FromLink: true),
         };
 
         var statusIds = await db.Statuses.Select(s => s.Id).ToListAsync();
@@ -892,6 +894,7 @@ async Task SeedMainShopAsync()
             new("kitchen preparing, less ice", null, OrderStatusEnum.Pending, null, "Juan", 0, [new("Matcha Latte", 1, ["Large", "Iced", "Oat Milk"])], MinutesAgo: -7, Instructions: "Less ice please", Kitchen: new(KitchenState.Preparing, StartedMinutesAfter: 2)),
             new("kitchen preparing, prepaid", null, OrderStatusEnum.Completed, PaymentMethodEnum.Cash, null, 0, [new("Iced Americano", 1, ["Medium"]), new("Ham and Cheese Sandwich", 1, [])], MinutesAgo: -9, Kitchen: new(KitchenState.Preparing, StartedMinutesAfter: 1)),
             new("kitchen ready for pickup", null, OrderStatusEnum.Pending, null, "Ana", 0, [new("Espresso", 2, ["Extra Shot"])], MinutesAgo: -12, Instructions: "Extra hot", Kitchen: new(KitchenState.Ready, StartedMinutesAfter: 1, ReadyMinutesAfter: 6)),
+            new("kitchen ready, second", null, OrderStatusEnum.Completed, PaymentMethodEnum.GCash, null, 0, [new("Flat White", 1, []), new("Blueberry Muffin", 1, [])], MinutesAgo: -11, Kitchen: new(KitchenState.Ready, StartedMinutesAfter: 1, ReadyMinutesAfter: 5)),
             new("kitchen customer link", null, OrderStatusEnum.Pending, null, "Maria", 0, [new("Cappuccino", 2, ["Large", "Caramel"])], MinutesAgo: -15, Instructions: "Please deliver to the front gate", FromLink: true, Kitchen: new(KitchenState.Preparing, StartedMinutesAfter: 3)),
             new("kitchen changed after start", null, OrderStatusEnum.Pending, null, "Juan", 0, [new("Latte", 1, ["Medium", "Hot"]), new("Croissant", 1, [])], MinutesAgo: -10, Kitchen: new(KitchenState.Preparing, StartedMinutesAfter: 2, ChangeNote: "+1 Croissant, -1 Chocolate Cake Slice", ChangeKind: KitchenChangeKind.Changed)),
             new("kitchen added after served", null, OrderStatusEnum.Pending, null, "Ana", 0, [new("Iced Americano", 1, ["Medium"]), new("Croissant", 1, [])], MinutesAgo: -25, Kitchen: new(KitchenState.New, ChangeNote: "+1 Croissant", ChangeKind: KitchenChangeKind.Added)),
@@ -998,7 +1001,7 @@ async Task SeedMainShopAsync()
                     Severity = 0,
                     Title = "New order created",
                     Body = $"Order #{order.OrderNumber}",
-                    Path = $"/orders/editor/{order.Id}",
+                    Path = $"/orders/details/{order.Id}",
                     SubjectId = order.Id,
                     CreatedAt = order.CreatedAt.AddMinutes(1)
                 });
@@ -1026,7 +1029,13 @@ async Task SeedMainShopAsync()
             .Select(o => new { o.Id, o.OrderNumber, o.StatusId, o.KitchenStatus, o.CreatedAt })
             .ToListAsync();
         var boardOrders = ordersByAge.Where(o => o.KitchenStatus != null).Take(4).ToList();
-        var counterOrders = ordersByAge.Where(o => o.KitchenStatus == null && o.StatusId == (int)OrderStatusEnum.Completed).Skip(2).Take(4).ToList();
+        // Online orders and customer chat belong to orders a customer placed through their link; the chat panel only opens for those.
+        var linkOrders = await db.Orders.IgnoreQueryFilters()
+            .Where(o => o.TenantId == shopId && o.Source == (byte)OrderSourceEnum.CustomerLink && o.CustomerId != null)
+            .OrderByDescending(o => o.CreatedAt)
+            .Select(o => new { o.Id, o.OrderNumber, o.StatusId, o.CustomerId, o.CreatedAt, CustomerName = o.Customer!.FirstName })
+            .Take(2)
+            .ToListAsync();
         var stockItems = await db.Items.IgnoreQueryFilters().AsNoTracking()
             .Where(i => i.TenantId == shopId)
             .OrderBy(i => i.Name)
@@ -1038,18 +1047,37 @@ async Task SeedMainShopAsync()
         void Row(Guid userId, string kind, byte severity, string title, string body, string path, Guid? subject, DateTime createdAt) =>
             others.Add(new Notification { UserId = userId, Kind = kind, Severity = severity, Title = title, Body = body, Path = path, SubjectId = subject, CreatedAt = createdAt });
 
-        foreach (var (order, index) in counterOrders.Take(2).Select((o, i) => (o, i)))
+        foreach (var (order, index) in linkOrders.Select((o, i) => (o, i)))
         {
             foreach (var person in new[] { owner, manager, cashier }.DistinctBy(u => u.Id))
             {
-                var customer = index == 0 ? "Maria Santos" : "Juan dela Cruz";
-                Row(person.Id, "OnlineOrder", 0, "New online order", $"Order #{order.OrderNumber} · {customer} · Pickup", "/orders/list", order.Id, now.AddMinutes(-35 + (index * 12)));
+                Row(person.Id, "OnlineOrder", 0, "New online order", $"Order #{order.OrderNumber} · {order.CustomerName} · Delivery", "/orders/list", order.Id, now.AddMinutes(-35 + (index * 12)));
             }
 
+            var message = index == 0 ? "Can you add an extra shot to my latte?" : "I will be there in 10 minutes.";
+            var screen = order.StatusId == (int)OrderStatusEnum.Pending ? "editor" : "details";
+            var conversation = new Conversation
+            {
+                CustomerId = order.CustomerId!.Value,
+                Kind = (byte)ConversationKind.Order,
+                OrderId = order.Id,
+                Title = $"Order #{order.OrderNumber}",
+                CreatedAt = now.AddMinutes(-40 + (index * 9)),
+                LastMessageAt = now.AddMinutes(-28 + (index * 9)),
+                TenantId = shopId,
+            };
+            db.Conversations.Add(conversation);
+            db.ConversationMessages.Add(new ConversationMessage
+            {
+                Conversation = conversation,
+                SenderType = (byte)MessageSender.Customer,
+                Body = message,
+                CreatedAt = now.AddMinutes(-28 + (index * 9)),
+                TenantId = shopId,
+            });
             foreach (var person in new[] { owner, cashier }.DistinctBy(u => u.Id))
             {
-                var message = index == 0 ? "Can you add an extra shot to my latte?" : "I will be there in 10 minutes.";
-                Row(person.Id, "OrderMessage", 0, $"New message on order #{order.OrderNumber}", $"{(index == 0 ? "Maria" : "Juan")}: {message}", $"/orders/editor/{order.Id}?chat=open", order.Id, now.AddMinutes(-28 + (index * 9)));
+                Row(person.Id, "OrderMessage", 0, $"New message on order #{order.OrderNumber}", $"{order.CustomerName}: {message}", $"/orders/{screen}/{order.Id}?chat=open", order.Id, now.AddMinutes(-28 + (index * 9)));
             }
         }
 

@@ -108,7 +108,7 @@ public sealed class PushNotificationService(
         {
             ["orderId"] = order.Id.ToString(),
             ["orderNumber"] = order.OrderNumber.ToString(),
-            ["path"] = $"/orders/editor/{order.Id}"
+            ["path"] = order.StatusId == (int)OrderStatusEnum.Pending ? $"/orders/editor/{order.Id}" : $"/orders/details/{order.Id}"
         };
 
         await SendToAudienceAsync(
@@ -168,14 +168,14 @@ public sealed class PushNotificationService(
         CancellationToken cancellationToken)
     {
         var label = await OrderLabelLookup.LabelAsync(db, order, cancellationToken);
-        // A waiting order only has its details page; an accepted one is opened in the editor.
-        var screen = order.StatusId == (int)OrderStatusEnum.PendingApproval ? "details" : "editor";
+        // Only an accepted, unpaid order opens in the editor; every other order (waiting, paid, cancelled) has its details page.
+        var screen = order.StatusId == (int)OrderStatusEnum.Pending ? "editor" : "details";
         var data = new Dictionary<string, string>
         {
             ["orderId"] = order.Id.ToString(),
             ["orderNumber"] = order.OrderNumber.ToString(),
             ["type"] = PushTypes.OrderMessage,
-            ["path"] = $"/orders/{screen}/{order.Id}",
+            ["path"] = $"/orders/{screen}/{order.Id}?chat=open",
             ["chat"] = "open"
         };
 
