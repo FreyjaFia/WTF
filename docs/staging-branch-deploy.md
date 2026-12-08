@@ -46,5 +46,9 @@ All accounts use the GitHub secret `STAGING_SEED_PASSWORD`.
 - Also customers (with addresses), expenses, and a second shop `Starter Demo Cafe` on the Starter plan (owner
   `starterowner`, open invoice). It also has 2 more staff, 4 customers and 45 orders for plan gating: sign in as `starterowner` to see the screens
   that are not in the Starter plan.
+- Customer order links: Maria Santos has a link for each branch (Makati, BGC, Quezon City) and Juan Dela Cruz one for Makati,
+  with 9 orders placed through them in different states and a few customer chats. The links are new on every deploy:
+  sign in as `admin`, open Management > Customers > Maria Santos, pick the branch in the branch switcher and copy the
+  link (`<staging host>/shop/<token>`).
 
 When you build a feature, update the seed so the feature has data on staging (see `CLAUDE.md`).
