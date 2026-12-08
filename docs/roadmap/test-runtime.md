@@ -173,7 +173,7 @@ the e2e job in about 4-5 minutes, and the staging deploy path about 3-4 minutes 
     worth-it ones, and they touch spec files the notification and customer-order threads are changing. The one 8 s wait
     (`sale-and-sync`) is a deliberate "nothing extra happens" wait, not a plain delay. The 400 ms waits are settle times
     before screenshots.
-- Still open: the `SubscriptionDatabaseTests.TheShopsPlanDecidesItsFeatures...` failure (the hotfix touched this test; it
-  still failed in my run on top of the hotfix, so it needs its own look), and one deadlock seen once in
-  `OrderStockDatabaseTests.StockIn_WhileSalesComplete_KeepsEveryChange` (SQL Server chose a deadlock victim; passed in
-  the other two runs).
+- Still open: one deadlock seen once in `OrderStockDatabaseTests.StockIn_WhileSalesComplete_KeepsEveryChange` (SQL Server
+  chose a deadlock victim while stock moves raced; it passed in the other runs). It is a real race in that test or the code
+  it calls, to be fixed, not retried. The earlier `SubscriptionDatabaseTests` failure is fixed by the hotfix branch (the
+  test passes three times in a row on top of it).
