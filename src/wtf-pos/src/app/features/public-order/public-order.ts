@@ -1,4 +1,4 @@
-import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -12,7 +12,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
-import { appVersion } from '@environments/version';
 import { filter, Subscription } from 'rxjs';
 import { BrandService } from '@core/services/brand.service';
 import { AlertService } from '@core/services/alert.service';
@@ -29,7 +28,7 @@ import { CartDrawerComponent } from '@shared/components/cart-drawer/cart-drawer'
 import { IconComponent } from '@shared/components/icons/icon/icon';
 import { LineBreakdownComponent } from '@shared/components/line-breakdown/line-breakdown';
 import { SearchInputComponent } from '@shared/components/search-input/search-input';
-import { ThemeSwitcherComponent } from '@shared/components/theme-switcher/theme-switcher';
+import { ProfileMenuComponent } from '@shared/components/profile-menu/profile-menu';
 import { PublicChatComponent } from './public-chat/public-chat';
 import { PublicOfflineNoticeComponent } from './public-offline-notice/public-offline-notice';
 import { PublicOrderDetailsComponent } from './public-order-details/public-order-details';
@@ -120,6 +119,7 @@ export const PROGRAMMATIC_SCROLL_MS = 700;
 @Component({
   selector: 'app-public-order',
   imports: [
+    DatePipe,
     DecimalPipe,
     AvatarComponent,
     CartDrawerComponent,
@@ -136,7 +136,7 @@ export const PROGRAMMATIC_SCROLL_MS = 700;
     PublicOrderDetailsComponent,
     PublicOrdersComponent,
     SearchInputComponent,
-    ThemeSwitcherComponent,
+    ProfileMenuComponent,
   ],
   templateUrl: './public-order.html',
   host: { class: 'block h-full' },
@@ -153,10 +153,10 @@ export class PublicOrderComponent implements OnInit, OnDestroy {
   private readonly sidebarHost = viewChild<ElementRef<HTMLElement>>('sidebarHost');
   private resizeObserver: ResizeObserver | null = null;
 
-  protected readonly appVersion = appVersion;
   protected token = '';
   private loadedAt = 0;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private clockTimer: ReturnType<typeof setInterval> | null = null;
   private readonly onVisibility = () => this.handleVisibility();
 
   protected readonly state = signal<LoadState>('loading');
@@ -166,6 +166,7 @@ export class PublicOrderComponent implements OnInit, OnDestroy {
   protected readonly tab = signal<Tab>('menu');
   protected readonly isRefreshingMenu = signal(false);
   protected readonly isSidebarCollapsed = signal(false);
+  protected readonly now = signal(new Date());
   protected readonly isCartCollapsed = signal(false);
   /** Set when the profile picture cannot be loaded, so the initials show instead. */
   protected readonly imageFailed = signal(false);
@@ -394,6 +395,7 @@ export class PublicOrderComponent implements OnInit, OnDestroy {
     this.loadMenu();
     this.startLive();
 
+    this.clockTimer = setInterval(() => this.now.set(new Date()), 1000);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.pollTimer = setInterval(() => {
       if (this.tab() === 'orders' && !document.hidden && this.state() === 'ready') {
@@ -418,6 +420,10 @@ export class PublicOrderComponent implements OnInit, OnDestroy {
     if (this.pollTimer !== null) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
+    }
+    if (this.clockTimer !== null) {
+      clearInterval(this.clockTimer);
+      this.clockTimer = null;
     }
   }
 

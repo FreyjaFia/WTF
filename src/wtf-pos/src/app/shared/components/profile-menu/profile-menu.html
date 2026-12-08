@@ -46,6 +46,7 @@
       }
     </div>
 
+    @if (showAccountActions()) {
     <div class="my-1 border-t border-gray-100" aria-hidden="true"></div>
 
     <a
@@ -86,5 +87,6 @@
       <app-icon name="icon-logout" [class]="'h-4.5 w-4.5 text-red-500'" />
       Logout
     </a>
+    }
     <div class="mt-1 border-t border-gray-100 px-3 pt-2 pb-1 text-[10px] font-semibold text-gray-400" data-testid="menu-version">{{ versionLabel }}</div>
   </div></div>

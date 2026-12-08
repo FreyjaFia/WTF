@@ -39,4 +39,16 @@ describe('ProfileMenuComponent style options', () => {
     }
     expect(options().filter((o) => o.getAttribute('aria-checked') === 'true')).toHaveLength(1);
   });
+
+  it('shows the account links by default and hides them for the customer page', () => {
+    expect(fixture.nativeElement.textContent).toContain('Logout');
+    expect(fixture.nativeElement.textContent).toContain('My Profile');
+
+    fixture.componentRef.setInput('showAccountActions', false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Logout');
+    expect(fixture.nativeElement.textContent).not.toContain('My Profile');
+    expect(fixture.nativeElement.querySelector('[data-testid="menu-styles"]')).not.toBeNull();
+  });
 });

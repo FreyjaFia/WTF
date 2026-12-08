@@ -45,7 +45,9 @@ public record PublicOrderLinkDto(
     string? ContactNumber,
     string? ImageUrl,
     DateTime? ExpiresAt,
-    PublicCatalogDto Catalog
+    PublicCatalogDto Catalog,
+    string? BranchName = null,
+    string? BranchCode = null
 );
 
 public record PublicOrderAddOnDto(string Name, int Quantity, decimal UnitPrice, int? Type = null);

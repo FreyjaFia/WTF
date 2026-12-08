@@ -52,7 +52,8 @@ test.describe('ordering through a customer link @orders @customer-link', () => {
     const { link } = await waitingOrder(api);
     const page = await (await newContext()).newPage();
     await page.goto(ROUTES.shop(link.token));
-    await expect(page.getByText('Ordering as').first()).toBeVisible();
+    await expect(page.locator('app-search-input').first()).toBeVisible();
+    await expect(page.getByText('Customer').first()).toBeVisible();
   });
 
   test('a revoked link no longer opens the menu', async ({ api, newContext }) => {
