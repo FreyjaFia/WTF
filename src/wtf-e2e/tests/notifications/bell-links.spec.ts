@@ -56,6 +56,7 @@ test.describe('every kind of bell row opens its own page with its own record @no
         await expect.poll(async () => (await rowOf(api, 'owner', 'OrderMessage', order.id))?.path).toBe(`/orders/details/${order.id}?chat=open`);
 
         const page = await signIn('owner', { landing: true });
+        await showOnlyRowOf(page, api, 'owner', 'OrderMessage', order.id);
         await clickRow(page, /New message on order/, order.orderNumber);
         await expect(page).toHaveURL(new RegExp(`/orders/details/${order.id}`));
         await expect(page.getByText(message).first()).toBeVisible();
@@ -66,6 +67,7 @@ test.describe('every kind of bell row opens its own page with its own record @no
         await expect.poll(async () => (await rowOf(api, 'owner', 'OnlineOrder', order.id))?.path).toBe('/orders/list');
 
         const page = await signIn('owner', { landing: true });
+        await showOnlyRowOf(page, api, 'owner', 'OnlineOrder', order.id);
         await clickRow(page, /New online order/, order.orderNumber);
         await expect(page).toHaveURL(/\/orders\/list/);
       });
@@ -77,6 +79,7 @@ test.describe('every kind of bell row opens its own page with its own record @no
         await expect.poll(async () => (await rowOf(api, 'owner', 'OrderStatus', order.id))?.path).toBe(`/orders/details/${order.id}`);
 
         const page = await signIn('owner', { landing: true });
+        await showOnlyRowOf(page, api, 'owner', 'OrderStatus', order.id);
         await clickRow(page, /Order (refunded|cancelled)/, order.orderNumber);
         await expect(page).toHaveURL(new RegExp(`/orders/details/${order.id}`));
         await expect(page.getByText(drink.name).first()).toBeVisible();
