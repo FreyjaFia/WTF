@@ -143,8 +143,7 @@ the e2e job in about 4-5 minutes, and the staging deploy path about 3-4 minutes 
    the runner limit gets in the way.
 3. Try happy-dom? Recommend yes as a trial on its own branch, kept only when all 4,815 tests pass unchanged.
 4. Share one database per .NET test class (C)? Recommend no, for now.
-5. Make the e2e job a requirement for deploys? Not part of this plan (it stays outside `needs` as today). Recommend
-   deciding that after the runs are shorter and shown stable.
+5. Make the e2e job a requirement for deploys? Pogi decided no (8 Dec 2026): it stays outside `needs` as today.
 6. Merge all viewport passes into one page (N)? Recommend yes for pure layout checks only, and keep the three sizes.
 
 ### Status
