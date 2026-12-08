@@ -251,14 +251,27 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('src/wtf-e2e/package-lock.json') }}
 
+      # The system libraries come from the Ubuntu mirror. On 8 Dec 2026 one shard's mirror ran at 17 kB/s and this step took
+      # 21 minutes. Each try is cut off after 4 minutes and a new try (with a fresh package list) usually gets a faster
+      # mirror connection; the step is capped at 15 minutes.
       - name: Install the browser
+        timeout-minutes: 15
         working-directory: src/wtf-e2e
+        env:
+          BROWSER_CACHE_HIT: ${{ steps.playwright-browser.outputs.cache-hit }}
         run: |
-          if [ "${{ steps.playwright-browser.outputs.cache-hit }}" = "true" ]; then
-            npx playwright install-deps chromium
+          if [ "$BROWSER_CACHE_HIT" = "true" ]; then
+            install="npx playwright install-deps chromium"
           else
-            npx playwright install --with-deps chromium
+            install="npx playwright install --with-deps chromium"
           fi
+          for attempt in 1 2 3; do
+            if timeout 240 $install; then
+              exit 0
+            fi
+            echo "Browser install attempt $attempt did not finish; trying again."
+          done
+          exit 1
 
       - name: Download the builds
         uses: actions/download-artifact@v7
