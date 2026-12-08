@@ -91,6 +91,16 @@ jobs:
           WTF_TEST_SQL: Server=localhost,1433;User Id=sa;Password=Wtf-Test-Passw0rd!;TrustServerCertificate=true;Encrypt=false
         run: dotnet test src/WTF.Tests/WTF.Tests.csproj --configuration Release
 
+      # The tests turn on SQL Server's deadlock trace (see SqlServerAvailability). Print what it recorded, if anything,
+      # so a deadlock in a test can be traced to its statements. Free when there was none.
+      - name: Show SQL Server deadlocks
+        if: always()
+        run: |
+          container="$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest -q | head -n 1)"
+          if [ -n "$container" ]; then
+            docker exec "$container" grep -A80 -i "deadlock-list" /var/opt/mssql/log/errorlog | head -n 400 || echo "No deadlock recorded."
+          fi
+
   test-frontend:
     name: Test Frontend (unit)
     runs-on: ubuntu-26.04
