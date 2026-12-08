@@ -173,7 +173,12 @@ the e2e job in about 4-5 minutes, and the staging deploy path about 3-4 minutes 
     worth-it ones, and they touch spec files the notification and customer-order threads are changing. The one 8 s wait
     (`sale-and-sync`) is a deliberate "nothing extra happens" wait, not a plain delay. The 400 ms waits are settle times
     before screenshots.
-- Still open: one deadlock seen once in `OrderStockDatabaseTests.StockIn_WhileSalesComplete_KeepsEveryChange` (SQL Server
-  chose a deadlock victim while stock moves raced; it passed in the other runs). It is a real race in that test or the code
-  it calls, to be fixed, not retried. The earlier `SubscriptionDatabaseTests` failure is fixed by the hotfix branch (the
+- Open: one deadlock seen once in 4 full runs in `OrderStockDatabaseTests.StockIn_WhileSalesComplete_KeepsEveryChange`
+  (SQL Server chose a deadlock victim in a plain read inside a sale while stock-ins raced). Looked at on 8 Dec 2026 and
+  not reproduced: 12 runs of the test alone, 18 runs of its whole class under load (6 copies at once, with SQL Server's
+  deadlock trace on), and 6 runs of a 5x heavier copy of the race (25 sales against 25 stock-ins) all passed. The stock
+  code takes the stock row first in every path, so no lock-order mistake showed up by reading it either. It most likely
+  needs the whole suite's load. Nothing was changed for it: a retry would hide it and a guess would not be a fix. If it
+  shows again in GitHub, the failing run's log names the statements, and the next step is to turn on the deadlock trace
+  (`DBCC TRACEON(1222, -1)`) in that job. The earlier `SubscriptionDatabaseTests` failure is fixed by the hotfix branch (the
   test passes three times in a row on top of it).
