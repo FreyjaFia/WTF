@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.Auth;
-using WTF.Api.Features.OrderLinks;
 using WTF.Api.Features.OrderLinks.DTOs;
-using WTF.Api.Features.Orders;
+using WTF.Api.Features.OrderLinks;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Api.Features.Promotions.DTOs;
 using WTF.Api.Hubs;
 using WTF.Api.Services;
@@ -31,7 +31,7 @@ public class DiscountReservationTests
         new(_data.Open(), TestRequest.As(_userId, AppRoles.Admin, "UTC"), _hub, _audit, _push, TestFakes.Conversations(), TestFakes.Stock(_data.Open()), TestFakes.Features);
 
     private VoidOrderHandler Void() =>
-        new(_data.Open(), TestRequest.As(_userId, AppRoles.Admin, "UTC"), _hub, _audit, _push, TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
+        TestFakes.VoidHandler(_data.Open(), TestRequest.As(_userId, AppRoles.Admin, "UTC"), _hub, _audit, _push, TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
 
     private static OrderItemRequestDto Line(Guid productId, int qty = 1) => new(productId, qty, [], null, null);
 

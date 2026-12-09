@@ -3,9 +3,9 @@ using NSubstitute;
 using System.Text.Json;
 using WTF.Api.Common.Auth;
 using WTF.Api.Features.Dashboard;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Api.Features.Products;
 using WTF.Domain.Entities;
 using WTF.Tests.Features.Products;
@@ -149,7 +149,7 @@ public class WaitingOrderStatusTests
     public async Task Void_AWaitingOrder_IsRefusedWithAPointerToAcceptOrReject()
     {
         var waiting = AddWaiting();
-        var handler = new VoidOrderHandler(
+        var handler = TestFakes.VoidHandler(
             _data.Open(), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Push(), TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
 
         var ex = await Should.ThrowAsync<InvalidOperationException>(() =>

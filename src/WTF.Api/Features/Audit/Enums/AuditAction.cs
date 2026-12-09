@@ -100,5 +100,9 @@ public enum AuditAction
     StockTransferred,
     UserLoginFailed,
     UserLocked,
-    UserUnlocked
+    UserUnlocked,
+    RefundReasonCreated,
+    RefundReasonUpdated,
+    RefundReasonDeactivated,
+    RefundReasonRestored
 }

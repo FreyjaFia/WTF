@@ -61,6 +61,8 @@ public class PolicyMatrixTests : IDisposable
         [AppPolicies.DashboardRead] = [AppRoles.Owner, AppRoles.Admin, AppRoles.AdminViewer],
         [AppPolicies.ReportsGenerate] = [AppRoles.Owner, AppRoles.Admin],
         [AppPolicies.ReportsRead] = [AppRoles.Owner, AppRoles.Admin, AppRoles.AdminViewer],
+        [AppPolicies.RefundReasonsManage] = [AppRoles.Owner, AppRoles.Admin],
+        [AppPolicies.RefundReasonsRead] = [AppRoles.Owner, AppRoles.Admin, AppRoles.AdminViewer, AppRoles.Cashier],
     };
 
     private readonly EndpointTestHost _host = new();

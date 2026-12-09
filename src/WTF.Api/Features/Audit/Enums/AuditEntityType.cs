@@ -26,5 +26,6 @@ public enum AuditEntityType
     OfflineSyncPolicy,
     UnsyncedOrder,
     Branch,
-    StockTransfer
+    StockTransfer,
+    RefundReason
 }

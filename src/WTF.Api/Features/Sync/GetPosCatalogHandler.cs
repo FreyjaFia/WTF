@@ -5,6 +5,7 @@ using WTF.Api.Common.Orders;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.Catalog;
 using WTF.Api.Features.Customers.DTOs;
+using WTF.Api.Features.Refunds.DTOs;
 using WTF.Api.Features.Sync.DTOs;
 using WTF.Domain.Data;
 
@@ -33,7 +34,19 @@ public class GetPosCatalogHandler(WTFDbContext db, IHttpContextAccessor httpCont
             DateTime.UtcNow,
             lookups,
             settings.Enabled,
-            settings.VatRegistered);
+            settings.VatRegistered,
+            await LoadRefundReasonsAsync(cancellationToken));
+    }
+
+    private async Task<List<RefundReasonDto>> LoadRefundReasonsAsync(CancellationToken cancellationToken)
+    {
+        return await db.RefundReasons
+            .AsNoTracking()
+            .Where(r => r.IsActive)
+            .OrderBy(r => r.SortOrder)
+            .ThenBy(r => r.Name)
+            .Select(r => new RefundReasonDto(r.Id, r.Name, r.RequiresNote, r.AppliesTo, r.SortOrder, r.IsActive, r.IsSystem))
+            .ToListAsync(cancellationToken);
     }
 
     private async Task<List<CustomerDto>> LoadCustomersAsync(CancellationToken cancellationToken)

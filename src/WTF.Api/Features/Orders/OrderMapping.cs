@@ -1,6 +1,7 @@
 using WTF.Api.Features.Customers;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Refunds.DTOs;
 using WTF.Calculations.Orders;
 using WTF.Domain.Entities;
 
@@ -65,7 +66,8 @@ internal static class OrderMapping
         bool includeCustomerName = false,
         List<string>? stockWarnings = null,
         List<Guid>? stockLineIds = null,
-        List<OrderReviewReasonDto>? reviewDetails = null) =>
+        List<OrderReviewReasonDto>? reviewDetails = null,
+        OrderRefundDto? refund = null) =>
         new(
             order.Id,
             order.OrderNumber,
@@ -105,5 +107,6 @@ internal static class OrderMapping
             order.CatalogSyncedAt,
             KitchenStatus: order.KitchenStatus,
             BranchId: order.BranchId,
-            BranchCode: order.Branch?.Code);
+            BranchCode: order.Branch?.Code,
+            Refund: refund);
 }

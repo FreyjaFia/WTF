@@ -2,9 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using WTF.Api.Common.Auth;
 using WTF.Api.Features.Audit.Enums;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Api.Services;
 using WTF.Tests.Infrastructure;
 using static WTF.Tests.Infrastructure.SeniorPwdTestKit;
@@ -355,9 +355,9 @@ public class SeniorPwdOrderTests
             .ToListAsync();
         WTF.Calculations.Sales.SalesRules.Summarize(completedOrders, new Dictionary<(Guid ProductId, Guid AddOnId), decimal>()).Revenue.ShouldBe(80m);
 
-        var voided = await new VoidOrderHandler(
+        var voided = await TestFakes.VoidHandler(
             TestDb.Create(_dbName), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), _audit, TestFakes.Push(), TestFakes.Conversations(), TestFakes.Stock(TestDb.Create(_dbName)))
-            .Handle(new VoidOrderCommand(created.Id, "wrong"), CancellationToken.None);
+            .Handle(new VoidOrderCommand(created.Id, "wrong", null, RefundSeed.Reason(_dbName)), CancellationToken.None);
 
         voided!.Status.ShouldBe(OrderStatusEnum.Refunded);
         voided.TotalAmount.ShouldBe(80m);

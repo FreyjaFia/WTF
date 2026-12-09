@@ -1,10 +1,10 @@
 using MediatR;
-using WTF.Api.Common.Auth;
 using WTF.Api.Common.Auth.Permissions;
+using WTF.Api.Common.Auth;
 using WTF.Api.Features.Audit.Enums;
 using WTF.Api.Features.Orders.Enums;
-using WTF.Api.Features.Reports;
 using WTF.Api.Features.Reports.Enums;
+using WTF.Api.Features.Reports;
 using WTF.Api.Services;
 using WTF.Calculations.Subscriptions;
 
@@ -154,6 +154,18 @@ public static class ReportEndpoints
 
                 var result = await sender.Send(query);
                 return BuildReportResponse(httpContext, result, ReportTables.Voids, query.FromDate!.Value, query.ToDate!.Value, query.Source);
+            });
+
+        reportsGroup.MapGet("/voids/by-reason",
+            async ([AsParameters] GetVoidReasonSummaryQuery query, ISender sender) =>
+            {
+                var validationResult = ValidateReportFilters(query.FromDate, query.ToDate, query.Source);
+                if (validationResult != null)
+                {
+                    return validationResult;
+                }
+
+                return Results.Ok(await sender.Send(query));
             });
 
         reportsGroup.MapGet("/senior-pwd",

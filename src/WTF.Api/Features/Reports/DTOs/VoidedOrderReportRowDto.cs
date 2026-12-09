@@ -10,5 +10,10 @@ public sealed record VoidedOrderReportRowDto(
     string? VoidedBy,
     decimal Amount,
     string? Reason,
-    decimal StaffVoidRate
+    decimal StaffVoidRate,
+    int? ReasonId = null,
+    string? ReasonName = null,
+    string? ApprovedByName = null
 );
+
+public sealed record VoidReasonSummaryDto(string ReasonName, int Count, decimal Amount);

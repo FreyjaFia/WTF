@@ -1,9 +1,9 @@
 using MediatR;
 using NSubstitute;
 using WTF.Api.Common.Auth;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Tests.Features.Orders;
 using WTF.Tests.Infrastructure;
 
@@ -34,7 +34,7 @@ public class OrderStockWiringTests
             TestFakes.Conversations(), TestFakes.Stock(TestDb.Create(_db)), TestFakes.Features);
 
     private VoidOrderHandler Void() =>
-        new(TestDb.Create(_db), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Push(),
+        TestFakes.VoidHandler(TestDb.Create(_db), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Push(),
             TestFakes.Conversations(), TestFakes.Stock(TestDb.Create(_db)));
 
     private static OrderItemRequestDto Line(Guid productId, int qty) => new(productId, qty, [], null, null);
@@ -146,7 +146,7 @@ public class OrderStockWiringTests
             await db.SaveChangesAsync();
         }
 
-        await Void().Handle(new VoidOrderCommand(created.Id, "Customer left"), CancellationToken.None);
+        await Void().Handle(new VoidOrderCommand(created.Id, "Customer left", null, RefundSeed.Reason(_db)), CancellationToken.None);
 
         StockSeed.Balance(_db, _milk).ShouldBe(10000m);
     }
@@ -158,7 +158,7 @@ public class OrderStockWiringTests
         var lineId = created.Items.Single().Id;
 
         // The roadmap example: 1 L stock 10, a latte linked at 200 ml, sell 3, then void it as not returned.
-        await Void().Handle(new VoidOrderCommand(created.Id, "Remade", [lineId]), CancellationToken.None);
+        await Void().Handle(new VoidOrderCommand(created.Id, "Remade", [lineId], RefundSeed.Reason(_db)), CancellationToken.None);
 
         StockSeed.Balance(_db, _milk).ShouldBe(9400m);
         StockSeed.Movements(_db, _milk).Select(m => m.MovementType).ShouldBe(["Sale", "SaleVoid", "Waste"]);
@@ -181,7 +181,7 @@ public class OrderStockWiringTests
         var created = await Create().Handle(NewOrder(OrderStatusEnum.Completed, Line(_latte, 1)), CancellationToken.None);
 
         var ex = await Should.ThrowAsync<InvalidOperationException>(() =>
-            Void().Handle(new VoidOrderCommand(created.Id, "x", [Guid.NewGuid()]), CancellationToken.None));
+            Void().Handle(new VoidOrderCommand(created.Id, "x", [Guid.NewGuid()], RefundSeed.Reason(_db)), CancellationToken.None));
 
         ex.Message.ShouldContain("not on this order");
     }

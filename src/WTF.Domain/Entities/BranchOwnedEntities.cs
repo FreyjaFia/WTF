@@ -53,3 +53,7 @@ public partial class ItemBranchStock : IBranchOwned
 public partial class ProductBranchPrice : IBranchOwned
 {
 }
+
+public partial class OrderRefund : IBranchOwned
+{
+}

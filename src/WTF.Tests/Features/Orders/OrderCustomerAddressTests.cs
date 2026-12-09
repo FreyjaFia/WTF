@@ -4,9 +4,9 @@ using NSubstitute;
 using WTF.Api.Common.Auth;
 using WTF.Api.Features.Audit.Enums;
 using WTF.Api.Features.Customers;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Api.Services;
 using WTF.Domain.Entities;
 using WTF.Tests.Infrastructure;
@@ -310,9 +310,9 @@ public class OrderCustomerAddressTests
         var customer = AddCustomer("Ana", "Cruz", "Home St");
         var command = Create(product, customer, "5 Void Ave", before) with { PaymentMethod = PaymentMethodEnum.Cash, AmountReceived = 100m };
         var order = await Creator().Handle(command, CancellationToken.None);
-        var voider = new VoidOrderHandler(_data.Open(), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), _audit, TestFakes.Push(), TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
+        var voider = TestFakes.VoidHandler(_data.Open(), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), _audit, TestFakes.Push(), TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
 
-        var result = await voider.Handle(new VoidOrderCommand(order.Id, "customer changed their mind"), CancellationToken.None);
+        var result = await voider.Handle(new VoidOrderCommand(order.Id, "customer changed their mind", null, RefundSeed.Reason(_data.DbName)), CancellationToken.None);
 
         result!.Status.ShouldBe(after);
         result.CustomerAddress.ShouldBe("5 Void Ave");

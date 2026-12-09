@@ -64,7 +64,8 @@ public class GetOrderByIdHandler(WTFDbContext db, ITenantFeatures tenantFeatures
             maskIds: !SeniorPwdMapping.CanSeeFullId(httpContextAccessor),
             includeCustomerName: true,
             stockLineIds: stockLineIds,
-            reviewDetails: await OrderReviewReasons.LoadAsync(db, order.Id, cancellationToken));
+            reviewDetails: await OrderReviewReasons.LoadAsync(db, order.Id, cancellationToken),
+            refund: await OrderRefundMapping.LoadAsync(db, order.Id, cancellationToken));
     }
 
     // The lines whose product (or one of its add-ons) took stock when the sale completed, so a refund only asks about those.

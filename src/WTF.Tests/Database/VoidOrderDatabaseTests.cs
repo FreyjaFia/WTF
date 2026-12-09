@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.Auth;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Tests.Infrastructure;
 
 namespace WTF.Tests.Database;
@@ -9,7 +9,7 @@ namespace WTF.Tests.Database;
 public class VoidOrderDatabaseTests
 {
     private static VoidOrderHandler Handler(WTF.Domain.Data.WTFDbContext db, Guid userId) =>
-        new(db, TestRequest.As(userId, AppRoles.Admin), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Push(), TestFakes.Conversations(), TestFakes.Stock(db));
+        TestFakes.VoidHandler(db, TestRequest.As(userId, AppRoles.Admin), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Push(), TestFakes.Conversations(), TestFakes.Stock(db));
 
     [SqlFact]
     public async Task Handle_FailureWhileSaving_RollsBackStatusAndPrices()
@@ -131,7 +131,7 @@ public class VoidOrderDatabaseTests
     }
 
     [SqlFact]
-    public async Task Handle_CompletedOrderWithoutNote_IsRejectedAndKeepsItsPrices()
+    public async Task Handle_CompletedOrderWithoutAReason_IsRejectedAndKeepsItsPrices()
     {
         await using var database = await SqlTestDatabase.CreateAsync();
         var user = await SqlSeed.UserAsync(database);
@@ -143,7 +143,7 @@ public class VoidOrderDatabaseTests
         {
             var ex = await Should.ThrowAsync<InvalidOperationException>(() =>
                 Handler(db, user.Id).Handle(new VoidOrderCommand(orderId), CancellationToken.None));
-            ex.Message.ShouldBe("Refund note is required.");
+            ex.Message.ShouldBe("Choose a reason.");
         }
 
         await using var check = database.CreateContext();
@@ -152,7 +152,7 @@ public class VoidOrderDatabaseTests
     }
 
     [SqlFact]
-    public async Task Handle_CompletedOrderWithNote_IsRefundedAndKeepsPaidPrices()
+    public async Task Handle_CompletedOrderWithAReason_IsRefundedAndKeepsPaidPrices()
     {
         await using var database = await SqlTestDatabase.CreateAsync();
         var user = await SqlSeed.UserAsync(database);
@@ -160,13 +160,19 @@ public class VoidOrderDatabaseTests
         var orderId = await DbOrderSeed.OrderAsync(database, user.Id, OrderStatusEnum.Completed);
         await DbOrderSeed.LineAsync(database, orderId, burger.Id, price: 80m);
 
+        var reasonId = await SqlSeed.RefundReasonAsync(database);
+
         await using (var db = database.CreateContext())
         {
-            await Handler(db, user.Id).Handle(new VoidOrderCommand(orderId, "wrong order"), CancellationToken.None);
+            await Handler(db, user.Id).Handle(new VoidOrderCommand(orderId, "wrong order", null, reasonId), CancellationToken.None);
         }
 
         await using var check = database.CreateContext();
         (await check.Orders.SingleAsync()).StatusId.ShouldBe((int)OrderStatusEnum.Refunded);
         (await check.OrderItems.SingleAsync()).Price.ShouldBe(80m);
+        var record = await check.OrderRefunds.SingleAsync();
+        record.ReasonId.ShouldBe(reasonId);
+        record.Amount.ShouldBe(80m);
+        record.Note.ShouldBe("wrong order");
     }
 }

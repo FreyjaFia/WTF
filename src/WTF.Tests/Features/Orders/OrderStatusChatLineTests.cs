@@ -2,9 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using WTF.Api.Common.Auth;
 using WTF.Api.Features.Conversations;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Api.Services;
 using WTF.Tests.Infrastructure;
 
@@ -20,7 +20,7 @@ public class OrderStatusChatLineTests
         new(_data.Open(), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Push(), _conversations, TestFakes.Stock(_data.Open()), TestFakes.Features);
 
     private VoidOrderHandler Void() =>
-        new(_data.Open(), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Push(), _conversations, TestFakes.Stock(_data.Open()));
+        TestFakes.VoidHandler(_data.Open(), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), TestFakes.Audit(), TestFakes.Push(), _conversations, TestFakes.Stock(_data.Open()));
 
     private (Guid OrderId, Guid ProductId, Guid CustomerId) AddOrder(
         OrderStatusEnum status = OrderStatusEnum.Pending, OrderSourceEnum source = OrderSourceEnum.CustomerLink)
@@ -108,7 +108,7 @@ public class OrderStatusChatLineTests
     {
         var (id, _, _) = AddOrder(OrderStatusEnum.Completed);
 
-        await Void().Handle(new VoidOrderCommand(id, "Wrong order"), CancellationToken.None);
+        await Void().Handle(new VoidOrderCommand(id, "Wrong order", null, RefundSeed.Reason(_data.DbName)), CancellationToken.None);
 
         (await LinesAsync(id)).ShouldBe(["Order refunded"]);
     }

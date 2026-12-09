@@ -52,7 +52,9 @@ public static class PermissionCatalog
         new("branches.read", "Shop", "View branches", "See the branch list and who works in each branch.", PlanFeatures.Branches, []),
         new("branches.manage", "Shop", "Manage branches", "Add, change, close and reopen branches, and choose the main branch.", PlanFeatures.Branches, ["branches.read"]),
         new("audit.read", "System", "View the audit log", "See who changed what.", PlanFeatures.Audit, []),
-        new("schemascripts.read", "System", "View database script history", "See which database scripts have run.", "core", [])
+        new("schemascripts.read", "System", "View database script history", "See which database scripts have run.", "core", []),
+        new("refundreasons.read", "Orders", "View refund reasons", "See the refund and cancel reason list.", "core", []),
+        new("refundreasons.manage", "Orders", "Manage refund reasons", "Add and change the reasons for refunds and cancels.", "core", ["refundreasons.read"])
     ];
 
     public static string FeatureOf(string key) =>
@@ -106,6 +108,8 @@ public static class PermissionCatalog
         [AppPolicies.ExpensesWrite] = ["expenses.write"],
         [AppPolicies.DashboardRead] = ["dashboard.read"],
         [AppPolicies.ReportsRead] = ["reports.read"],
-        [AppPolicies.ReportsGenerate] = ["reports.generate"]
+        [AppPolicies.ReportsGenerate] = ["reports.generate"],
+        [AppPolicies.RefundReasonsRead] = ["refundreasons.read", "orders.write"],
+        [AppPolicies.RefundReasonsManage] = ["refundreasons.manage"]
     };
 }

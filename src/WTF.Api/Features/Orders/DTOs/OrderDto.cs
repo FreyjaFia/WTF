@@ -1,4 +1,5 @@
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Refunds.DTOs;
 
 namespace WTF.Api.Features.Orders.DTOs;
 
@@ -30,4 +31,5 @@ public record OrderDto(
     int? HeldDays = null,
     byte? KitchenStatus = null,
     Guid? BranchId = null,
-    string? BranchCode = null);
+    string? BranchCode = null,
+    OrderRefundDto? Refund = null);

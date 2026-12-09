@@ -3,10 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using WTF.Api.Common.Auth;
 using WTF.Api.Features.Audit.Enums;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Api.Hubs;
 using WTF.Api.Services;
+using WTF.Calculations.Orders;
 using WTF.Tests.Infrastructure;
 
 namespace WTF.Tests.Features.Orders;
@@ -14,13 +15,19 @@ namespace WTF.Tests.Features.Orders;
 public class VoidOrderHandlerTests
 {
     private readonly Guid _userId = Guid.NewGuid();
-    private readonly OrderSeed _data = new(TestDb.NewName());
+    private readonly string _dbName = TestDb.NewName();
+    private readonly OrderSeed _data;
     private readonly IAuditService _audit = TestFakes.Audit();
     private readonly IPushNotificationService _push = TestFakes.Push();
     private readonly IHubContext<DashboardHub> _hub = TestFakes.Hub();
 
+    public VoidOrderHandlerTests()
+    {
+        _data = new OrderSeed(_dbName);
+    }
+
     private VoidOrderHandler Handler() =>
-        new(_data.Open(), TestRequest.As(_userId, AppRoles.Admin), _hub, _audit, _push, TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
+        TestFakes.VoidHandler(_data.Open(), TestRequest.As(_userId, AppRoles.Admin), _hub, _audit, _push, TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
 
     [Fact]
     public async Task Handle_NoteOverFiveHundredCharacters_IsRejectedAndTheOrderIsUntouched()
@@ -94,30 +101,13 @@ public class VoidOrderHandlerTests
         var orderId = _data.AddOrder(OrderStatusEnum.Completed);
         _data.AddLine(orderId, burger, 1, price: 90m);
 
-        var dto = await Handler().Handle(new VoidOrderCommand(orderId, " wrong order "), CancellationToken.None);
+        var dto = await Handler().Handle(new VoidOrderCommand(orderId, " wrong order ", null, Reason()), CancellationToken.None);
 
         dto!.Status.ShouldBe(OrderStatusEnum.Refunded);
         dto.Note.ShouldBe("wrong order");
         dto.TotalAmount.ShouldBe(90m);
         await using var db = _data.Open();
         (await db.Orders.SingleAsync()).StatusId.ShouldBe((int)OrderStatusEnum.Refunded);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("  ")]
-    public async Task Handle_CompletedOrderWithoutNote_ThrowsAndKeepsStatus(string? note)
-    {
-        var orderId = _data.AddOrder(OrderStatusEnum.Completed);
-
-        var ex = await Should.ThrowAsync<InvalidOperationException>(() =>
-            Handler().Handle(new VoidOrderCommand(orderId, note), CancellationToken.None));
-
-        ex.Message.ShouldBe("Refund note is required.");
-        await using var db = _data.Open();
-        (await db.Orders.SingleAsync()).StatusId.ShouldBe((int)OrderStatusEnum.Completed);
-        await _audit.DidNotReceiveWithAnyArgs().LogAsync(default, default, default!);
     }
 
     [Theory]
@@ -178,7 +168,7 @@ public class VoidOrderHandlerTests
             await db.SaveChangesAsync();
         }
 
-        var dto = await Handler().Handle(new VoidOrderCommand(orderId, "refund"), CancellationToken.None);
+        var dto = await Handler().Handle(new VoidOrderCommand(orderId, "refund", null, Reason()), CancellationToken.None);
 
         dto!.TotalAmount.ShouldBe(70m);
         await using var verify = _data.Open();
@@ -199,7 +189,7 @@ public class VoidOrderHandlerTests
             await db.SaveChangesAsync();
         }
 
-        var dto = await Handler().Handle(new VoidOrderCommand(orderId, "refund"), CancellationToken.None);
+        var dto = await Handler().Handle(new VoidOrderCommand(orderId, "refund", null, Reason()), CancellationToken.None);
 
         dto!.PaymentMethod.ShouldBe(PaymentMethodEnum.GCash);
         dto.AmountReceived.ShouldBe(200m);
@@ -215,7 +205,7 @@ public class VoidOrderHandlerTests
         var orderId = _data.AddOrder(OrderStatusEnum.Completed);
         _data.AddLine(orderId, burger, 1, price: 100m);
 
-        await Handler().Handle(new VoidOrderCommand(orderId, "refund"), CancellationToken.None);
+        await Handler().Handle(new VoidOrderCommand(orderId, "refund", null, Reason()), CancellationToken.None);
 
         var group = _hub.Clients.Group(HubNames.Groups.DashboardViewers(null, TestDb.MainBranchId(_data.DbName)));
         await group.Received(1).SendCoreAsync(HubNames.Events.DashboardUpdated, Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
@@ -245,12 +235,149 @@ public class VoidOrderHandlerTests
     public async Task Handle_NoRequestContext_ThrowsAndLeavesOrderPending()
     {
         var orderId = _data.AddOrder();
-        var handler = new VoidOrderHandler(_data.Open(), TestRequest.None(), _hub, _audit, _push, TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
+        var handler = TestFakes.VoidHandler(_data.Open(), TestRequest.None(), _hub, _audit, _push, TestFakes.Conversations(), TestFakes.Stock(_data.Open()));
 
         await Should.ThrowAsync<Exception>(() => handler.Handle(new VoidOrderCommand(orderId), CancellationToken.None));
 
         await using var db = _data.Open();
         (await db.Orders.SingleAsync()).StatusId.ShouldBe((int)OrderStatusEnum.Pending);
+    }
+
+    private int Reason(string name = "Wrong order made", bool requiresNote = false, byte appliesTo = RefundRules.AppliesToBoth, bool active = true) =>
+        RefundSeed.Reason(_dbName, name, requiresNote, appliesTo, active);
+
+    [Fact]
+    public async Task Handle_RefundWithoutReason_AsksForOneAndKeepsStatus()
+    {
+        var orderId = _data.AddOrder(OrderStatusEnum.Completed);
+
+        var ex = await Should.ThrowAsync<InvalidOperationException>(() =>
+            Handler().Handle(new VoidOrderCommand(orderId, "stale"), CancellationToken.None));
+
+        ex.Message.ShouldBe("Choose a reason.");
+        await using var db = _data.Open();
+        (await db.Orders.SingleAsync()).StatusId.ShouldBe((int)OrderStatusEnum.Completed);
+        (await db.OrderRefunds.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_RefundWithReason_WritesOneRecordWithTheAmountAndTips()
+    {
+        var burger = _data.AddProduct("Burger", 100);
+        var orderId = _data.AddOrder(OrderStatusEnum.Completed, paymentMethod: PaymentMethodEnum.GCash);
+        _data.AddLine(orderId, burger, 2, price: 90m);
+        await using (var setup = _data.Open())
+        {
+            (await setup.Orders.SingleAsync()).Tips = 15m;
+            await setup.SaveChangesAsync();
+        }
+
+        var reasonId = Reason("Spilled or dropped");
+
+        var dto = await Handler().Handle(new VoidOrderCommand(orderId, "  cup slipped ", null, reasonId), CancellationToken.None);
+
+        dto!.Status.ShouldBe(OrderStatusEnum.Refunded);
+        dto.Refund.ShouldNotBeNull();
+        dto.Refund.ReasonName.ShouldBe("Spilled or dropped");
+        dto.Refund.Note.ShouldBe("cup slipped");
+        dto.Refund.Amount.ShouldBe(180m);
+        dto.Refund.TipsAmount.ShouldBe(15m);
+        dto.Refund.PaymentMethod.ShouldBe("GCash");
+        await using var db = _data.Open();
+        var saved = await db.OrderRefunds.SingleAsync();
+        saved.Kind.ShouldBe(RefundRules.KindRefunded);
+        saved.ReasonId.ShouldBe(reasonId);
+        saved.Amount.ShouldBe(180m);
+        saved.RequestedBy.ShouldBe(_userId);
+        saved.ApprovalMode.ShouldBe((byte)0);
+        (await db.Orders.SingleAsync()).Note.ShouldBe("cup slipped");
+    }
+
+    [Fact]
+    public async Task Handle_RefundWithReasonAndNoNote_KeepsTheReasonNameOnTheOrder()
+    {
+        var orderId = _data.AddOrder(OrderStatusEnum.Completed);
+
+        var dto = await Handler().Handle(new VoidOrderCommand(orderId, null, null, Reason("Payment problem")), CancellationToken.None);
+
+        dto!.Note.ShouldBe("Payment problem");
+        dto.Refund!.Note.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ReasonThatNeedsANote_RefusesABlankNote()
+    {
+        var orderId = _data.AddOrder(OrderStatusEnum.Completed);
+
+        var ex = await Should.ThrowAsync<InvalidOperationException>(() =>
+            Handler().Handle(new VoidOrderCommand(orderId, "  ", null, Reason("Other", requiresNote: true)), CancellationToken.None));
+
+        ex.Message.ShouldBe("Write a note for this reason.");
+        await using var db = _data.Open();
+        (await db.OrderRefunds.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_InactiveReason_IsRefused()
+    {
+        var orderId = _data.AddOrder(OrderStatusEnum.Completed);
+
+        var ex = await Should.ThrowAsync<InvalidOperationException>(() =>
+            Handler().Handle(new VoidOrderCommand(orderId, "x", null, Reason(active: false)), CancellationToken.None));
+
+        ex.Message.ShouldBe(RefundRules.ReasonUnavailableMessage);
+    }
+
+    [Fact]
+    public async Task Handle_UnknownReason_IsRefused()
+    {
+        var orderId = _data.AddOrder(OrderStatusEnum.Completed);
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            Handler().Handle(new VoidOrderCommand(orderId, "x", null, 987_654), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_ReasonForCancelsOnly_IsRefusedForARefundAndAcceptedForACancel()
+    {
+        var reasonId = Reason("Changed mind", appliesTo: RefundRules.AppliesToCancel);
+        var completed = _data.AddOrder(OrderStatusEnum.Completed);
+        var pending = _data.AddOrder();
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            Handler().Handle(new VoidOrderCommand(completed, "x", null, reasonId), CancellationToken.None));
+        var cancelled = await Handler().Handle(new VoidOrderCommand(pending, null, null, reasonId), CancellationToken.None);
+
+        cancelled!.Status.ShouldBe(OrderStatusEnum.Cancelled);
+        cancelled.Refund!.Kind.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Handle_CancelWithoutReason_WritesARecordNamedNotRecorded()
+    {
+        var orderId = _data.AddOrder();
+
+        await Handler().Handle(new VoidOrderCommand(orderId), CancellationToken.None);
+
+        await using var db = _data.Open();
+        var saved = await db.OrderRefunds.SingleAsync();
+        saved.ReasonId.ShouldBeNull();
+        saved.ReasonName.ShouldBe("Not recorded");
+        saved.Kind.ShouldBe(RefundRules.KindCancelled);
+    }
+
+    [Fact]
+    public async Task Handle_SecondRefundOfTheSameOrder_IsRefusedAndOnlyOneRecordStays()
+    {
+        var orderId = _data.AddOrder(OrderStatusEnum.Completed);
+        var reasonId = Reason();
+        await Handler().Handle(new VoidOrderCommand(orderId, null, null, reasonId), CancellationToken.None);
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            Handler().Handle(new VoidOrderCommand(orderId, null, null, reasonId), CancellationToken.None));
+
+        await using var db = _data.Open();
+        (await db.OrderRefunds.CountAsync()).ShouldBe(1);
     }
 
     // Rollback after a failed save is tested against SQL Server in Database\VoidOrderDatabaseTests.cs.
