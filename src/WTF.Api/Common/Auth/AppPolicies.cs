@@ -23,6 +23,7 @@ public static class AppPolicies
     public const string OrdersLive = "OrdersLive";
     public const string OrdersWrite = "OrdersWrite";
     public const string OrdersOverride = "OrdersOverride";
+    public const string OrdersVoidApprove = "OrdersVoidApprove";
     public const string OrdersSyncPolicy = "OrdersSyncPolicy";
     public const string OrderLinksManage = "OrderLinksManage";
     public const string CustomersRead = "CustomersRead";

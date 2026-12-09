@@ -7,6 +7,7 @@ using WTF.Api.Features.OrderLinks;
 using WTF.Api.Services;
 using WTF.Calculations.Branding;
 using WTF.Calculations.Kitchen;
+using WTF.Calculations.Orders;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 using WTF.Domain.Tenancy;
@@ -30,7 +31,9 @@ public record BrandDto(
     bool? KitchenBoardEnabled = null,
     bool? KitchenAlertsEnabled = null,
     bool? KitchenPushChanges = null,
-    int? KitchenTargetMinutes = null);
+    int? KitchenTargetMinutes = null,
+    int? VoidApprovalMode = null,
+    int? VoidRequestExpiryMinutes = null);
 
 // What the public customer page may know: the look and the contact lines, nothing about the shop's setup.
 public record PublicBrandDto(
@@ -51,7 +54,7 @@ public static class BrandDefaults
     public static BrandDto ToDto(TenantSetting s) => new(
         s.ShopName, s.ShortName, s.Tagline, s.LogoUrl, s.Address, s.Phone, s.Email, s.ReceiptHeader, s.ReceiptFooter,
         s.RegistrationText, s.PrimaryColor, s.SeniorPwdEnabled, s.VatRegistered, s.KitchenBoardEnabled,
-        s.KitchenAlertsEnabled, s.KitchenPushChanges, s.KitchenTargetMinutes);
+        s.KitchenAlertsEnabled, s.KitchenPushChanges, s.KitchenTargetMinutes, s.VoidApprovalMode, s.VoidRequestExpiryMinutes);
 
     public static BrandDto WithAbsoluteLogo(BrandDto brand, IHttpContextAccessor http) =>
         brand with { LogoUrl = UrlExtensions.ToAbsoluteUrl(http, brand.LogoUrl) };
@@ -94,6 +97,16 @@ public static class BrandDefaults
                 $"Kitchen target time must be between {KitchenSpeedRules.MinTargetMinutes} and {KitchenSpeedRules.MaxTargetMinutes} minutes.");
         }
 
+        if (brand.VoidApprovalMode is { } voidMode && !VoidApprovalRules.IsValidMode(voidMode))
+        {
+            throw new InvalidOperationException("Choose Off, Refunds, or Refunds and cancels.");
+        }
+
+        if (brand.VoidRequestExpiryMinutes is { } voidExpiry && (voidExpiry < VoidApprovalRules.MinExpiryMinutes || voidExpiry > VoidApprovalRules.MaxExpiryMinutes))
+        {
+            throw new InvalidOperationException($"Approval requests must wait between {VoidApprovalRules.MinExpiryMinutes} and {VoidApprovalRules.MaxExpiryMinutes} minutes.");
+        }
+
         if (!ColorRules.TryParseHex(brand.PrimaryColor, out _))
         {
             throw new InvalidOperationException("Colour must look like #6f4e37.");
@@ -125,6 +138,8 @@ public static class BrandDefaults
             CurrencyDecimals = 2,
             KitchenAlertsEnabled = true,
             KitchenTargetMinutes = KitchenSpeedRules.DefaultTargetMinutes,
+            VoidApprovalMode = VoidApprovalRules.ModeOff,
+            VoidRequestExpiryMinutes = VoidApprovalRules.DefaultExpiryMinutes,
         };
         db.TenantSettings.Add(settings);
         return settings;
@@ -175,6 +190,16 @@ public static class BrandDefaults
         if (brand.KitchenTargetMinutes is { } kitchenTargetMinutes)
         {
             settings.KitchenTargetMinutes = kitchenTargetMinutes;
+        }
+
+        if (brand.VoidApprovalMode is { } voidApprovalMode)
+        {
+            settings.VoidApprovalMode = (byte)voidApprovalMode;
+        }
+
+        if (brand.VoidRequestExpiryMinutes is { } voidRequestExpiryMinutes)
+        {
+            settings.VoidRequestExpiryMinutes = voidRequestExpiryMinutes;
         }
 
         settings.UpdatedAt = DateTime.UtcNow;

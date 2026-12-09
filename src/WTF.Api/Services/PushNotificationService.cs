@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.Kitchen;
 using WTF.Api.Features.Notifications;
@@ -62,6 +63,12 @@ public interface IPushNotificationService
 
     /// <summary>The kitchen finished an order. Goes to the people of the branch who take orders (the cashier who made it among them), not to the kitchen.</summary>
     Task SendOrderReadyAsync(Order order, Guid actorUserId, CancellationToken cancellationToken);
+
+    /// <summary>A cashier asked for a manager's approval to cancel or refund an order. Goes to the people of the branch who can approve, never to the asker.</summary>
+    Task SendVoidRequestedAsync(Order order, VoidRequest request, string requesterName, decimal totalAmount, Guid actorUserId, CancellationToken cancellationToken);
+
+    /// <summary>A request was not approved, ran out of time or went stale. Goes to the person who asked.</summary>
+    Task SendVoidDecidedAsync(Order order, VoidRequest request, CancellationToken cancellationToken);
 
     /// <summary>Any kind of notification (see Features/Notifications). It goes to the named people only and opens <c>path</c>.</summary>
     Task SendNotificationAsync(
@@ -215,6 +222,72 @@ public sealed class PushNotificationService(
             $"order {order.Id}",
             cancellationToken,
             bell: new BellRow(NotificationKinds.OrderStatus, order.Id));
+    }
+
+    public async Task SendVoidRequestedAsync(
+        Order order,
+        VoidRequest request,
+        string requesterName,
+        decimal totalAmount,
+        Guid actorUserId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var label = await OrderLabelLookup.LabelAsync(db, order, cancellationToken);
+            var data = new Dictionary<string, string>
+            {
+                ["orderId"] = order.Id.ToString(),
+                ["orderNumber"] = order.OrderNumber.ToString(),
+                ["branchId"] = order.BranchId.ToString(),
+                ["requestId"] = request.Id.ToString(),
+                ["path"] = $"/orders/attention/void-requests?request={request.Id}"
+            };
+
+            await SendToAudienceAsync(
+                Request(order, PermissionKeys.OrdersVoidApprove, NotificationGroups.Approvals, actorUserId),
+                priced => (
+                    VoidAlertRules.RequestedTitle(request.Kind),
+                    VoidAlertRules.RequestedBody(requesterName, label, totalAmount, request.ReasonName, priced)),
+                data,
+                $"void request {request.Id}",
+                cancellationToken,
+                bell: new BellRow(NotificationKinds.VoidRequested, order.Id, Severity: NotificationSeverity.Warning));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to send the void request push for order {OrderId}.", order.Id);
+        }
+    }
+
+    public async Task SendVoidDecidedAsync(Order order, VoidRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var label = await OrderLabelLookup.LabelAsync(db, order, cancellationToken);
+            var data = new Dictionary<string, string>
+            {
+                ["orderId"] = order.Id.ToString(),
+                ["orderNumber"] = order.OrderNumber.ToString(),
+                ["branchId"] = order.BranchId.ToString(),
+                ["requestId"] = request.Id.ToString(),
+                ["path"] = $"/orders/details/{order.Id}"
+            };
+
+            await SendToAudienceAsync(
+                new AudienceRequest("orders.write", order.BranchId, null, [request.RequestedBy], NotificationGroups.Approvals),
+                _ => (
+                    VoidAlertRules.DecidedTitle(request.Kind, request.Status),
+                    VoidAlertRules.DecidedBody(request.Kind, request.Status, label, request.DecisionNote)),
+                data,
+                $"void decided {request.Id}",
+                cancellationToken,
+                bell: new BellRow(NotificationKinds.VoidDecided, order.Id, Severity: NotificationSeverity.Warning));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to send the void decision push for order {OrderId}.", order.Id);
+        }
     }
 
     public async Task SendNotificationAsync(

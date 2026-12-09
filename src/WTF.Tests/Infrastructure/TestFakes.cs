@@ -41,8 +41,12 @@ internal static class TestFakes
         IAuditService audit,
         IPushNotificationService push,
         IConversationNotifier conversations,
-        IOrderStockService stock) =>
-        new(accessor, new OrderVoider(db, accessor, hub, audit, push, conversations, stock));
+        IOrderStockService stock,
+        IVoidApprovalGate? gate = null) =>
+        new(accessor, new OrderVoider(db, accessor, hub, audit, push, conversations, stock), gate ?? ApprovalGate(db, accessor, audit));
+
+    public static IVoidApprovalGate ApprovalGate(WTFDbContext db, IHttpContextAccessor accessor, IAuditService? audit = null, TimeProvider? clock = null) =>
+        new VoidApprovalGate(db, accessor, Throttle(db, clock, audit), new NotificationAudience(db), audit ?? Audit(), clock ?? TimeProvider.System);
 
     public static CreateOrderHandler CreateOrderHandler(WTFDbContext db, IHttpContextAccessor accessor, IAuditService? audit = null) =>
         new(db, accessor, Hub(), audit ?? Audit(), Push(), Conversations(), Stock(db), TestFakes.Features);

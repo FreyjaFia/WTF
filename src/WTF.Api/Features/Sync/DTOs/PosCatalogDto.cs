@@ -13,5 +13,7 @@ public record PosCatalogDto(
     CatalogLookupsDto? Lookups = null,
     bool SeniorPwdEnabled = false,
     bool VatRegistered = false,
-    List<RefundReasonDto>? RefundReasons = null
+    List<RefundReasonDto>? RefundReasons = null,
+    int VoidApprovalMode = 0,
+    int VoidRequestExpiryMinutes = 720
 );

@@ -54,7 +54,9 @@ public static class PermissionCatalog
         new("audit.read", "System", "View the audit log", "See who changed what.", PlanFeatures.Audit, []),
         new("schemascripts.read", "System", "View database script history", "See which database scripts have run.", "core", []),
         new("refundreasons.read", "Orders", "View refund reasons", "See the refund and cancel reason list.", "core", []),
-        new("refundreasons.manage", "Orders", "Manage refund reasons", "Add and change the reasons for refunds and cancels.", "core", ["refundreasons.read"])
+        new("refundreasons.manage", "Orders", "Manage refund reasons", "Add and change the reasons for refunds and cancels.", "core", ["refundreasons.read"]),
+        new(PermissionKeys.OrdersVoidDirect, "Orders", "Cancel and refund without asking", "Cancel or refund an order without a manager approving it.", "core", ["orders.write"]),
+        new(PermissionKeys.OrdersVoidApprove, "Orders", "Approve cancels and refunds", "Approve other people's cancel and refund requests, and sign off a cancel or refund on the spot with a password.", "core", ["orders.write"])
     ];
 
     public static string FeatureOf(string key) =>
@@ -110,6 +112,7 @@ public static class PermissionCatalog
         [AppPolicies.ReportsRead] = ["reports.read"],
         [AppPolicies.ReportsGenerate] = ["reports.generate"],
         [AppPolicies.RefundReasonsRead] = ["refundreasons.read", "orders.write"],
-        [AppPolicies.RefundReasonsManage] = ["refundreasons.manage"]
+        [AppPolicies.RefundReasonsManage] = ["refundreasons.manage"],
+        [AppPolicies.OrdersVoidApprove] = [PermissionKeys.OrdersVoidApprove]
     };
 }

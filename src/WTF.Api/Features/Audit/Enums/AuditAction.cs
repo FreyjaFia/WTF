@@ -104,5 +104,10 @@ public enum AuditAction
     RefundReasonCreated,
     RefundReasonUpdated,
     RefundReasonDeactivated,
-    RefundReasonRestored
+    RefundReasonRestored,
+    OrderVoidRequested,
+    OrderVoidApproved,
+    OrderVoidRejected,
+    OrderVoidRequestCancelled,
+    ManagerApprovalFailed
 }

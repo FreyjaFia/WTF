@@ -21,7 +21,10 @@ public record OrderVoidRequest(
     IReadOnlyList<Guid>? NotReturnedLineIds,
     Guid? ApprovedBy = null,
     DateTime? ApprovedAt = null,
-    byte ApprovalMode = 0);
+    byte ApprovalMode = 0,
+    Guid? VoidRequestId = null,
+    Guid? RequestedBy = null,
+    DateTime? RequestedAt = null);
 
 public interface IOrderVoider
 {
@@ -166,13 +169,25 @@ public class OrderVoider(
             TipsAmount = RefundRules.TipsToGiveBack(order.Tips),
             PaymentMethodId = order.PaymentMethodId,
             LinesNotReturned = notReturnedLineIds.Count,
-            RequestedBy = userId,
-            RequestedAt = order.UpdatedAt.Value,
+            RequestedBy = request.RequestedBy ?? userId,
+            RequestedAt = request.RequestedAt ?? order.UpdatedAt.Value,
             ApprovedBy = request.ApprovedBy,
             ApprovedAt = request.ApprovedAt,
             ApprovalMode = request.ApprovalMode,
+            VoidRequestId = request.VoidRequestId,
             CreatedAt = order.UpdatedAt.Value
         });
+
+        if (request.VoidRequestId is { } voidRequestId)
+        {
+            var voidRequest = await db.VoidRequests
+                .IgnoreQueryFilters([WTFDbContext.BranchFilterName])
+                .FirstOrDefaultAsync(r => r.Id == voidRequestId && r.Status == VoidApprovalRules.StatusOpen, cancellationToken)
+                ?? throw new InvalidOperationException(VoidApprovalRules.RequestClosedMessage);
+            voidRequest.Status = VoidApprovalRules.StatusApproved;
+            voidRequest.DecidedBy = request.ApprovedBy;
+            voidRequest.DecidedAt = request.ApprovedAt;
+        }
 
         var chat = await ConversationStore.AddSystemMessageAsync(
             db, order, OrderChatLines.For(newStatus)!, userId, order.UpdatedAt.Value, cancellationToken);
@@ -271,6 +286,7 @@ public class OrderVoider(
                 totalAmount,
                 Reason = reason?.Name,
                 RefundedAmount = RefundRules.AmountToGiveBack(totalAmount),
+                RequestedBy = request.RequestedBy ?? userId,
                 request.ApprovedBy,
                 request.ApprovalMode
             },

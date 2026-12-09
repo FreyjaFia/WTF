@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using WTF.Api.Features.Branches.Enums;
 using WTF.Api.Features.Branches;
+using WTF.Api.Features.Branches.Enums;
 using WTF.Api.Features.Branding;
 using WTF.Api.Features.Conversations;
+using WTF.Api.Features.Inventory;
 using WTF.Api.Features.Inventory.Counts;
 using WTF.Api.Features.Inventory.Purchasing;
 using WTF.Api.Features.Inventory.Waste;
-using WTF.Api.Features.Inventory;
 using WTF.Api.Features.OrderLinks;
 using WTF.Api.Features.Orders.Enums;
 using WTF.Api.Features.Platform;
@@ -120,6 +120,12 @@ async Task SeedMainShopAsync()
         settings.SeniorPwdEnabled = true;
         settings.KitchenBoardEnabled = true;
         settings.KitchenAlertsEnabled = true;
+        if (settings.VoidApprovalMode == VoidApprovalRules.ModeOff)
+        {
+            settings.VoidApprovalMode = VoidApprovalRules.ModeRefunds;
+            settings.VoidRequestExpiryMinutes = VoidApprovalRules.DefaultExpiryMinutes;
+            filled = true;
+        }
         settings.Address = Fill(settings.Address, "1 Coffee Street, Makati City", ref filled);
         settings.Phone = Fill(settings.Phone, "02 8123 4567", ref filled);
         settings.ReceiptHeader = Fill(settings.ReceiptHeader, "Thank you for visiting!", ref filled);
@@ -813,6 +819,8 @@ async Task SeedMainShopAsync()
             new("refunded, payment problem", "GCash showed failed on the customer's phone, paid again in cash and refunded the first", OrderStatusEnum.Refunded, PaymentMethodEnum.GCash, "Ana", -150, [new("Cappuccino", 2, ["Medium", "Hot"])], RefundReason: "Payment problem"),
             new("refunded, changed their mind", "Customer returned the cake slice, plans changed", OrderStatusEnum.Refunded, PaymentMethodEnum.Cash, null, -90, [new("Chocolate Cake Slice", 1, []), new("Iced Americano", 1, ["Medium"])], RefundReason: "Customer changed their mind", BranchCode: "BGC", VoidedBy: "manager"),
             new("refunded, event moved", "Office birthday order, the event was moved to next week and they will order again", OrderStatusEnum.Refunded, PaymentMethodEnum.Cash, "Maria", -300, [new("Latte", 4, ["Large"]), new("Brownie", 6, []), new("Blueberry Muffin", 4, [])], Tips: 50m, RefundReason: "Other", VoidedBy: "admin"),
+            new("refunded, cold latte, manager signed off", "Latte came out lukewarm, Liza typed her password at the counter", OrderStatusEnum.Refunded, PaymentMethodEnum.Cash, null, -52, [new("Latte", 2, ["Medium", "Hot"]), new("Croissant", 1, [])], RefundReason: "Quality or taste complaint", ApprovedBy: "spot"),
+            new("refunded, wrong order, approved from the list", "Customer ordered oat milk and got dairy, Liza approved it from her phone", OrderStatusEnum.Refunded, PaymentMethodEnum.GCash, "Ana", -80, [new("Spanish Latte", 1, ["Large"]), new("Basque Cheesecake Slice", 1, [])], RefundReason: "Wrong order made", BranchCode: "BGC", ApprovedBy: "request"),
             new("cancelled, phone call", "Caller cancelled by phone before pickup", OrderStatusEnum.Cancelled, null, "Juan", -40, [new("Latte", 2, ["Medium", "Hot"])], RefundReason: "Customer changed their mind", BranchCode: "BGC"),
             new("cancelled, keyed in wrong", "Order was keyed in at the wrong branch, re-entered at the right one", OrderStatusEnum.Cancelled, null, null, -60, [new("Mocha", 1, []), new("Cinnamon Roll", 1, [])], RefundReason: "Wrong order made", BranchCode: "QC", VoidedBy: "manager"),
             new("held offline sale, price changed", "Sold while the wifi was down", OrderStatusEnum.PendingReview, PaymentMethodEnum.Cash, "Juan", -5, [new("Cappuccino", 2, ["Large"])],
@@ -830,12 +838,104 @@ async Task SeedMainShopAsync()
         foreach (var spec in specs.Where(s => statusIds.Contains((int)s.Status)).OrderBy(s => s.HoursAgo))
         {
             var voider = spec.VoidedBy switch { "manager" => manager, "admin" => owner, _ => cashier };
-            AddOrder(db, spec, products, addOnProducts, customers, spec.FromLink ? owner : cashier, shopId, now, vatRegistered, branchPricing, refundReasons, voider);
+            AddOrder(db, spec, products, addOnProducts, customers, spec.FromLink ? owner : cashier, shopId, now, vatRegistered, branchPricing, refundReasons, voider, spec.ApprovedBy is null ? null : manager);
             await db.SaveChangesAsync();
         }
 
         await db.SaveChangesAsync();
         added.Add($"{specs.Count} orders (completed, held, cancelled, refunded, senior, PWD, customer link, long catering order)");
+    }
+
+    // Void approval demo: one request waiting for a manager (so Needs attention shows a count and can be approved live) and
+    // one that was not approved, each in a different branch, with the bell rows the app would have written for them.
+    if (!await db.VoidRequests.AnyAsync(r => r.Status == VoidApprovalRules.StatusOpen || r.Status == VoidApprovalRules.StatusRejected)
+        && refundReasons.TryGetValue("Wrong order made", out var wrongOrder)
+        && refundReasons.TryGetValue("Customer changed their mind", out var changedMind))
+    {
+        var branchByCode = await db.Branches.IgnoreQueryFilters()
+            .Where(b => b.TenantId == shopId)
+            .ToDictionaryAsync(b => b.Code, b => b.Id);
+
+        async Task<Guid?> CompletedOrderIn(string branchCode, int skip) => branchByCode.TryGetValue(branchCode, out var branchId)
+            ? await db.Orders.IgnoreQueryFilters()
+                .Where(o => o.TenantId == shopId && o.BranchId == branchId && o.StatusId == (int)OrderStatusEnum.Completed && o.KitchenStatus == null)
+                .OrderByDescending(o => o.CreatedAt)
+                .Skip(skip)
+                .Select(o => (Guid?)o.Id)
+                .FirstOrDefaultAsync()
+            : null;
+
+        var waitingOrderId = await CompletedOrderIn("BGC", 0);
+        var rejectedOrderId = await CompletedOrderIn("QC", 0);
+        var requestFacts = await OrderAlertFactsAsync(new[] { waitingOrderId, rejectedOrderId }.Where(id => id is not null).Select(id => id!.Value));
+        var requestRows = new List<Notification>();
+        var requestedBy = $"{cashier.FirstName}";
+
+        async Task<VoidRequest> AddRequest(Guid orderId, RefundReason reason, string note, byte status, DateTime requestedAt, string? decisionNote)
+        {
+            var order = await db.Orders.IgnoreQueryFilters().AsNoTracking().FirstAsync(o => o.Id == orderId);
+            var request = new VoidRequest
+            {
+                Id = Guid.NewGuid(),
+                OrderId = orderId,
+                Kind = RefundRules.KindRefunded,
+                ReasonId = reason.Id,
+                ReasonName = reason.Name,
+                Note = note,
+                OrderTotal = requestFacts[orderId].Total,
+                OrderUpdatedAt = order.UpdatedAt,
+                Status = status,
+                RequestedBy = cashier.Id,
+                RequestedAt = requestedAt,
+                DecidedBy = status == VoidApprovalRules.StatusOpen ? null : manager.Id,
+                DecidedAt = status == VoidApprovalRules.StatusOpen ? null : requestedAt.AddMinutes(14),
+                DecisionNote = decisionNote,
+                ExpiresAt = requestedAt.AddMinutes(VoidApprovalRules.DefaultExpiryMinutes),
+                TenantId = shopId,
+                BranchId = order.BranchId,
+            };
+            db.VoidRequests.Add(request);
+            return request;
+        }
+
+        if (waitingOrderId is { } waiting)
+        {
+            var request = await AddRequest(waiting, wrongOrder, "Customer ordered oat milk and the latte was made with dairy", VoidApprovalRules.StatusOpen, now.AddMinutes(-35), null);
+            foreach (var person in new[] { manager, owner }.DistinctBy(u => u.Id))
+            {
+                requestRows.Add(new Notification
+                {
+                    UserId = person.Id,
+                    Kind = "VoidRequested",
+                    Severity = 1,
+                    Title = VoidAlertRules.RequestedTitle(request.Kind),
+                    Body = VoidAlertRules.RequestedBody(requestedBy, requestFacts[waiting].Label, request.OrderTotal, request.ReasonName, true),
+                    Path = $"/orders/attention/void-requests?request={request.Id}",
+                    SubjectId = waiting,
+                    CreatedAt = DateTime.UtcNow.AddSeconds(-3)
+                });
+            }
+        }
+
+        if (rejectedOrderId is { } declined)
+        {
+            var request = await AddRequest(declined, changedMind, "Customer wants the money back after drinking half of it", VoidApprovalRules.StatusRejected, now.AddHours(-3), "Half the drink was already finished. Offer a free pastry on the next visit instead.");
+            requestRows.Add(new Notification
+            {
+                UserId = cashier.Id,
+                Kind = "VoidDecided",
+                Severity = 1,
+                Title = VoidAlertRules.DecidedTitle(request.Kind, request.Status),
+                Body = VoidAlertRules.DecidedBody(request.Kind, request.Status, requestFacts[declined].Label, request.DecisionNote),
+                Path = $"/orders/details/{declined}",
+                SubjectId = declined,
+                CreatedAt = now.AddHours(-3).AddMinutes(14)
+            });
+        }
+
+        db.Notifications.AddRange(requestRows);
+        await db.SaveChangesAsync();
+        added.Add("void approval (mode Refunds, one request waiting, one not approved, two refunds a manager approved, bell rows)");
     }
 
     if (!await db.OfflineSyncPolicies.AnyAsync())
@@ -2574,7 +2674,7 @@ static StockMovement Move(WTFDbContext db, Item item, string type, decimal delta
     return movement;
 }
 
-static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Product> products, Dictionary<string, Product> addOns, Dictionary<string, Customer> customers, User creator, Guid tenantId, DateTime now, bool vatRegistered, BranchPricing? pricing = null, IReadOnlyDictionary<string, RefundReason>? refundReasons = null, User? voider = null)
+static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Product> products, Dictionary<string, Product> addOns, Dictionary<string, Customer> customers, User creator, Guid tenantId, DateTime now, bool vatRegistered, BranchPricing? pricing = null, IReadOnlyDictionary<string, RefundReason>? refundReasons = null, User? voider = null, User? approver = null)
 {
     // A sale is priced the way its branch prices things: the branch the spec names, else the one its cashier works in
     var orderBranchId = spec.BranchCode is not null && pricing is not null && pricing.BranchIds.TryGetValue(spec.BranchCode, out var specBranchId) ? specBranchId : creator.DefaultBranchId;
@@ -2708,6 +2808,7 @@ static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Produc
         var reason = refundReasons[reasonName];
         var voidedAt = createdAt.AddMinutes(25);
         var refunded = spec.Status == OrderStatusEnum.Refunded;
+        Guid? voidRequestId = spec.ApprovedBy == "request" ? Guid.NewGuid() : null;
         db.OrderRefunds.Add(new OrderRefund
         {
             Id = Guid.NewGuid(),
@@ -2721,11 +2822,37 @@ static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Produc
             PaymentMethodId = order.PaymentMethodId,
             RequestedBy = (voider ?? creator).Id,
             RequestedAt = voidedAt,
-            ApprovalMode = 0,
+            ApprovedBy = approver?.Id,
+            ApprovedAt = approver is null ? null : voidedAt.AddMinutes(spec.ApprovedBy == "request" ? 6 : 1),
+            ApprovalMode = approver is null ? (byte)0 : spec.ApprovedBy == "request" ? VoidApprovalRules.ApprovalRemote : VoidApprovalRules.ApprovalOnTheSpot,
+            VoidRequestId = voidRequestId,
             CreatedAt = voidedAt,
             TenantId = tenantId,
             BranchId = order.BranchId,
         });
+
+        if (voidRequestId is not null)
+        {
+            db.VoidRequests.Add(new VoidRequest
+            {
+                Id = voidRequestId.Value,
+                OrderId = orderId,
+                Kind = refunded ? RefundRules.KindRefunded : RefundRules.KindCancelled,
+                ReasonId = reason.Id,
+                ReasonName = reason.Name,
+                Note = spec.Note,
+                OrderTotal = net,
+                OrderUpdatedAt = voidedAt.AddMinutes(6),
+                Status = VoidApprovalRules.StatusApproved,
+                RequestedBy = (voider ?? creator).Id,
+                RequestedAt = voidedAt,
+                DecidedBy = approver!.Id,
+                DecidedAt = voidedAt.AddMinutes(6),
+                ExpiresAt = voidedAt.AddMinutes(VoidApprovalRules.DefaultExpiryMinutes),
+                TenantId = tenantId,
+                BranchId = order.BranchId,
+            });
+        }
         order.UpdatedAt = voidedAt;
         order.UpdatedBy = (voider ?? creator).Id;
     }
@@ -2882,7 +3009,8 @@ internal sealed record OrderSpec(
     string? Instructions = null,
     string? BranchCode = null,
     string? RefundReason = null,
-    string? VoidedBy = null);
+    string? VoidedBy = null,
+    string? ApprovedBy = null);
 
 internal sealed record KitchenSpec(
     KitchenState State,

@@ -67,7 +67,8 @@ internal static class OrderMapping
         List<string>? stockWarnings = null,
         List<Guid>? stockLineIds = null,
         List<OrderReviewReasonDto>? reviewDetails = null,
-        OrderRefundDto? refund = null) =>
+        OrderRefundDto? refund = null,
+        VoidRequestDto? openVoidRequest = null) =>
         new(
             order.Id,
             order.OrderNumber,
@@ -108,5 +109,6 @@ internal static class OrderMapping
             KitchenStatus: order.KitchenStatus,
             BranchId: order.BranchId,
             BranchCode: order.Branch?.Code,
-            Refund: refund);
+            Refund: refund,
+            OpenVoidRequest: openVoidRequest);
 }

@@ -67,7 +67,7 @@ public class GetNotificationsHandler(WTFDbContext db, IHttpContextAccessor httpC
             })
             .ToListAsync(cancellationToken);
 
-        var branchByOrder = await BranchesOfOrdersAsync(rows.Where(n => NotificationKinds.Orders.Contains(n.Kind) && n.SubjectId != null).Select(n => n.SubjectId!.Value).Distinct().ToList(), cancellationToken);
+        var branchByOrder = await BranchesOfOrdersAsync(rows.Where(n => NotificationKinds.OrderSubjects.Contains(n.Kind) && n.SubjectId != null).Select(n => n.SubjectId!.Value).Distinct().ToList(), cancellationToken);
 
         var counts = await NotificationCounts.ForAsync(db, userId, cancellationToken);
         return new NotificationListDto(

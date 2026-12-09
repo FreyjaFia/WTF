@@ -32,4 +32,5 @@ public record OrderDto(
     byte? KitchenStatus = null,
     Guid? BranchId = null,
     string? BranchCode = null,
-    OrderRefundDto? Refund = null);
+    OrderRefundDto? Refund = null,
+    VoidRequestDto? OpenVoidRequest = null);

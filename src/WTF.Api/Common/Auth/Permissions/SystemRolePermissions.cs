@@ -48,7 +48,9 @@ public static class SystemRolePermissions
             "subscription.billing",
             "branches.read",
             "refundreasons.read",
-            "refundreasons.manage"
+            "refundreasons.manage",
+            PermissionKeys.OrdersVoidDirect,
+            PermissionKeys.OrdersVoidApprove
         ],
         [AppRoles.AdminViewer] =
         [

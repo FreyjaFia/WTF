@@ -57,3 +57,7 @@ public partial class ProductBranchPrice : IBranchOwned
 public partial class OrderRefund : IBranchOwned
 {
 }
+
+public partial class VoidRequest : IBranchOwned
+{
+}

@@ -44,6 +44,7 @@ Track significant actions so management can review who performed an action and w
   - refresh support + pull-to-refresh
   - responsive table/card styling aligned with management list pages
   - Filters drawer (same pattern as orders): date range (today / last 7 days / last 30 days / custom) and multi-select actions, remembered between visits
+  - Release A added actions (appended to the enum, so older rows are unaffected): `UserLoginFailed`, `UserLocked`, `UserUnlocked`, `RefundReasonCreated|Updated|Deactivated|Restored`, `OrderVoidRequested`, `OrderVoidApproved`, `OrderVoidRejected`, `OrderVoidRequestCancelled`, `ManagerApprovalFailed`; entity types `RefundReason` and `VoidRequest`
   - Download Excel / Download PDF of the filtered logs (`Accept` header negotiation on `GET /api/audit-logs`; `GET /api/audit-logs/actions` lists the action names)
 - Schema scripts page:
   - displays executed SQL script history

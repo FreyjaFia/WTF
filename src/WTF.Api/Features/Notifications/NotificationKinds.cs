@@ -15,11 +15,15 @@ public static class NotificationKinds
     public const string KitchenChange = "KitchenChange";
     public const string KitchenStop = "KitchenStop";
     public const string UserLocked = "UserLocked";
+    public const string VoidRequested = "VoidRequested";
+    public const string VoidDecided = "VoidDecided";
 
     public static readonly string[] Orders =
     [
         OrderCreated, OnlineOrder, OrderStatus, OrderReady, OrderMessage, KitchenTicket, KitchenChange, KitchenStop
     ];
+
+    public static readonly string[] OrderSubjects = [.. Orders, VoidRequested, VoidDecided];
 }
 
 public static class NotificationSeverity

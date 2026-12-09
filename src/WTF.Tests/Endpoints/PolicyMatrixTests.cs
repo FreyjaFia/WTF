@@ -62,6 +62,7 @@ public class PolicyMatrixTests : IDisposable
         [AppPolicies.ReportsGenerate] = [AppRoles.Owner, AppRoles.Admin],
         [AppPolicies.ReportsRead] = [AppRoles.Owner, AppRoles.Admin, AppRoles.AdminViewer],
         [AppPolicies.RefundReasonsManage] = [AppRoles.Owner, AppRoles.Admin],
+        [AppPolicies.OrdersVoidApprove] = [AppRoles.Owner, AppRoles.Admin],
         [AppPolicies.RefundReasonsRead] = [AppRoles.Owner, AppRoles.Admin, AppRoles.AdminViewer, AppRoles.Cashier],
     };
 

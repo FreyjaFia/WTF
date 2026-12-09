@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using System;
-
 namespace WTF.Domain.Entities;
 
 public partial class OrderRefund
@@ -56,4 +53,6 @@ public partial class OrderRefund
     public virtual User RequestedByNavigation { get; set; } = null!;
 
     public virtual Tenant Tenant { get; set; } = null!;
+
+    public virtual VoidRequest? VoidRequest { get; set; }
 }

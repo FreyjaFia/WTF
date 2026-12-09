@@ -1,0 +1,25 @@
+namespace WTF.Api.Features.Orders.DTOs;
+
+public record VoidRequestDto(
+    Guid Id,
+    Guid OrderId,
+    int OrderNumber,
+    string OrderLabel,
+    Guid BranchId,
+    string BranchName,
+    int Kind,
+    int? ReasonId,
+    string ReasonName,
+    string? Note,
+    List<Guid> NotReturnedLineIds,
+    decimal OrderTotal,
+    int Status,
+    Guid RequestedBy,
+    string RequestedByName,
+    DateTime RequestedAt,
+    Guid? DecidedBy,
+    string? DecidedByName,
+    DateTime? DecidedAt,
+    string? DecisionNote,
+    DateTime ExpiresAt,
+    List<OrderItemDto>? Lines = null);

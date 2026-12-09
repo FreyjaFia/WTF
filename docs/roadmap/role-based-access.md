@@ -76,7 +76,7 @@ I = ItemManager, M = StockManager):
 
 | Area | Keys |
 | ---- | ---- |
-| Orders | `orders.read`, `orders.write`, `orders.override`, `orderlinks.manage` |
+| Orders | `orders.read`, `orders.write`, `orders.override`, `orders.void.direct`, `orders.void.approve`, `orderlinks.manage` |
 | Customers | `customers.read`, `customers.write` |
 | Menu | `products.read`, `products.write` |
 | Inventory | `items.read`, `items.write`, `inventory.costs.read`, `inventory.costs.write`, `stock.read`, `stock.write`, `suppliers.read` (new), `suppliers.write` (new), `stock.waste.record`, `stock.waste.review`, `wastereasons.read`, `wastereasons.manage` |

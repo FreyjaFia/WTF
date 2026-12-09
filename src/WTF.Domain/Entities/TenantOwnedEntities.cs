@@ -273,3 +273,7 @@ public partial class RefundReason : ITenantOwned
 public partial class OrderRefund : ITenantOwned
 {
 }
+
+public partial class VoidRequest : ITenantOwned
+{
+}

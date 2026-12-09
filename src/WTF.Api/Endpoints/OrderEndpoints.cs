@@ -2,9 +2,10 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.Auth;
 using WTF.Api.Common.Tenancy;
+using WTF.Api.Features.Auth;
 using WTF.Api.Features.Inventory;
-using WTF.Api.Features.Orders.Enums;
 using WTF.Api.Features.Orders;
+using WTF.Api.Features.Orders.Enums;
 using WTF.Domain.Data;
 
 namespace WTF.Api.Endpoints;
@@ -268,9 +269,79 @@ public static class OrderEndpoints
 
         // PATCH /api/orders/{id}/void - Void order (Pending -> Cancelled, Completed -> Refunded)
         orderGroup.MapPatch("/{id:guid}/void",
-            async (Guid id, VoidOrderRequestDto request, ISender sender) =>
+            async (Guid id, VoidOrderRequestDto request, ISender sender, HttpContext httpContext) =>
             {
-                var result = await sender.Send(new VoidOrderCommand(id, request.Note, request.NotReturnedLineIds, request.ReasonId));
+                try
+                {
+                    var approval = request.Approval is null
+                        ? null
+                        : new ManagerCredentials(request.Approval.Username, request.Approval.Password);
+                    var result = await sender.Send(new VoidOrderCommand(id, request.Note, request.NotReturnedLineIds, request.ReasonId, approval));
+                    return result is not null ? Results.Ok(result) : Results.NotFound();
+                }
+                catch (VoidApprovalException denied)
+                {
+                    return Results.Json(new { code = denied.Code, message = denied.Message }, statusCode: denied.StatusCode);
+                }
+                catch (LoginLockedException locked)
+                {
+                    httpContext.Response.Headers.RetryAfter = locked.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    return Results.Json(new { code = "locked", retryAfterSeconds = locked.RetryAfterSeconds }, statusCode: StatusCodes.Status429TooManyRequests);
+                }
+            })
+            .RequireAuthorization(AppPolicies.OrdersWrite);
+
+        // POST /api/orders/{id}/void-requests - Ask a manager to approve a cancel or refund
+        orderGroup.MapPost("/{id:guid}/void-requests",
+            async (Guid id, CreateVoidRequestDto request, ISender sender) =>
+            {
+                var result = await sender.Send(new CreateVoidRequestCommand(id, request.ReasonId, request.Note, request.NotReturnedLineIds));
+                return result is not null ? Results.Ok(result) : Results.NotFound();
+            })
+            .RequireAuthorization(AppPolicies.OrdersWrite);
+
+        // GET /api/orders/void-requests - Requests waiting for a manager (approvers see all, others their own)
+        orderGroup.MapGet("/void-requests",
+            async ([AsParameters] GetVoidRequestsQuery query, ISender sender) => Results.Ok(await sender.Send(query)))
+            .RequireAuthorization(AppPolicies.OrdersWrite);
+
+        // GET /api/orders/void-requests/count - How many are open (for Needs attention)
+        orderGroup.MapGet("/void-requests/count",
+            async (ISender sender) => Results.Ok(await sender.Send(new GetVoidRequestCountQuery())))
+            .RequireAuthorization(AppPolicies.OrdersWrite);
+
+        // GET /api/orders/void-requests/{id} - One request, from any branch the person may use
+        orderGroup.MapGet("/void-requests/{id:guid}",
+            async (Guid id, ISender sender) =>
+            {
+                var result = await sender.Send(new GetVoidRequestByIdQuery(id));
+                return result is not null ? Results.Ok(result) : Results.NotFound();
+            })
+            .RequireAuthorization(AppPolicies.OrdersWrite);
+
+        // POST /api/orders/void-requests/{id}/approve - Approve: the cancel or refund runs right away
+        orderGroup.MapPost("/void-requests/{id:guid}/approve",
+            async (Guid id, ISender sender) =>
+            {
+                var result = await sender.Send(new ApproveVoidRequestCommand(id));
+                return result is not null ? Results.Ok(result) : Results.NotFound();
+            })
+            .RequireAuthorization(AppPolicies.OrdersVoidApprove);
+
+        // POST /api/orders/void-requests/{id}/reject - Not approved, with a short note
+        orderGroup.MapPost("/void-requests/{id:guid}/reject",
+            async (Guid id, RejectVoidRequestDto request, ISender sender) =>
+            {
+                var result = await sender.Send(new RejectVoidRequestCommand(id, request.DecisionNote));
+                return result is not null ? Results.Ok(result) : Results.NotFound();
+            })
+            .RequireAuthorization(AppPolicies.OrdersVoidApprove);
+
+        // POST /api/orders/void-requests/{id}/cancel - The asker (or any approver) withdraws an open request
+        orderGroup.MapPost("/void-requests/{id:guid}/cancel",
+            async (Guid id, ISender sender) =>
+            {
+                var result = await sender.Send(new CancelVoidRequestCommand(id));
                 return result is not null ? Results.Ok(result) : Results.NotFound();
             })
             .RequireAuthorization(AppPolicies.OrdersWrite);
@@ -278,5 +349,11 @@ public static class OrderEndpoints
         return app;
     }
 
-    private sealed record VoidOrderRequestDto(int? ReasonId, string? Note, List<Guid>? NotReturnedLineIds = null);
+    private sealed record ManagerApprovalDto(string? Username, string? Password);
+
+    private sealed record VoidOrderRequestDto(int? ReasonId, string? Note, List<Guid>? NotReturnedLineIds = null, ManagerApprovalDto? Approval = null);
+
+    private sealed record CreateVoidRequestDto(int? ReasonId, string? Note, List<Guid>? NotReturnedLineIds = null);
+
+    private sealed record RejectVoidRequestDto(string? DecisionNote);
 }

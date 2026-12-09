@@ -27,5 +27,6 @@ public enum AuditEntityType
     UnsyncedOrder,
     Branch,
     StockTransfer,
-    RefundReason
+    RefundReason,
+    VoidRequest
 }

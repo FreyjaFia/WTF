@@ -13,6 +13,7 @@ public static class NotificationGroups
     public const string Subscription = "subscription";
     public const string HeldOrders = "held-orders";
     public const string Security = "security";
+    public const string Approvals = "approvals";
 
     public static readonly IReadOnlyList<NotificationGroupInfo> All =
     [
@@ -22,7 +23,8 @@ public static class NotificationGroups
         new(Stock, "Stock and waste", "Low stock, stock reminders and waste waiting for review.", ["stock.read", "stock.waste.review"], true),
         new(Subscription, "Subscription", "When the subscription is about to end. Always on.", ["subscription.billing"], false),
         new(HeldOrders, "Offline orders to review", "Offline sales waiting for a decision. Always on.", ["orders.override"], false),
-        new(Security, "Security", "When someone is locked out after wrong passwords. Always on.", ["users.write"], false)
+        new(Security, "Security", "When someone is locked out after wrong passwords. Always on.", ["users.write"], false),
+        new(Approvals, "Void approvals", "Cancel and refund requests waiting for a manager, and the answer to your own. Always on.", ["orders.void.approve", "orders.write"], false)
     ];
 
     public static bool IsMutable(string key) => All.Any(g => g.Key == key && g.CanMute);

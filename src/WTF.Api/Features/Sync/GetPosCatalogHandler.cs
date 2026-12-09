@@ -26,6 +26,7 @@ public class GetPosCatalogHandler(WTFDbContext db, IHttpContextAccessor httpCont
         var lookups = await CatalogLookupLoader.LoadAsync(db, cancellationToken);
 
         var settings = await TenantSettingsLookup.LoadSeniorPwdAsync(db, cancellationToken);
+        var voidApproval = await TenantSettingsLookup.LoadVoidApprovalAsync(db, cancellationToken);
 
         return new PosCatalogDto(
             products,
@@ -35,7 +36,9 @@ public class GetPosCatalogHandler(WTFDbContext db, IHttpContextAccessor httpCont
             lookups,
             settings.Enabled,
             settings.VatRegistered,
-            await LoadRefundReasonsAsync(cancellationToken));
+            await LoadRefundReasonsAsync(cancellationToken),
+            voidApproval.Mode,
+            voidApproval.ExpiryMinutes);
     }
 
     private async Task<List<RefundReasonDto>> LoadRefundReasonsAsync(CancellationToken cancellationToken)
