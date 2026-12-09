@@ -26,12 +26,12 @@ public static class KitchenAlertRules
         return string.Join(", ", shown);
     }
 
-    public static string TicketTitle(string label) => $"New order {label}";
+    public static string TicketTitle(string label) => $"Kitchen ticket {label}";
 
     // More than BurstTickets tickets started for one branch inside BurstSeconds: from the next one on, one summary replaces them.
     public static bool IsBurst(int ticketsInWindow) => ticketsInWindow > BurstTickets;
 
-    public static string BurstTitle(int tickets) => $"{tickets} new orders";
+    public static string BurstTitle(int tickets) => $"{tickets} new kitchen tickets";
 
     public const string BurstBody = "Open the kitchen board.";
 

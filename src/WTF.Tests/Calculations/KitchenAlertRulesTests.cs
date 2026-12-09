@@ -40,13 +40,13 @@ public class KitchenAlertRulesTests
     [Fact]
     public void Titles_UseTheOrderLabelTheShopReads()
     {
-        KitchenAlertRules.TicketTitle("#12").ShouldBe("New order #12");
-        KitchenAlertRules.TicketTitle("MKT-0042").ShouldBe("New order MKT-0042");
+        KitchenAlertRules.TicketTitle("#12").ShouldBe("Kitchen ticket #12");
+        KitchenAlertRules.TicketTitle("MKT-0042").ShouldBe("Kitchen ticket MKT-0042");
         KitchenAlertRules.ChangedTitle("#12").ShouldBe("Order #12 changed");
         KitchenAlertRules.AddedTitle("#12").ShouldBe("Order #12: items added");
         KitchenAlertRules.StopTitle("#12").ShouldBe("Stop making order #12");
         KitchenAlertRules.ReadyTitle("#12").ShouldBe("Order #12 is ready");
-        KitchenAlertRules.BurstTitle(5).ShouldBe("5 new orders");
+        KitchenAlertRules.BurstTitle(5).ShouldBe("5 new kitchen tickets");
     }
 
     [Fact]

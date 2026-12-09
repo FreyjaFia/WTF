@@ -20,8 +20,10 @@ describe('NotFoundComponent', () => {
     expect(el.querySelector('h2')?.textContent).toContain('Page Not Found');
   });
 
-  it('hides the home link for anonymous users', () => {
-    expect((create(false).nativeElement as HTMLElement).querySelector('a')).toBeNull();
+  it('shows a link to the login page for anonymous users', () => {
+    const link = (create(false).nativeElement as HTMLElement).querySelector('a');
+    expect(link?.textContent).toContain('Go to Login');
+    expect(link?.getAttribute('href')).toBe('/login');
   });
 
   it('shows a link to the orders root when logged in', () => {

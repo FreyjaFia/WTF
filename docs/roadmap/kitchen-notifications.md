@@ -54,7 +54,7 @@ Add one method per moment to `IPushNotificationService`, next to the existing on
 
 | Moment | Trigger (code) | Title and body | Goes to | Tap opens |
 | ------ | -------------- | -------------- | ------- | --------- |
-| New ticket | order gets `KitchenStatus = New`: POS create, link order accepted, offline order synced, held order approved (`KitchenTracking.Start`) | "New order #12" / "2x Latte (Iced), 1x Croissant" (first 3 lines, then "+2 more") | kitchen staff of the branch (not the person who made it) | `/kitchen` |
+| New ticket | order gets `KitchenStatus = New`: POS create, link order accepted, offline order synced, held order approved (`KitchenTracking.Start`) | "Kitchen ticket #12" / "2x Latte (Iced), 1x Croissant" (first 3 lines, then "+2 more") | kitchen staff of the branch (not the person who made it) | `/kitchen` |
 | Changed ticket (**board only by default**) | `UpdateOrderHandler` outcome kind CHANGED | "Order #12 changed" / the stored `KitchenChangeNote` ("-1 Mocha, Latte now Iced") | kitchen staff of the branch | `/kitchen` |
 | Added to ticket (**board only by default**) | outcome kind ADDED (also when a Served or Ready order returns to New) | "Order #12: items added" / the added lines only | kitchen staff of the branch | `/kitchen` |
 | Stop making (**board only by default**) | order cancelled, voided or refunded while Preparing or Ready (the red card) | "Stop making order #12" / "Cancelled by <first name>" | kitchen staff of the branch | `/kitchen` |
@@ -285,3 +285,10 @@ Pogi asked that what is pushed is also in the bell, and that tapping the push re
   person got there: push tap, bell, menu. A new row for the page already open (a ticket on the kitchen board) is read at once.
 - Order rows older than 14 days are deleted when a new one is saved for the same person.
 - Staging seed adds bell rows for the new kitchen tickets and the ready order.
+
+### Where each bell row and push opens (checked 8 Dec 2026)
+
+- Chat message: `/orders/editor/{id}?chat=open` for an accepted unpaid order, `/orders/details/{id}?chat=open` for every other order. The bell row now carries `?chat=open` too, so the chat opens from the bell, not only from the push.
+- New order (no board): editor while unpaid, details once paid. Order status, ready: details. Online order: `/orders/list`. Kitchen ticket, change, stop: `/kitchen`.
+- Staging seed: chat and online-order rows now belong to real customer-link orders that have a conversation (the chat panel only exists for those, and answered "Order not found" for the old walk-in rows). Two rows per kind.
+- Covered by `wtf-e2e/tests/notifications/bell-links.spec.ts` at 375, 820 and 1440.

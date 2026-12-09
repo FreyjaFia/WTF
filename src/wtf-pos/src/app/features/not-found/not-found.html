@@ -12,6 +12,8 @@
 
     @if (isLoggedIn) {
       <a draggable="false" [routerLink]="routes.OrdersRoot" class="app-btn app-btn-primary app-btn-md w-64">Go to Home</a>
+    } @else {
+      <a draggable="false" [routerLink]="routes.Login" class="app-btn app-btn-primary app-btn-md w-64">Go to Login</a>
     }
   </div>
 </div>
