@@ -1129,7 +1129,7 @@ async Task SeedMainShopAsync()
                     UserId = person.Id,
                     Kind = "OrderCreated",
                     Severity = 0,
-                    Title = "New order created",
+                    Title = "Order completed",
                     Body = $"Order #{order.OrderNumber}",
                     Path = $"/orders/details/{order.Id}",
                     SubjectId = order.Id,

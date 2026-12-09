@@ -214,6 +214,19 @@ public class PushNotificationServiceTests
     // ---- payload -----------------------------------------------------------------------------
 
     [Fact]
+    public async Task SendOrderCreatedAsync_ACompletedOrder_SaysItWasCompleted()
+    {
+        AddToken(AddUser(), "t1");
+
+        await SendCreated(OrderStatusEnum.Completed);
+
+        foreach (var call in Sends(_fcm))
+        {
+            call.GetArguments()[1].ShouldBe("Order completed");
+        }
+    }
+
+    [Fact]
     public async Task SendOrderCreatedAsync_Payload_HasTitleBodyAndDeepLink()
     {
         AddToken(AddUser(), "t1");

@@ -657,6 +657,7 @@ export class OrderEditor implements OnInit, OnDestroy {
   });
   private discardOrderModalStackId: number | null = null;
   private offlineEditSyncLockActive = false;
+  private isLeavingPage = false;
 
   // Mirrors the search box: a plain FormControl value is not a signal, so computeds cannot react to it.
   private readonly catalogSearchTerm = signal('');
@@ -996,6 +997,7 @@ export class OrderEditor implements OnInit, OnDestroy {
       .pipe(
         switchMap((order) => {
           if (this.branchService.switchForRecord(order.branchId)) {
+            this.isLeavingPage = true;
             return of(null);
           }
 
@@ -1012,6 +1014,7 @@ export class OrderEditor implements OnInit, OnDestroy {
           ) {
             this.isOverrideMode.set(true);
           } else if (order.status !== OrderStatusEnum.Pending) {
+            this.isLeavingPage = true;
             this.router.navigateByUrl(AppRoutes.OrderDetailsById(order.id));
             return of(null);
           }
@@ -1022,7 +1025,10 @@ export class OrderEditor implements OnInit, OnDestroy {
       )
       .subscribe({
         next: () => {
-          this.isLoading.set(false);
+          // The page is about to reload or move on, so the loader stays instead of an empty product list.
+          if (!this.isLeavingPage) {
+            this.isLoading.set(false);
+          }
         },
         error: (err: Error) => {
           this.alertService.error(err.message || this.alertService.getLoadErrorMessage('order'));

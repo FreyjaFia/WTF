@@ -304,6 +304,7 @@ describe('OrderEditor', () => {
   };
   let canWrite: boolean;
   let multiBranch: ReturnType<typeof signal<boolean>>;
+  let switchesBranch = false;
   let allSelected: ReturnType<typeof signal<boolean>>;
   let canApplySeniorPwd: boolean;
   let canOverride: boolean;
@@ -423,6 +424,7 @@ describe('OrderEditor', () => {
       load: vi.fn(() => of({ items: limitItems(), links: limitLinks(), asOf: '' })),
     };
     multiBranch = signal(false);
+    switchesBranch = false;
     allSelected = signal(false);
     canWrite = true;
     canApplySeniorPwd = true;
@@ -546,7 +548,7 @@ describe('OrderEditor', () => {
         { provide: CatalogCacheService, useValue: catalog },
         { provide: ConnectivityService, useValue: { isOnline } },
         { provide: StockLimitsService, useValue: stockLimits },
-        { provide: BranchService, useValue: { isMultiBranch: multiBranch, isAllSelected: allSelected, switchForRecord: () => false } },
+        { provide: BranchService, useValue: { isMultiBranch: multiBranch, isAllSelected: allSelected, switchForRecord: () => switchesBranch } },
       ],
     });
     router = TestBed.inject(Router);
@@ -3114,6 +3116,13 @@ describe('OrderEditor', () => {
 
       expect(t.cart().length).toBe(1);
       expect(t.cart()[0]).toMatchObject({ productId: 'latte', qty: 5 });
+    });
+
+    it('keeps the loader, not an empty product list, while the app reloads into the order\'s branch', async () => {
+      switchesBranch = true;
+      await start();
+      expect(t.isLoading()).toBe(true);
+      expect(t.cart().length).toBe(0);
     });
 
     it('loads a pending order into the cart and enriches it', async () => {

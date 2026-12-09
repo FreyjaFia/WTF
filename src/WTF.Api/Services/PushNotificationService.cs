@@ -113,7 +113,7 @@ public sealed class PushNotificationService(
 
         await SendToAudienceAsync(
             Request(order, "orders.write", NotificationGroups.Orders, actorUserId),
-            priced => ("New order created", priced ? $"Order {label} • PHP {totalAmount:N2}" : $"Order {label}"),
+            priced => (order.StatusId == (int)OrderStatusEnum.Completed ? "Order completed" : "New order created", priced ? $"Order {label} • PHP {totalAmount:N2}" : $"Order {label}"),
             data,
             $"order {order.Id}",
             cancellationToken,
