@@ -26,6 +26,7 @@ export class UserService {
   private static readonly MSG_UPDATE_USER_FAILED = ServiceErrorMessages.User.UpdateUserFailed;
   private static readonly MSG_DELETE_USER_FAILED = ServiceErrorMessages.User.DeleteUserFailed;
   private static readonly MSG_RESTORE_USER_FAILED = ServiceErrorMessages.User.RestoreUserFailed;
+  private static readonly MSG_UNLOCK_USER_FAILED = ServiceErrorMessages.User.UnlockUserFailed;
   private static readonly MSG_UPLOAD_IMAGE_FAILED = ServiceErrorMessages.User.UploadImageFailed;
   private static readonly MSG_DELETE_IMAGE_FAILED = ServiceErrorMessages.User.DeleteImageFailed;
 
@@ -58,6 +59,7 @@ export class UserService {
   public getUsersPaged(query: {
     searchTerm?: string | null;
     isActive?: boolean | null;
+    isLocked?: boolean | null;
     roleIds?: number[];
     sortBy?: string;
     sortDirection?: string;
@@ -72,6 +74,10 @@ export class UserService {
 
     if (query.isActive !== undefined && query.isActive !== null) {
       params = params.set('isActive', String(query.isActive));
+    }
+
+    if (query.isLocked !== undefined && query.isLocked !== null) {
+      params = params.set('isLocked', String(query.isLocked));
     }
 
     query.roleIds?.forEach((roleId) => {
@@ -161,6 +167,23 @@ export class UserService {
           () =>
             new Error(
               this.getErrorMessage(error, UserService.MSG_RESTORE_USER_FAILED, {
+                notFound: UserService.MSG_USER_NOT_FOUND,
+                forbidden: HttpErrorMessages.NotAuthorized,
+              }),
+            ),
+        );
+      }),
+    );
+  }
+
+  public unlockUser(id: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/${id}/unlock`, {}).pipe(
+      catchError((error: HttpErrorResponse) => {
+        console.error('Error unlocking user:', error);
+        return throwError(
+          () =>
+            new Error(
+              this.getErrorMessage(error, UserService.MSG_UNLOCK_USER_FAILED, {
                 notFound: UserService.MSG_USER_NOT_FOUND,
                 forbidden: HttpErrorMessages.NotAuthorized,
               }),

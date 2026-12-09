@@ -136,12 +136,12 @@ describe('UserListComponent', () => {
       }),
     );
     expect(ids(c.users())).toEqual(['2', '1', '4']);
-    expect(c.statusCounts()).toEqual({ active: 3, inactive: 1 });
+    expect(c.statusCounts()).toEqual({ active: 3, inactive: 1, locked: 0 });
     expect(c.roleCounts()[UserRoleEnum.Admin]).toBe(2);
     expect(c.roleCounts()[UserRoleEnum.Cashier]).toBe(1);
     expect(c.roleCounts()[UserRoleEnum.StockManager]).toBe(0);
     expect(c.roleOptions().length).toBe(7);
-    expect(c.statusOptions().map((o: { count: number }) => o.count)).toEqual([3, 1]);
+    expect(c.statusOptions().map((o: { count: number }) => o.count)).toEqual([3, 1, 0]);
   });
 
   it('renders rows, the Add button and the pagination bar', () => {
@@ -465,8 +465,50 @@ describe('UserListComponent', () => {
       expect(c.activeFilterCount()).toBe(1);
       c.selectedRoles.set([c.roleOptions()[0].id]);
       expect(c.activeFilterCount()).toBe(2);
-      c.selectedStatuses.set(['active', 'inactive']);
+      c.selectedStatuses.set(['active', 'inactive', 'locked']);
       expect(c.activeFilterCount()).toBe(1);
+    });
+  });
+
+  describe('locked users', () => {
+    const LOCKED: UserDto = { ...BOB, isLocked: true, lockedUntil: '2026-12-09T09:00:00Z' };
+
+    it('shows a Locked badge in the row only for a locked user', () => {
+      setup({
+        getUsersPaged: vi.fn(() => of(paged([LOCKED, ALICE], 1, 2, { active: 2, locked: 1 }))),
+      });
+      const badges = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '[data-testid="user-locked-badge"]',
+      );
+      expect(badges.length).toBeGreaterThan(0);
+      expect(text()).toContain('Locked');
+      expect(c.statusCounts().locked).toBe(1);
+    });
+
+    it('shows no Locked badge when nobody is locked', () => {
+      setup();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="user-locked-badge"]'),
+      ).toBeNull();
+    });
+
+    it('asks the server for locked users with isLocked, and keeps isActive from the other chips', () => {
+      setup();
+      expect(lastQuery().isLocked).toBeUndefined();
+      c.toggleStatusSelection('locked');
+      expect(lastQuery().isLocked).toBe(true);
+      expect(lastQuery().isActive).toBe(true);
+      c.toggleStatusSelection('active');
+      expect(lastQuery().isLocked).toBe(true);
+      expect(lastQuery().isActive).toBeUndefined();
+      c.toggleStatusSelection('locked');
+      expect(lastQuery().isLocked).toBeUndefined();
+    });
+
+    it('lists Locked as a status option with its count', () => {
+      setup({ getUsersPaged: vi.fn(() => of(paged([ALICE], 1, 1, { active: 1, locked: 2 }))) });
+      expect(c.statusOptions().map((o: { id: string }) => o.id)).toEqual(['active', 'inactive', 'locked']);
+      expect(c.statusOptions()[2].count).toBe(2);
     });
   });
 });

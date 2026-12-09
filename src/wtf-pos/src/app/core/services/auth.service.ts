@@ -11,7 +11,7 @@ import {
   keepReadPermissions,
   SystemRolePermissions,
 } from '@shared/permissions';
-import { LoginDto, MeDto } from '@shared/models';
+import { LoginDto, LoginLockedError, MeDto } from '@shared/models';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { catchError, finalize, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { db } from './db';
@@ -64,6 +64,7 @@ export class AuthService {
   private static readonly MSG_LOGIN_FAILED = ServiceErrorMessages.Auth.LoginFailed;
   private static readonly MSG_INVALID_CREDENTIALS = ServiceErrorMessages.Auth.InvalidCredentials;
   private static readonly MSG_SERVER_ERROR = ServiceErrorMessages.Auth.ServerError;
+  private static readonly MSG_TOO_MANY_ATTEMPTS = ServiceErrorMessages.Auth.TooManyAttempts;
   private static readonly MSG_UNAUTHORIZED = HttpErrorMessages.Unauthorized;
   private static readonly MSG_INVALID_PASSWORD = ServiceErrorMessages.Auth.InvalidPassword;
   private static readonly MSG_FETCH_PROFILE_FAILED = ServiceErrorMessages.Auth.FetchProfileFailed;
@@ -137,6 +138,10 @@ export class AuthService {
         console.error('Error status:', error.status);
         console.error('Error message:', error.message);
 
+        if (error.status === 429) {
+          return throwError(() => AuthService.toLockedError(error));
+        }
+
         let errorMessage: string = AuthService.MSG_LOGIN_FAILED;
 
         if (error.status === 400 && typeof error.error?.message === 'string' && error.error.message) {
@@ -154,6 +159,18 @@ export class AuthService {
 
         return throwError(() => new Error(errorMessage));
       }),
+    );
+  }
+
+  private static toLockedError(error: HttpErrorResponse): LoginLockedError {
+    const fromBody = Number(error.error?.retryAfterSeconds);
+    const fromHeader = Number(error.headers?.get('Retry-After'));
+    const seconds = [fromBody, fromHeader].find((value) => Number.isFinite(value) && value > 0) ?? 60;
+
+    return new LoginLockedError(
+      AuthService.MSG_TOO_MANY_ATTEMPTS,
+      Math.ceil(seconds),
+      error.error?.code === 'locked',
     );
   }
 

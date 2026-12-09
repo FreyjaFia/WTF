@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '@core/services/auth.service';
 import { environment } from '@environments/environment.development';
+import { LoginLockedError } from '@shared/models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('AuthService refresh', () => {
@@ -172,5 +173,52 @@ describe('AuthService login errors', () => {
     http.expectOne(loginUrl).flush(null, { status: 401, statusText: 'Unauthorized' });
 
     expect(failed.mock.calls[0][0].message).toBe('Invalid username or password.');
+  });
+
+  it('keeps the invalid message when the 401 carries the invalid_credentials code', () => {
+    const failed = vi.fn();
+    auth.login('owner', 'wrong').subscribe({ error: failed });
+
+    http
+      .expectOne(loginUrl)
+      .flush({ code: 'invalid_credentials' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(failed.mock.calls[0][0].message).toBe('Invalid username or password.');
+  });
+
+  it('turns a locked 429 into a LoginLockedError with the seconds from the body', () => {
+    const failed = vi.fn();
+    auth.login('ana', 'right').subscribe({ error: failed });
+
+    http
+      .expectOne(loginUrl)
+      .flush({ code: 'locked', retryAfterSeconds: 761 }, { status: 429, statusText: 'Too Many Requests' });
+
+    const error = failed.mock.calls[0][0];
+    expect(error).toBeInstanceOf(LoginLockedError);
+    expect(error.retryAfterSeconds).toBe(761);
+    expect(error.accountLocked).toBe(true);
+  });
+
+  it('reads Retry-After for a plain 429 from the address limit', () => {
+    const failed = vi.fn();
+    auth.login('ana', 'x').subscribe({ error: failed });
+
+    http
+      .expectOne(loginUrl)
+      .flush(null, { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '42' } });
+
+    const error = failed.mock.calls[0][0];
+    expect(error.retryAfterSeconds).toBe(42);
+    expect(error.accountLocked).toBe(false);
+  });
+
+  it('falls back to one minute when a 429 names no wait', () => {
+    const failed = vi.fn();
+    auth.login('ana', 'x').subscribe({ error: failed });
+
+    http.expectOne(loginUrl).flush(null, { status: 429, statusText: 'Too Many Requests' });
+
+    expect(failed.mock.calls[0][0].retryAfterSeconds).toBe(60);
   });
 });

@@ -42,6 +42,9 @@ describe('UserService', () => {
     service.restoreUser('4').subscribe();
     expect(http.expectOne(`${base}/4/restore`).request.method).toBe('POST');
 
+    service.unlockUser('4').subscribe();
+    expect(http.expectOne(`${base}/4/unlock`).request.method).toBe('POST');
+
     service.uploadUserImage('5', new File(['x'], 'a.png')).subscribe();
     const upload = http.expectOne(`${base}/5/images`);
     expect(upload.request.method).toBe('POST');
@@ -131,5 +134,35 @@ describe('UserService', () => {
     it('falls back to the invalid-file message', () => {
       expect(run().error).toBe(HttpErrorMessages.InvalidFile);
     });
+  });
+
+  it('sends isLocked only when it is set', () => {
+    const { service, http } = setupHttpService(UserService);
+
+    service.getUsersPaged({ isLocked: true, page: 1, pageSize: 25 }).subscribe();
+    const locked = http.expectOne((r) => r.url === `${base}/paged`);
+    expect(locked.request.params.get('isLocked')).toBe('true');
+    locked.flush({ items: [], page: 1, pageSize: 25, totalCount: 0 });
+
+    service.getUsersPaged({ page: 1, pageSize: 25 }).subscribe();
+    const plain = http.expectOne((r) => r.url === `${base}/paged`);
+    expect(plain.request.params.has('isLocked')).toBe(false);
+    plain.flush({ items: [], page: 1, pageSize: 25, totalCount: 0 });
+  });
+
+  it('maps unlock errors: forbidden, not found and fallback', () => {
+    const { service, http } = setupHttpService(UserService);
+
+    const forbidden = capture(service.unlockUser('1'));
+    http.expectOne(`${base}/1/unlock`).flush(null, { status: 403, statusText: 'Forbidden' });
+    expect(forbidden.error).toBe('Not authorized.');
+
+    const missing = capture(service.unlockUser('2'));
+    http.expectOne(`${base}/2/unlock`).flush(null, { status: 404, statusText: 'Not Found' });
+    expect(missing.error).toBe('User not found.');
+
+    const other = capture(service.unlockUser('3'));
+    http.expectOne(`${base}/3/unlock`).flush(null, { status: 500, statusText: 'Server Error' });
+    expect(other.error).toBe('Failed to unlock user. Please try again later.');
   });
 });

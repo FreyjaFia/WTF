@@ -133,6 +133,9 @@ export class UserEditorComponent implements OnInit {
 
   // Unsaved changes guard
   protected readonly showDiscardModal = signal(false);
+  protected readonly isLocked = signal(false);
+  protected readonly showUnlockModal = signal(false);
+  protected readonly isUnlocking = signal(false);
   private pendingDeactivateResolve: ((value: boolean) => void) | null = null;
   private skipGuard = false;
   private modalStackId: number | null = null;
@@ -322,6 +325,7 @@ export class UserEditorComponent implements OnInit {
         this.userFullNameLabel.set(`${user.firstName} ${user.lastName}`.trim());
         this.currentImageUrl.set(user.imageUrl || null);
         this.lastUpdatedAt.set(user.updatedAt || user.createdAt);
+        this.isLocked.set(user.isLocked === true);
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -626,6 +630,50 @@ export class UserEditorComponent implements OnInit {
       this.pendingDeactivateResolve(true);
       this.pendingDeactivateResolve = null;
     }
+  }
+
+  protected canUnlock(): boolean {
+    return this.isEditMode() && !this.isProfileMode() && this.isLocked() && this.authService.canWriteUsers();
+  }
+
+  protected openUnlockModal(): void {
+    if (!this.canUnlock()) {
+      return;
+    }
+
+    this.showUnlockModal.set(true);
+    this.modalStackId = this.modalStack.push(() => this.cancelUnlock());
+  }
+
+  protected cancelUnlock(): void {
+    if (this.isUnlocking()) {
+      return;
+    }
+
+    this.removeFromStack();
+    this.showUnlockModal.set(false);
+  }
+
+  protected confirmUnlock(): void {
+    if (this.isUnlocking() || !this.userId) {
+      return;
+    }
+
+    const id = this.userId;
+    this.isUnlocking.set(true);
+    this.userService.unlockUser(id).subscribe({
+      next: () => {
+        this.isUnlocking.set(false);
+        this.removeFromStack();
+        this.showUnlockModal.set(false);
+        this.isLocked.set(false);
+        this.alertService.success('User unlocked.');
+      },
+      error: (err) => {
+        this.isUnlocking.set(false);
+        this.alertService.error(err.message);
+      },
+    });
   }
 
   protected userFullName(): string {

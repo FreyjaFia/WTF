@@ -9,6 +9,7 @@ import {
 } from '@core/services';
 import { appVersion } from '@environments/version';
 import { AppRoutes } from '@shared/constants/app-routes';
+import { LoginLockedError } from '@shared/models';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushMicrotasks, internals } from '../../testing/feature-spec-helpers';
@@ -389,6 +390,69 @@ describe('Login', () => {
       resolveCount(0);
       await flushMicrotasks();
       expect(navigate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('lockout', () => {
+    const alertEl = (fixture: ComponentFixture<Login>) =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="login-locked"]');
+
+    function lockWith(seconds: number, accountLocked: boolean): ComponentFixture<Login> {
+      vi.useFakeTimers();
+      auth.login.mockReturnValue(
+        throwError(() => new LoginLockedError('Too many sign-in attempts.', seconds, accountLocked)),
+      );
+      const fixture = create();
+      fill(fixture, 'ana', 'wrong');
+      internals(fixture.componentInstance)['login']();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('shows the lock message with a countdown, disables Sign In and keeps the toast quiet', () => {
+      const fixture = lockWith(761, true);
+      const message = alertEl(fixture)?.textContent ?? '';
+      expect(message).toContain('This account is locked after too many wrong passwords');
+      expect(message).toContain('Try again in 12:41');
+      expect(message).toContain('ask the shop owner to unlock it');
+      expect(submitButton(fixture).disabled).toBe(true);
+      expect(alerts.error).not.toHaveBeenCalled();
+    });
+
+    it('counts down every second and re-enables itself at zero', () => {
+      const fixture = lockWith(3, true);
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      expect(alertEl(fixture)?.textContent).toContain('Try again in 0:02');
+      vi.advanceTimersByTime(2000);
+      fixture.detectChanges();
+      expect(alertEl(fixture)).toBeNull();
+      expect(submitButton(fixture).disabled).toBe(false);
+    });
+
+    it('does not call the server while locked', () => {
+      const fixture = lockWith(30, true);
+      auth.login.mockClear();
+      internals(fixture.componentInstance)['login']();
+      expect(auth.login).not.toHaveBeenCalled();
+    });
+
+    it('uses the plain wording for an address limit', () => {
+      const fixture = lockWith(45, false);
+      const message = alertEl(fixture)?.textContent ?? '';
+      expect(message).toContain('Too many sign-in attempts. Try again in 0:45');
+      expect(message).not.toContain('shop owner');
+    });
+
+    it('keeps today\'s toast for a wrong password and shows no lock message', () => {
+      auth.login.mockReturnValue(throwError(() => new Error('Invalid username or password.')));
+      const fixture = create();
+      fill(fixture, 'ana', 'wrong');
+      internals(fixture.componentInstance)['login']();
+      fixture.detectChanges();
+      expect(alerts.error).toHaveBeenCalledWith('Invalid username or password.');
+      expect(alertEl(fixture)).toBeNull();
+      expect(submitButton(fixture).disabled).toBe(false);
     });
   });
 });

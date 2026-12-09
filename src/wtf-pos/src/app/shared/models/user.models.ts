@@ -21,6 +21,8 @@ export interface UserDto {
   updatedAt?: string | null;
   updatedBy?: string | null;
   imageUrl?: string | null;
+  isLocked?: boolean;
+  lockedUntil?: string | null;
 }
 
 export interface CreateUserDto {

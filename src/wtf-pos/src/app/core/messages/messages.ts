@@ -19,6 +19,7 @@ export const ServiceErrorMessages = {
     RefreshTokenFailed: 'Token refresh failed',
     SessionExpired: 'Session expired. Please log in again.',
     ShopSuspended: "This shop's account is suspended. Please contact support.",
+    TooManyAttempts: 'Too many sign-in attempts.',
   },
   Common: {
     GenerateOrderImageFailed: 'Failed to generate order image.',
@@ -154,6 +155,7 @@ export const ServiceErrorMessages = {
     UpdateUserFailed: 'Failed to update user. Please try again later.',
     DeleteUserFailed: 'Failed to delete user. Please try again later.',
     RestoreUserFailed: 'Failed to restore user. Please try again later.',
+    UnlockUserFailed: 'Failed to unlock user. Please try again later.',
     UploadImageFailed: 'Failed to upload image. Please try again later.',
     DeleteImageFailed: 'Failed to delete image. Please try again later.',
   },

@@ -80,10 +80,27 @@
             </div>
           </div>
 
+          @if (isLocked()) {
+            <p
+              class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800"
+              role="alert"
+              data-testid="login-locked"
+            >
+              @if (lockedAccount()) {
+                This account is locked after too many wrong passwords. Try again in
+                <span class="tabular-nums" data-testid="login-lock-countdown">{{ lockCountdown() }}</span>,
+                or ask the shop owner to unlock it.
+              } @else {
+                Too many sign-in attempts. Try again in
+                <span class="tabular-nums" data-testid="login-lock-countdown">{{ lockCountdown() }}</span>.
+              }
+            </p>
+          }
+
           <!-- Login Button -->
           <button
             type="submit"
-            [disabled]="checkingSession() || loading() || loginForm.invalid"
+            [disabled]="checkingSession() || loading() || isLocked() || loginForm.invalid"
             class="app-btn app-btn-dark inline-flex w-full items-center justify-center py-3 text-sm"
           >
             @if (loading()) {

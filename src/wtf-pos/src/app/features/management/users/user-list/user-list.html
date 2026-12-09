@@ -282,17 +282,25 @@
                         } @else {
                           <app-badge variant="error">Inactive</app-badge>
                         }
+                        @if (user.isLocked) {
+                          <app-badge variant="warning" data-testid="user-locked-badge">Locked</app-badge>
+                        }
                       </div>
                     </div>
                   </div>
 
                   <!-- Status (desktop only) -->
                   <div class="hidden lg:col-span-2 lg:flex lg:justify-center">
-                    @if (user.isActive) {
-                      <app-badge variant="success">Active</app-badge>
-                    } @else {
-                      <app-badge variant="error">Inactive</app-badge>
-                    }
+                    <div class="flex flex-wrap items-center justify-center gap-1">
+                      @if (user.isActive) {
+                        <app-badge variant="success">Active</app-badge>
+                      } @else {
+                        <app-badge variant="error">Inactive</app-badge>
+                      }
+                      @if (user.isLocked) {
+                        <app-badge variant="warning" data-testid="user-locked-badge">Locked</app-badge>
+                      }
+                    </div>
                   </div>
 
                   <!-- Role (desktop only) -->

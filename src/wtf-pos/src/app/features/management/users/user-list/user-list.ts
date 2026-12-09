@@ -119,6 +119,7 @@ export class UserListComponent implements OnInit {
   protected readonly statusCounts = computed(() => ({
     active: this.facets()['active'] ?? 0,
     inactive: this.facets()['inactive'] ?? 0,
+    locked: this.facets()['locked'] ?? 0,
   }));
 
   protected readonly roleCounts = computed<Record<number, number>>(() => {
@@ -175,6 +176,7 @@ export class UserListComponent implements OnInit {
   protected readonly statusOptions = computed<FilterOption[]>(() => [
     { id: 'active', label: 'Active', count: this.statusCounts().active },
     { id: 'inactive', label: 'Inactive', count: this.statusCounts().inactive },
+    { id: 'locked', label: 'Locked', count: this.statusCounts().locked },
   ]);
 
   public ngOnInit(): void {
@@ -200,6 +202,7 @@ export class UserListComponent implements OnInit {
       .getUsersPaged({
         searchTerm: this.filterForm.controls.searchTerm.value,
         isActive: this.activeFilter(),
+        isLocked: this.selectedStatuses().includes('locked') ? true : undefined,
         roleIds: this.selectedRoles(),
         sortBy: this.sortColumn() ?? undefined,
         sortDirection: this.sortDirection(),
@@ -247,9 +250,9 @@ export class UserListComponent implements OnInit {
     this.loadUsers();
   }
 
-  // Both or neither status ticked means every user.
+  // Both or neither of Active and Inactive ticked means every user; Locked narrows further on its own.
   private activeFilter(): boolean | undefined {
-    const chosen = this.selectedStatuses();
+    const chosen = this.selectedStatuses().filter((id) => id !== 'locked');
     return chosen.length === 1 ? chosen[0] === 'active' : undefined;
   }
 

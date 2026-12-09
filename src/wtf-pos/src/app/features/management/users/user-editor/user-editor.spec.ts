@@ -46,6 +46,7 @@ interface Opts {
   get?: unknown;
   roles?: unknown;
   can?: (key: string) => boolean;
+  canWrite?: boolean;
 }
 
 describe('UserEditorComponent', () => {
@@ -65,9 +66,11 @@ describe('UserEditorComponent', () => {
       updateUser: vi.fn(() => of(USER)),
       uploadUserImage: vi.fn(() => of({ ...USER, imageUrl: 'http://img/b.png' })),
       deleteUserImage: vi.fn(() => of({ ...USER, imageUrl: null })),
+      unlockUser: vi.fn(() => of(void 0)),
     };
     auth = {
       isOwner: vi.fn(() => opts.owner ?? false),
+      canWriteUsers: vi.fn(() => opts.canWrite ?? true),
       canManageBranches: vi.fn(() => false),
       getToken: vi.fn(() => (opts.token === undefined ? tokenFor({ sub: 'me1' }) : opts.token)),
       getCurrentRoleLabel: vi.fn(() => 'Cashier'),
@@ -707,6 +710,63 @@ describe('UserEditorComponent', () => {
       c.confirmDiscard();
       c.cancelDiscard();
       expect(c.showDiscardModal()).toBe(false);
+    });
+  });
+
+  describe('unlock', () => {
+    const LOCKED = { ...USER, isLocked: true };
+    const unlockButton = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="unlock-user"]');
+
+    it('shows the Unlock button for a locked user to someone who can write users', () => {
+      setup({ id: 'u1', get: of(LOCKED) });
+      expect(unlockButton()).not.toBeNull();
+    });
+
+    it('hides it when the user is not locked', () => {
+      setup({ id: 'u1' });
+      expect(unlockButton()).toBeNull();
+    });
+
+    it('hides it without the users.write permission', () => {
+      setup({ id: 'u1', get: of(LOCKED), canWrite: false });
+      expect(unlockButton()).toBeNull();
+      c.openUnlockModal();
+      expect(c.showUnlockModal()).toBe(false);
+    });
+
+    it('asks first, names the person, and unlocks on confirm', () => {
+      setup({ id: 'u1', get: of(LOCKED) });
+      c.openUnlockModal();
+      fixture.detectChanges();
+      expect(text()).toContain('Unlock Ann?');
+      expect(service['unlockUser']).not.toHaveBeenCalled();
+      c.confirmUnlock();
+      fixture.detectChanges();
+      expect(service['unlockUser']).toHaveBeenCalledWith('u1');
+      expect(c.showUnlockModal()).toBe(false);
+      expect(c.isLocked()).toBe(false);
+      expect(unlockButton()).toBeNull();
+      expect(alert.success).toHaveBeenCalled();
+    });
+
+    it('cancel closes the dialog without unlocking', () => {
+      setup({ id: 'u1', get: of(LOCKED) });
+      c.openUnlockModal();
+      c.cancelUnlock();
+      expect(c.showUnlockModal()).toBe(false);
+      expect(service['unlockUser']).not.toHaveBeenCalled();
+    });
+
+    it('keeps the dialog open and alerts when unlocking fails', () => {
+      setup({ id: 'u1', get: of(LOCKED) });
+      service['unlockUser'].mockReturnValue(throwError(() => new Error('nope')));
+      c.openUnlockModal();
+      c.confirmUnlock();
+      expect(alert.error).toHaveBeenCalledWith('nope');
+      expect(c.showUnlockModal()).toBe(true);
+      expect(c.isLocked()).toBe(true);
+      expect(c.isUnlocking()).toBe(false);
     });
   });
 });

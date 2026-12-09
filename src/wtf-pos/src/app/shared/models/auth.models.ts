@@ -9,3 +9,14 @@ export interface MeDto {
   lastName: string;
   imageUrl?: string | null;
 }
+
+export class LoginLockedError extends Error {
+  public constructor(
+    message: string,
+    public readonly retryAfterSeconds: number,
+    public readonly accountLocked: boolean,
+  ) {
+    super(message);
+    this.name = 'LoginLockedError';
+  }
+}

@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -12,6 +12,7 @@ import { appVersion } from '@environments/version';
 import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
 import { ThemeSwitcherComponent } from '@shared/components/theme-switcher/theme-switcher';
 import { AppRoutes } from '@shared/constants/app-routes';
+import { LoginLockedError } from '@shared/models';
 import { finalize, timeout } from 'rxjs/operators';
 
 @Component({
@@ -32,6 +33,15 @@ export class Login implements OnInit, OnDestroy {
   protected showPassword = false;
   protected readonly showPendingSyncModal = signal(false);
   protected readonly pendingSyncCount = signal(0);
+  protected readonly lockSecondsLeft = signal(0);
+  protected readonly lockedAccount = signal(false);
+  protected readonly isLocked = computed(() => this.lockSecondsLeft() > 0);
+  protected readonly lockCountdown = computed(() => {
+    const total = this.lockSecondsLeft();
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    return `${minutes}:${String(seconds).padStart(2, '0')}`;
+  });
 
   protected readonly currentYear = new Date().getFullYear();
   protected readonly appVersion = appVersion;
@@ -43,12 +53,14 @@ export class Login implements OnInit, OnDestroy {
   private pendingSyncModalStackId: number | null = null;
   private pendingDefaultRoute: string = AppRoutes.OrdersEditor;
   private checkingPendingAfterLogin = false;
+  private lockTimer: ReturnType<typeof setInterval> | null = null;
 
   public ngOnInit(): void {
     this.checkExistingSession();
   }
 
   public ngOnDestroy(): void {
+    this.stopLockTimer();
     this.closePendingSyncModal();
   }
 
@@ -85,7 +97,7 @@ export class Login implements OnInit, OnDestroy {
   }
 
   protected login(): void {
-    if (this.loading() || this.checkingSession()) {
+    if (this.loading() || this.checkingSession() || this.isLocked()) {
       return;
     }
 
@@ -108,13 +120,36 @@ export class Login implements OnInit, OnDestroy {
           }
         },
         error: (err) => {
-          if (err.name === 'TimeoutError') {
+          if (err instanceof LoginLockedError) {
+            this.startLockCountdown(err.retryAfterSeconds, err.accountLocked);
+          } else if (err.name === 'TimeoutError') {
             this.alertService.error('Login request timed out. Please try again.');
           } else {
             this.alertService.error(err.message || 'Login failed. Please try again.');
           }
         },
       });
+  }
+
+  private startLockCountdown(seconds: number, accountLocked: boolean): void {
+    this.stopLockTimer();
+    this.lockedAccount.set(accountLocked);
+    this.lockSecondsLeft.set(Math.max(1, Math.ceil(seconds)));
+    this.lockTimer = setInterval(() => {
+      const next = this.lockSecondsLeft() - 1;
+      this.lockSecondsLeft.set(Math.max(0, next));
+
+      if (next <= 0) {
+        this.stopLockTimer();
+      }
+    }, 1000);
+  }
+
+  private stopLockTimer(): void {
+    if (this.lockTimer !== null) {
+      clearInterval(this.lockTimer);
+      this.lockTimer = null;
+    }
   }
 
   protected togglePasswordVisibility(): void {

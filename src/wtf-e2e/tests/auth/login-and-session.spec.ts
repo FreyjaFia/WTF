@@ -4,14 +4,16 @@ import { ROUTES } from '@data/routes';
 import { USERNAMES } from '@data/users';
 import { LoginPage } from '@pages/login.page';
 import { go } from '@utils/navigation';
+import { unique } from '@utils/unique';
 
 const INVALID_CREDENTIALS = 'Invalid username or password.';
 
 test.describe('signing in with bad details @auth', () => {
-  test('a wrong password keeps the person on the login page with one clear message', async ({ page }) => {
+  test('a wrong password keeps the person on the login page with one clear message', async ({ api, page }) => {
     const login = new LoginPage(page);
+    const user = await api.users.create();
 
-    await login.signIn(USERNAMES.cashier, `${testPassword()}-wrong`);
+    await login.signIn(user.username, `${testPassword()}-wrong`);
 
     await expect(page.getByRole('alert')).toContainText(INVALID_CREDENTIALS);
     await expect(page).toHaveURL(/\/login/);
@@ -21,7 +23,7 @@ test.describe('signing in with bad details @auth', () => {
   test('an unknown username gets the same message as a wrong password', async ({ page }) => {
     const login = new LoginPage(page);
 
-    await login.signIn('nobody-by-this-name', testPassword());
+    await login.signIn(unique('nobody').replace(/\s/g, '-'), testPassword());
 
     await expect(page.getByRole('alert')).toContainText(INVALID_CREDENTIALS);
     await expect(page).toHaveURL(/\/login/);
@@ -50,8 +52,9 @@ test.describe('signing in with bad details @auth', () => {
   });
 
   test('the login API answers a wrong password and an unknown user the same way', async ({ api }) => {
-    const wrongPassword = await api.client.login(USERNAMES.cashier, 'definitely-not-it');
-    const unknownUser = await api.client.login('nobody-by-this-name', 'definitely-not-it');
+    const user = await api.users.create();
+    const wrongPassword = await api.client.login(user.username, 'definitely-not-it');
+    const unknownUser = await api.client.login(unique('nobody').replace(/\s/g, '-'), 'definitely-not-it');
 
     expect(wrongPassword.status()).toBe(unknownUser.status());
     expect([400, 401]).toContain(wrongPassword.status());

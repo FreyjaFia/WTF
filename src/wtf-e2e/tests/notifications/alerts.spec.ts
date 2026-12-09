@@ -30,8 +30,8 @@ async function setMuted(api: Api, role: Role, key: string, muted: boolean): Prom
 
 test.describe('alerts @notifications @alerts', () => {
   const expectedGroups: ReadonlyArray<readonly [Role, string[]]> = [
-    ['owner', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders']],
-    ['admin', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders']],
+    ['owner', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders', 'security']],
+    ['admin', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders', 'security']],
     ['cashier', ['orders', 'chat', 'kitchen']],
     ['kitchen', ['kitchen']],
     ['stockmgr', ['stock']],
@@ -45,7 +45,7 @@ test.describe('alerts @notifications @alerts', () => {
     });
   }
 
-  test('a person can mute a group, only for themselves, and billing and held orders cannot be muted', async ({ api }) => {
+  test('a person can mute a group, only for themselves, and billing, held orders and security cannot be muted', async ({ api }) => {
     try {
       await setMuted(api, 'cashier', 'chat', true);
       expect((await groupsOf(api, 'cashier')).find((g) => g.key === 'chat')?.muted).toBe(true);
@@ -94,15 +94,16 @@ test.describe('alerts @notifications @alerts', () => {
     }
   });
 
-  test('an owner sees billing and held orders as always on, with no switch', async ({ signIn }) => {
+  test('an owner sees billing, held orders and security as always on, with no switch', async ({ signIn }) => {
     mkdirSync(SHOTS, { recursive: true });
     const page = await signIn('owner');
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(ALERTS);
-      await expect(page.getByTestId('alerts-list').getByRole('listitem')).toHaveCount(6);
+      await expect(page.getByTestId('alerts-list').getByRole('listitem')).toHaveCount(7);
       await expect(page.getByTestId('alert-group-subscription').getByTestId('alert-always-on')).toBeVisible();
       await expect(page.getByTestId('alert-group-held-orders').getByTestId('alert-always-on')).toBeVisible();
+      await expect(page.getByTestId('alert-group-security').getByTestId('alert-always-on')).toBeVisible();
       await expect(page.getByTestId('alert-toggle-subscription')).toHaveCount(0);
       expect(overflowProblem(await measureOverflow(page))).toBeNull();
       await page.screenshot({ path: `${SHOTS}/alerts-owner-${viewport.width}.png`, fullPage: true });
