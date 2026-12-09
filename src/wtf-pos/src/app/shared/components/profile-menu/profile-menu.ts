@@ -20,6 +20,7 @@ export class ProfileMenuComponent implements OnInit, OnDestroy {
   public readonly userRoleLabel = input.required<string>();
   public readonly align = input<'start' | 'end'>('end');
   public readonly showUserInfo = input(true);
+  public readonly showAccountActions = input(true);
   public readonly logoutRequested = output<void>();
 
   protected readonly now = signal(new Date());

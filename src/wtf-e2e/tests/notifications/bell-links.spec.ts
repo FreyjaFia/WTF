@@ -30,10 +30,11 @@ async function showOnlyRowOf(page: Page, api: Api, role: 'owner' | 'cashier' | '
   );
 }
 
+// The label is "#7" in a one-branch shop and "MKT-0007" once any test in the shared shop adds a second branch.
 async function clickRow(page: Page, title: RegExp, orderNumber: number | string): Promise<void> {
   const bell = new NotificationBell(page);
   await bell.open();
-  await bell.panel.locator('[data-bell-item]').filter({ hasText: title }).filter({ hasText: typeof orderNumber === 'string' ? orderNumber : new RegExp(`\\b${orderNumber}\\b`) }).first().click();
+  await bell.panel.locator('[data-bell-item]').filter({ hasText: title }).filter({ hasText: typeof orderNumber === 'string' ? orderNumber : new RegExp(`(?:#|-0*)${orderNumber}\\b`) }).first().click();
 }
 
 async function linkOrder(api: Api) {
@@ -56,7 +57,8 @@ test.describe('every kind of bell row opens its own page with its own record @no
         await expect.poll(async () => (await rowOf(api, 'owner', 'OrderMessage', order.id))?.path).toBe(`/orders/details/${order.id}?chat=open`);
 
         const page = await signIn('owner', { landing: true });
-        await clickRow(page, /New message on order/, order.orderNumber);
+        await showOnlyRowOf(page, api, 'owner', 'OrderMessage', order.id);
+        await clickRow(page, /New message on order/, message);
         await expect(page).toHaveURL(new RegExp(`/orders/details/${order.id}`));
         await expect(page.getByText(message).first()).toBeVisible();
       });
@@ -66,6 +68,7 @@ test.describe('every kind of bell row opens its own page with its own record @no
         await expect.poll(async () => (await rowOf(api, 'owner', 'OnlineOrder', order.id))?.path).toBe('/orders/list');
 
         const page = await signIn('owner', { landing: true });
+        await showOnlyRowOf(page, api, 'owner', 'OnlineOrder', order.id);
         await clickRow(page, /New online order/, order.orderNumber);
         await expect(page).toHaveURL(/\/orders\/list/);
       });
@@ -77,6 +80,7 @@ test.describe('every kind of bell row opens its own page with its own record @no
         await expect.poll(async () => (await rowOf(api, 'owner', 'OrderStatus', order.id))?.path).toBe(`/orders/details/${order.id}`);
 
         const page = await signIn('owner', { landing: true });
+        await showOnlyRowOf(page, api, 'owner', 'OrderStatus', order.id);
         await clickRow(page, /Order (refunded|cancelled)/, order.orderNumber);
         await expect(page).toHaveURL(new RegExp(`/orders/details/${order.id}`));
         await expect(page.getByText(drink.name).first()).toBeVisible();

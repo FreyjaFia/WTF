@@ -56,6 +56,9 @@ export interface PublicOrderLinkDto {
   imageUrl?: string | null;
   expiresAt?: string | null;
   catalog: PublicCatalogDto;
+  /** Only set when the shop has more than one branch. */
+  branchName?: string | null;
+  branchCode?: string | null;
 }
 
 export type PublicOrderStatusKind =

@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import {
   AlertService,
   AuthService,
+  BranchService,
   CustomerService,
   ModalStackService,
   OrderLinkService,
@@ -32,6 +33,7 @@ export class CustomerDetailsComponent implements OnInit {
   private readonly alertService = inject(AlertService);
   private readonly modalStack = inject(ModalStackService);
   private readonly orderLinkService = inject(OrderLinkService);
+  protected readonly branchService = inject(BranchService);
   protected readonly routes = AppRoutes;
   protected readonly linkStatusVariants: Record<OrderLinkStatus, BadgeVariant> = {
     Active: 'success',

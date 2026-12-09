@@ -9,7 +9,9 @@ public record OrderLinkDto(
     DateTime? ExpiresAt,
     DateTime? RevokedAt,
     DateTime? LastUsedAt,
-    int OrdersCount = 0
+    int OrdersCount = 0,
+    string? BranchName = null,
+    string? BranchCode = null
 );
 
 public record OrderingLinkAccessDto(bool AllowOrderingLink, int RevokedLinks);

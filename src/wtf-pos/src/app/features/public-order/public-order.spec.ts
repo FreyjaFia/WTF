@@ -826,7 +826,7 @@ describe('PublicOrderComponent', () => {
       setup();
       expect(service.getLink).toHaveBeenCalledWith('tok-1');
       expect(c.state()).toBe('ready');
-      expect(text()).toContain('Ordering as');
+      expect(text()).toContain('Customer');
       expect(text()).toContain('Maria');
       expect(text()).toContain('Latte');
       expect(text()).toContain('150.00');
@@ -882,10 +882,36 @@ describe('PublicOrderComponent', () => {
   });
 
   describe('header', () => {
-    it('shows the app version next to Ordering, like the POS shows it next to POS', () => {
+    it('matches the staff app: brand only, version and styles inside the account menu', () => {
       setup();
 
-      expect(el().textContent).toContain(`v${appVersion}`);
+      const sidebar = el().querySelector('aside.border-r') as HTMLElement;
+      expect(sidebar.querySelector('[data-testid="sidebar-brand"]')).not.toBeNull();
+      expect(sidebar.querySelector('[data-testid="sidebar-footer"]')).not.toBeNull();
+      expect(sidebar.querySelector('[data-testid="sidebar-account-name"]')?.textContent).toContain('Maria');
+      expect(sidebar.textContent).not.toContain('Ordering as');
+      expect(sidebar.querySelector('[data-testid="menu-version"]')?.textContent).toContain(`v${appVersion}`);
+      expect(sidebar.querySelector('[data-testid="menu-styles"]')).not.toBeNull();
+    });
+
+    it('names the branch only when the shop has more than one', () => {
+      setup();
+      expect(el().querySelector('[data-testid="shop-branch"]')).toBeNull();
+
+      TestBed.resetTestingModule();
+      setup({ link: of({ ...link(), branchName: 'Makati Ayala', branchCode: 'MKT' }) });
+      const chips = [...el().querySelectorAll('[data-testid="shop-branch"]')];
+      expect(chips.length).toBeGreaterThan(0);
+      expect(chips.every((chip) => chip.textContent?.includes('Makati Ayala'))).toBe(true);
+    });
+
+    it('has no staff-only actions in the account menu', () => {
+      setup();
+
+      const menu = (el().querySelector('app-profile-menu') as HTMLElement).textContent ?? '';
+      expect(menu).not.toContain('Logout');
+      expect(menu).not.toContain('My Profile');
+      expect(menu).not.toContain('Alerts');
     });
   });
 

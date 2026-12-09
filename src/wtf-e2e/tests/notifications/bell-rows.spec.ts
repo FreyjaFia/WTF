@@ -38,7 +38,9 @@ test.describe('the bell holds what was pushed @notifications @bell', () => {
   test('opening the kitchen board reads the ticket rows, so the bell count drops without touching the bell', async ({ api, signIn }) => {
     const drink = await api.products.create({ price: 95 });
     const order = await api.orders.create({ items: [{ productId: drink.id, quantity: 1 }] });
-    const before = (await api.client.json<{ items: BellRow[] }>('kitchen', 'GET', 'notifications?unreadOnly=true&pageSize=100')).items;
+    // Other tests keep the kitchen board open in the same shop and read every ticket at once, so this ticket can already be read
+    // by the time it is looked up: only that it exists can be checked before the board is opened here.
+    const before = (await api.client.json<{ items: BellRow[] }>('kitchen', 'GET', 'notifications?pageSize=100')).items;
     expect(before.some((row) => row.subjectId === order.id && row.kind === 'KitchenTicket')).toBe(true);
 
     const page = await signIn('kitchen');
