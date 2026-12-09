@@ -46,7 +46,9 @@ public static class SystemRolePermissions
             "users.write",
             "brand.manage",
             "subscription.billing",
-            "branches.read"
+            "branches.read",
+            "refundreasons.read",
+            "refundreasons.manage"
         ],
         [AppRoles.AdminViewer] =
         [
@@ -65,7 +67,8 @@ public static class SystemRolePermissions
             "dashboard.read",
             "reports.read",
             "users.read",
-            "branches.read"
+            "branches.read",
+            "refundreasons.read"
         ],
         [AppRoles.Cashier] =
         [
@@ -79,7 +82,8 @@ public static class SystemRolePermissions
             "orderlinks.manage",
             "customers.write",
             "stock.waste.record",
-            "wastereasons.read"
+            "wastereasons.read",
+            "refundreasons.read"
         ],
         [AppRoles.ItemManager] =
         [

@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Features.Orders.Enums;
 using WTF.Api.Features.Users.Enums;
+using WTF.Calculations.Orders;
 using WTF.Calculations.Subscriptions;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
@@ -99,6 +100,7 @@ async Task CreateAsync()
 
         SeedUsers(db, password);
         SeedWasteReasons(db);
+        SeedRefundReasons(db);
         await db.SaveChangesAsync();
     }
     catch
@@ -235,6 +237,24 @@ static void SeedWasteReasons(WTFDbContext db)
             RequiresNote = requiresNote,
             SortOrder = sortOrder,
             IsSystem = isSystem,
+            IsActive = true,
+            TenantId = TenantDefaults.DefaultTenantId,
+        });
+    }
+}
+
+static void SeedRefundReasons(WTFDbContext db)
+{
+    // The default reasons of tools/sql/20270107_add_refund_reasons_and_order_refunds.sql (EnsureCreated builds the table but not its rows).
+    foreach (var reason in RefundRules.DefaultReasons)
+    {
+        db.RefundReasons.Add(new RefundReason
+        {
+            Name = reason.Name,
+            RequiresNote = reason.RequiresNote,
+            AppliesTo = reason.AppliesTo,
+            SortOrder = reason.SortOrder,
+            IsSystem = reason.IsSystem,
             IsActive = true,
             TenantId = TenantDefaults.DefaultTenantId,
         });

@@ -30,6 +30,16 @@ internal static class TestFakes
 
     public static IHubContext<DashboardHub> Hub() => Substitute.For<IHubContext<DashboardHub>>();
 
+    public static VoidOrderHandler VoidHandler(
+        WTFDbContext db,
+        IHttpContextAccessor accessor,
+        IHubContext<DashboardHub> hub,
+        IAuditService audit,
+        IPushNotificationService push,
+        IConversationNotifier conversations,
+        IOrderStockService stock) =>
+        new(accessor, new OrderVoider(db, accessor, hub, audit, push, conversations, stock));
+
     public static CreateOrderHandler CreateOrderHandler(WTFDbContext db, IHttpContextAccessor accessor, IAuditService? audit = null) =>
         new(db, accessor, Hub(), audit ?? Audit(), Push(), Conversations(), Stock(db), TestFakes.Features);
 

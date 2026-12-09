@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WTF.Calculations.Orders;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 using WTF.Domain.Tenancy;
@@ -83,6 +84,28 @@ public static class TenantCatalogTemplate
                 TenantId = targetTenantId,
                 Name = reason.Name,
                 RequiresNote = reason.RequiresNote,
+                SortOrder = reason.SortOrder,
+                IsActive = true,
+                IsSystem = reason.IsSystem,
+                CreatedAt = now,
+                CreatedBy = createdBy
+            });
+        }
+
+        var refundReasons = await db.RefundReasons.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.TenantId == sourceId && r.IsActive).OrderBy(r => r.SortOrder).ThenBy(r => r.Id).ToListAsync(cancellationToken);
+        var reasonsToCopy = refundReasons.Count > 0
+            ? refundReasons.Select(r => new RefundRules.DefaultReason(r.Name, r.RequiresNote, r.AppliesTo, r.SortOrder, r.IsSystem)).ToList()
+            : [.. RefundRules.DefaultReasons];
+
+        foreach (var reason in reasonsToCopy)
+        {
+            db.RefundReasons.Add(new RefundReason
+            {
+                TenantId = targetTenantId,
+                Name = reason.Name,
+                RequiresNote = reason.RequiresNote,
+                AppliesTo = reason.AppliesTo,
                 SortOrder = reason.SortOrder,
                 IsActive = true,
                 IsSystem = reason.IsSystem,

@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.Auth;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.Inventory;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Domain.Data;
 
 namespace WTF.Api.Endpoints;
@@ -270,7 +270,7 @@ public static class OrderEndpoints
         orderGroup.MapPatch("/{id:guid}/void",
             async (Guid id, VoidOrderRequestDto request, ISender sender) =>
             {
-                var result = await sender.Send(new VoidOrderCommand(id, request.Note, request.NotReturnedLineIds));
+                var result = await sender.Send(new VoidOrderCommand(id, request.Note, request.NotReturnedLineIds, request.ReasonId));
                 return result is not null ? Results.Ok(result) : Results.NotFound();
             })
             .RequireAuthorization(AppPolicies.OrdersWrite);
@@ -278,5 +278,5 @@ public static class OrderEndpoints
         return app;
     }
 
-    private sealed record VoidOrderRequestDto(string? Note, List<Guid>? NotReturnedLineIds = null);
+    private sealed record VoidOrderRequestDto(int? ReasonId, string? Note, List<Guid>? NotReturnedLineIds = null);
 }

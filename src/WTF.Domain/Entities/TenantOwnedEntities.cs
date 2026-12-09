@@ -265,3 +265,11 @@ public partial class ProductBranchPrice : ITenantOwned
 public partial class ProductBranch : ITenantOwned
 {
 }
+
+public partial class RefundReason : ITenantOwned
+{
+}
+
+public partial class OrderRefund : ITenantOwned
+{
+}

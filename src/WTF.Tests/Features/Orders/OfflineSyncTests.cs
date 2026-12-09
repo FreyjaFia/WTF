@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using WTF.Api.Common.Auth;
 using WTF.Api.Features.Audit.Enums;
-using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.DTOs;
 using WTF.Api.Features.Orders.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Api.Features.Promotions.DTOs;
 using WTF.Api.Services;
 using WTF.Domain.Data;
@@ -683,7 +683,7 @@ public class OfflineSyncTests
     public async Task Void_AHeldOrder_Throws()
     {
         var id = await SeedHeldOrder();
-        var handler = new VoidOrderHandler(
+        var handler = TestFakes.VoidHandler(
             TestDb.Create(_dbName), TestRequest.As(_userId, AppRoles.Admin), TestFakes.Hub(), _audit, TestFakes.Push(), TestFakes.Conversations(), TestFakes.Stock(TestDb.Create(_dbName)));
 
         var ex = await Should.ThrowAsync<InvalidOperationException>(() =>

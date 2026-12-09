@@ -27,6 +27,15 @@ internal static class SqlSeed
         return user;
     }
 
+    public static async Task<int> RefundReasonAsync(SqlTestDatabase database, string name = "Wrong order made")
+    {
+        await using var db = database.CreateContext();
+        var reason = new RefundReason { Name = name, AppliesTo = 3, IsActive = true, CreatedAt = DateTime.UtcNow };
+        db.RefundReasons.Add(reason);
+        await db.SaveChangesAsync();
+        return reason.Id;
+    }
+
     public static async Task<Product> ProductAsync(
         SqlTestDatabase database, Guid createdBy, string name, decimal price, string? code = null)
     {

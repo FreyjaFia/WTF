@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using WTF.Api.Features.Branches;
 using WTF.Api.Features.Branches.Enums;
+using WTF.Api.Features.Branches;
 using WTF.Api.Features.Branding;
 using WTF.Api.Features.Conversations;
-using WTF.Api.Features.Inventory;
 using WTF.Api.Features.Inventory.Counts;
 using WTF.Api.Features.Inventory.Purchasing;
 using WTF.Api.Features.Inventory.Waste;
+using WTF.Api.Features.Inventory;
 using WTF.Api.Features.OrderLinks;
 using WTF.Api.Features.Orders.Enums;
 using WTF.Api.Features.Platform;
@@ -195,7 +195,9 @@ async Task SeedMainShopAsync()
     var categories = await EnsureCategoriesAsync(db, shopId);
     var addOnTypes = await EnsureAddOnTypesAsync(db, shopId);
     await EnsureWasteReasonsAsync(db, shopId);
+    await EnsureRefundReasonsAsync(db, shopId);
     await db.SaveChangesAsync();
+    var refundReasons = await db.RefundReasons.IgnoreQueryFilters().Where(r => r.TenantId == shopId).ToDictionaryAsync(r => r.Name);
 
     var coffeeSub = await EnsureSubCategoryAsync(db, shopId, "Coffee", categories["Drink"]);
     var nonCoffeeSub = await EnsureSubCategoryAsync(db, shopId, "NonCoffee", categories["Drink"]);
@@ -802,8 +804,16 @@ async Task SeedMainShopAsync()
             new("senior citizen discount", "Senior citizen, ID checked at the counter", OrderStatusEnum.Completed, PaymentMethodEnum.Cash, null, -12, [new("Iced Americano", 1, ["Medium"]), new("Croissant", 2, [])], Senior: SeniorPwdKind.Senior),
             new("pwd discount", "PWD, ID checked at the counter", OrderStatusEnum.Completed, PaymentMethodEnum.GCash, "Ana", -6, [new("Espresso", 2, ["Extra Shot"])], Senior: SeniorPwdKind.Pwd),
             new("held order (pending)", "Customer is parking the car, will pay when back", OrderStatusEnum.Pending, null, "Maria", -1, [new("Latte", 1, ["Hot"]), new("Ham and Cheese Sandwich", 1, [])]),
-            new("cancelled order", "Customer left before it was made", OrderStatusEnum.Cancelled, null, null, -20, [new("Espresso", 1, [])]),
-            new("refunded order", "Croissants were stale, refunded", OrderStatusEnum.Refunded, PaymentMethodEnum.Cash, null, -36, [new("Croissant", 3, [])]),
+            new("cancelled order", "Customer left before it was made", OrderStatusEnum.Cancelled, null, null, -20, [new("Espresso", 1, [])], RefundReason: "Customer changed their mind"),
+            new("refunded order", "Croissants were stale, refunded", OrderStatusEnum.Refunded, PaymentMethodEnum.Cash, null, -36, [new("Croissant", 3, [])], RefundReason: "Quality or taste complaint", VoidedBy: "manager"),
+            new("refunded, wrong milk", "Iced latte was made with whole milk, customer is lactose intolerant", OrderStatusEnum.Refunded, PaymentMethodEnum.Cash, "Maria", -200, [new("Iced Latte", 1, ["Large"]), new("Croissant", 1, [])], RefundReason: "Wrong order made", VoidedBy: "manager"),
+            new("refunded, dropped cup", "Cup slipped at the pickup counter, remade and refunded the first one", OrderStatusEnum.Refunded, PaymentMethodEnum.GCash, "Juan", -70, [new("Spanish Latte", 1, []), new("Basque Cheesecake Slice", 1, [])], RefundReason: "Spilled or dropped", BranchCode: "BGC"),
+            new("refunded, charged twice", "Customer paid twice through GCash, the second payment was returned", OrderStatusEnum.Refunded, PaymentMethodEnum.GCash, null, -120, [new("Kapeng Barako", 2, []), new("Croissant", 1, [])], RefundReason: "Duplicate or wrong charge", VoidedBy: "admin", BranchCode: "QC"),
+            new("refunded, payment problem", "GCash showed failed on the customer's phone, paid again in cash and refunded the first", OrderStatusEnum.Refunded, PaymentMethodEnum.GCash, "Ana", -150, [new("Cappuccino", 2, ["Medium", "Hot"])], RefundReason: "Payment problem"),
+            new("refunded, changed their mind", "Customer returned the cake slice, plans changed", OrderStatusEnum.Refunded, PaymentMethodEnum.Cash, null, -90, [new("Chocolate Cake Slice", 1, []), new("Iced Americano", 1, ["Medium"])], RefundReason: "Customer changed their mind", BranchCode: "BGC", VoidedBy: "manager"),
+            new("refunded, event moved", "Office birthday order, the event was moved to next week and they will order again", OrderStatusEnum.Refunded, PaymentMethodEnum.Cash, "Maria", -300, [new("Latte", 4, ["Large"]), new("Brownie", 6, []), new("Blueberry Muffin", 4, [])], Tips: 50m, RefundReason: "Other", VoidedBy: "admin"),
+            new("cancelled, phone call", "Caller cancelled by phone before pickup", OrderStatusEnum.Cancelled, null, "Juan", -40, [new("Latte", 2, ["Medium", "Hot"])], RefundReason: "Customer changed their mind", BranchCode: "BGC"),
+            new("cancelled, keyed in wrong", "Order was keyed in at the wrong branch, re-entered at the right one", OrderStatusEnum.Cancelled, null, null, -60, [new("Mocha", 1, []), new("Cinnamon Roll", 1, [])], RefundReason: "Wrong order made", BranchCode: "QC", VoidedBy: "manager"),
             new("held offline sale, price changed", "Sold while the wifi was down", OrderStatusEnum.PendingReview, PaymentMethodEnum.Cash, "Juan", -5, [new("Cappuccino", 2, ["Large"])],
                 Held: new("OFF-0412", 20m, [new("PriceChanged", ReviewSeverityEnum.Hold, "Cappuccino was sold at 130.00 but costs 140.00 now", 0, "140.00", "130.00"), new("StockShortfall", ReviewSeverityEnum.Note, "Oat milk ran short by 1 carton when this sale synced")])),
             new("held offline sale, promotion ended", "Customer asked for the Happy Price", OrderStatusEnum.PendingReview, PaymentMethodEnum.GCash, "Ana", -150, [new("Latte", 1, ["Medium"])],
@@ -818,7 +828,8 @@ async Task SeedMainShopAsync()
         var statusIds = await db.Statuses.Select(s => s.Id).ToListAsync();
         foreach (var spec in specs.Where(s => statusIds.Contains((int)s.Status)).OrderBy(s => s.HoursAgo))
         {
-            AddOrder(db, spec, products, addOnProducts, customers, spec.FromLink ? owner : cashier, shopId, now, vatRegistered, branchPricing);
+            var voider = spec.VoidedBy switch { "manager" => manager, "admin" => owner, _ => cashier };
+            AddOrder(db, spec, products, addOnProducts, customers, spec.FromLink ? owner : cashier, shopId, now, vatRegistered, branchPricing, refundReasons, voider);
             await db.SaveChangesAsync();
         }
 
@@ -2417,6 +2428,28 @@ async Task EnsureWasteReasonsAsync(WTFDbContext db, Guid tenantId)
     }
 }
 
+async Task EnsureRefundReasonsAsync(WTFDbContext db, Guid tenantId)
+{
+    foreach (var reason in RefundRules.DefaultReasons)
+    {
+        if (!await db.RefundReasons.IgnoreQueryFilters().AnyAsync(r => r.TenantId == tenantId && r.Name == reason.Name))
+        {
+            db.RefundReasons.Add(new RefundReason
+            {
+                Name = reason.Name,
+                RequiresNote = reason.RequiresNote,
+                AppliesTo = reason.AppliesTo,
+                SortOrder = reason.SortOrder,
+                IsSystem = reason.IsSystem,
+                IsActive = true,
+                CreatedAt = now,
+                TenantId = tenantId,
+            });
+            added.Add($"refund reason {reason.Name}");
+        }
+    }
+}
+
 async Task<Product> EnsureProductAsync(WTFDbContext db, Guid tenantId, Guid createdBy, string code, string name, decimal price, int categoryId, int? subCategoryId, bool seniorPwd, bool isAddOn)
 {
     var product = await db.Products.FirstOrDefaultAsync(p => p.Code == code);
@@ -2537,7 +2570,7 @@ static StockMovement Move(WTFDbContext db, Item item, string type, decimal delta
     return movement;
 }
 
-static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Product> products, Dictionary<string, Product> addOns, Dictionary<string, Customer> customers, User creator, Guid tenantId, DateTime now, bool vatRegistered, BranchPricing? pricing = null)
+static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Product> products, Dictionary<string, Product> addOns, Dictionary<string, Customer> customers, User creator, Guid tenantId, DateTime now, bool vatRegistered, BranchPricing? pricing = null, IReadOnlyDictionary<string, RefundReason>? refundReasons = null, User? voider = null)
 {
     // A sale is priced the way its branch prices things: the branch the spec names, else the one its cashier works in
     var orderBranchId = spec.BranchCode is not null && pricing is not null && pricing.BranchIds.TryGetValue(spec.BranchCode, out var specBranchId) ? specBranchId : creator.DefaultBranchId;
@@ -2666,6 +2699,33 @@ static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Produc
     };
     db.Orders.Add(order);
 
+    if (spec.RefundReason is { } reasonName && refundReasons is not null && (spec.Status == OrderStatusEnum.Cancelled || spec.Status == OrderStatusEnum.Refunded))
+    {
+        var reason = refundReasons[reasonName];
+        var voidedAt = createdAt.AddMinutes(25);
+        var refunded = spec.Status == OrderStatusEnum.Refunded;
+        db.OrderRefunds.Add(new OrderRefund
+        {
+            Id = Guid.NewGuid(),
+            OrderId = orderId,
+            Kind = refunded ? RefundRules.KindRefunded : RefundRules.KindCancelled,
+            ReasonId = reason.Id,
+            ReasonName = reason.Name,
+            Note = spec.Note,
+            Amount = RefundRules.AmountToGiveBack(net),
+            TipsAmount = RefundRules.TipsToGiveBack(spec.Tips),
+            PaymentMethodId = order.PaymentMethodId,
+            RequestedBy = (voider ?? creator).Id,
+            RequestedAt = voidedAt,
+            ApprovalMode = 0,
+            CreatedAt = voidedAt,
+            TenantId = tenantId,
+            BranchId = order.BranchId,
+        });
+        order.UpdatedAt = voidedAt;
+        order.UpdatedBy = (voider ?? creator).Id;
+    }
+
     if (held is not null)
     {
         for (var i = 0; i < held.Reasons.Length; i++)
@@ -2715,7 +2775,9 @@ internal sealed record OrderSpec(
     int MinutesAgo = 0,
     KitchenSpec? Kitchen = null,
     string? Instructions = null,
-    string? BranchCode = null);
+    string? BranchCode = null,
+    string? RefundReason = null,
+    string? VoidedBy = null);
 
 internal sealed record KitchenSpec(
     KitchenState State,

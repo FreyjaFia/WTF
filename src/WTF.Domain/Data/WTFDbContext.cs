@@ -1,6 +1,6 @@
-﻿using System;
+﻿using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
-using Microsoft.EntityFrameworkCore;
+using System;
 using WTF.Domain.Entities;
 
 namespace WTF.Domain.Data;
@@ -77,6 +77,10 @@ public partial class WTFDbContext : DbContext
     public virtual DbSet<OrderItem> OrderItems { get; set; }
 
     public virtual DbSet<OrderReviewReason> OrderReviewReasons { get; set; }
+
+    public virtual DbSet<OrderRefund> OrderRefunds { get; set; }
+
+    public virtual DbSet<RefundReason> RefundReasons { get; set; }
 
     public virtual DbSet<OrderSeniorPwdDiscount> OrderSeniorPwdDiscounts { get; set; }
 
@@ -2491,6 +2495,77 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.UpdatedBy)
                 .HasConstraintName("FK_WasteReasons_UpdatedBy");
         });
+        modelBuilder.Entity<RefundReason>(entity =>
+        {
+            entity.HasIndex(e => new { e.TenantId, e.Name }, "UX_RefundReasons_Name").IsUnique();
+
+            entity.Property(e => e.AppliesTo).HasDefaultValue((byte)3, "DF_RefundReasons_AppliesTo");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())", "DF_RefundReasons_CreatedAt");
+            entity.Property(e => e.IsActive).HasDefaultValue(true, "DF_RefundReasons_IsActive");
+            entity.Property(e => e.Name).HasMaxLength(80);
+            entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_RefundReasons_TenantId");
+
+            entity.HasOne(d => d.CreatedByNavigation).WithMany()
+                .HasForeignKey(d => d.CreatedBy)
+                .HasConstraintName("FK_RefundReasons_CreatedBy");
+
+            entity.HasOne(d => d.Tenant).WithMany()
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_RefundReasons_Tenants");
+
+            entity.HasOne(d => d.UpdatedByNavigation).WithMany()
+                .HasForeignKey(d => d.UpdatedBy)
+                .HasConstraintName("FK_RefundReasons_UpdatedBy");
+        });
+
+        modelBuilder.Entity<OrderRefund>(entity =>
+        {
+            entity.HasIndex(e => e.OrderId, "UX_OrderRefunds_OrderId").IsUnique();
+
+            entity.HasIndex(e => new { e.TenantId, e.BranchId, e.CreatedAt }, "IX_OrderRefunds_TenantId_BranchId_CreatedAt");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_OrderRefunds_Id");
+            entity.Property(e => e.Amount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())", "DF_OrderRefunds_CreatedAt");
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.ReasonName).HasMaxLength(80);
+            entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_OrderRefunds_TenantId");
+            entity.Property(e => e.TipsAmount).HasColumnType("decimal(18, 2)");
+
+            entity.HasOne(d => d.ApprovedByNavigation).WithMany()
+                .HasForeignKey(d => d.ApprovedBy)
+                .HasConstraintName("FK_OrderRefunds_ApprovedBy");
+
+            entity.HasOne(d => d.Branch).WithMany()
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OrderRefunds_Branches");
+
+            entity.HasOne(d => d.Order).WithOne()
+                .HasForeignKey<OrderRefund>(d => d.OrderId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OrderRefunds_Orders");
+
+            entity.HasOne(d => d.PaymentMethod).WithMany()
+                .HasForeignKey(d => d.PaymentMethodId)
+                .HasConstraintName("FK_OrderRefunds_PaymentMethods");
+
+            entity.HasOne(d => d.Reason).WithMany()
+                .HasForeignKey(d => d.ReasonId)
+                .HasConstraintName("FK_OrderRefunds_RefundReasons");
+
+            entity.HasOne(d => d.RequestedByNavigation).WithMany()
+                .HasForeignKey(d => d.RequestedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OrderRefunds_RequestedBy");
+
+            entity.HasOne(d => d.Tenant).WithMany()
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OrderRefunds_Tenants");
+        });
+
         modelBuilder.HasSequence("OrderNumberSeq");
         modelBuilder.HasSequence<int>("UserRoleIdSeq").StartsAt(100L);
 

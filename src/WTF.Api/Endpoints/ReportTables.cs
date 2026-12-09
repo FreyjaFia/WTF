@@ -1,7 +1,7 @@
 using System.Globalization;
-using WTF.Api.Features.Reports;
 using WTF.Api.Features.Reports.DTOs;
 using WTF.Api.Features.Reports.Enums;
+using WTF.Api.Features.Reports;
 using WTF.Calculations.Inventory;
 using WTF.Calculations.Kitchen;
 using WTF.Calculations.Sales;
@@ -244,6 +244,7 @@ internal static class ReportTables
             new("staffName", "Staff", r => r.StaffName, r => r.StaffName, false, 1.3f),
             new("voidedBy", "Voided By", r => r.VoidedBy ?? "-", r => r.VoidedBy ?? string.Empty, false, 1.3f),
             new("amount", "Amount", r => Money(r.Amount), r => r.Amount, true, 1.2f, rows => Money(rows.Sum(r => r.Amount))),
+            new("approvedBy", "Approved By", r => r.ApprovedByName ?? "-", r => r.ApprovedByName ?? string.Empty, false, 1.3f),
             new("reason", "Reason", r => r.Reason ?? "-", r => r.Reason ?? string.Empty, false, 2f),
             new("staffVoidRate", "Staff Void Rate", r => Percent(r.StaffVoidRate), r => r.StaffVoidRate, true, 1f)
         ],

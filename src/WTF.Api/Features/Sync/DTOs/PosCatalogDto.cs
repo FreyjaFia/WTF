@@ -1,6 +1,7 @@
 using WTF.Api.Features.Catalog.DTOs;
 using WTF.Api.Features.Customers.DTOs;
 using WTF.Api.Features.Products.DTOs;
+using WTF.Api.Features.Refunds.DTOs;
 
 namespace WTF.Api.Features.Sync.DTOs;
 
@@ -11,5 +12,6 @@ public record PosCatalogDto(
     DateTime SyncedAt,
     CatalogLookupsDto? Lookups = null,
     bool SeniorPwdEnabled = false,
-    bool VatRegistered = false
+    bool VatRegistered = false,
+    List<RefundReasonDto>? RefundReasons = null
 );

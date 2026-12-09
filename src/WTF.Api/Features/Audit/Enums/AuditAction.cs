@@ -97,5 +97,9 @@ public enum AuditAction
     BranchReopened,
     BranchMainChanged,
     BranchScopeChanged,
-    StockTransferred
+    StockTransferred,
+    RefundReasonCreated,
+    RefundReasonUpdated,
+    RefundReasonDeactivated,
+    RefundReasonRestored
 }

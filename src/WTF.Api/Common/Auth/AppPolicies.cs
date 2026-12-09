@@ -50,6 +50,8 @@ public static class AppPolicies
     public const string DashboardRead = "DashboardRead";
     public const string ReportsRead = "ReportsRead";
     public const string ReportsGenerate = "ReportsGenerate";
+    public const string RefundReasonsRead = "RefundReasonsRead";
+    public const string RefundReasonsManage = "RefundReasonsManage";
     public const string SeniorPwdApply = "SeniorPwdApply";
     public const string KitchenRead = "KitchenRead";
     public const string KitchenUpdate = "KitchenUpdate";

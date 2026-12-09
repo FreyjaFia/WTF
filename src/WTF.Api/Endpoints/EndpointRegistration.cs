@@ -26,6 +26,7 @@ public static class EndpointRegistration
             .MapPromotions()
             .MapItems()
             .MapStockWaste()
+            .MapRefundReasons()
             .MapExpenses()
             .MapBranches()
             .MapStockCounts()
