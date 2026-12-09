@@ -3,6 +3,7 @@ using WTF.Api.Common.Auth;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.Branches;
 using WTF.Api.Features.Branches.Enums;
+using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.Enums;
 using WTF.Api.Features.Users.Enums;
 using WTF.Domain.Entities;
@@ -75,6 +76,29 @@ public class BranchHandlerDatabaseTests
         branch.IsActive.ShouldBeTrue();
         branch.IsMain.ShouldBeFalse();
         (await db.UserBranches.CountAsync(u => u.BranchId == id)).ShouldBe(0);
+    }
+
+    [SqlFact]
+    public async Task GetOrderById_OpensAnOrderFromAnotherAllowedBranch_ButNotFromOneThePersonCannotUse()
+    {
+        var shop = await OpenShopAsync();
+        await using var _ = shop.Database;
+        var cebu = await AddBranchAsync(shop, "Cebu", "CEB");
+        var davao = await AddBranchAsync(shop, "Davao", "DVO");
+        var orderId = Guid.NewGuid();
+        await using (var db = shop.Database.CreateContext(new FixedTenant(Tenant)))
+        {
+            db.Orders.Add(new Order { Id = orderId, TenantId = Tenant, BranchId = cebu, StatusId = (int)OrderStatusEnum.Completed, CreatedAt = DateTime.UtcNow, CreatedBy = shop.OwnerId });
+            await db.SaveChangesAsync();
+        }
+
+        await using var inMain = shop.Database.CreateContext(new FixedTenant(Tenant), Limited([shop.Main, cebu]));
+        var opened = await new GetOrderByIdHandler(inMain, TestFakes.Features).Handle(new GetOrderByIdQuery(orderId), CancellationToken.None);
+        opened.ShouldNotBeNull();
+        opened.Id.ShouldBe(orderId);
+
+        await using var withoutCebu = shop.Database.CreateContext(new FixedTenant(Tenant), Limited([shop.Main, davao]));
+        (await new GetOrderByIdHandler(withoutCebu, TestFakes.Features).Handle(new GetOrderByIdQuery(orderId), CancellationToken.None)).ShouldBeNull();
     }
 
     [SqlFact]

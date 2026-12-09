@@ -1,11 +1,14 @@
 import { Page } from '@playwright/test';
 import { Api } from '@api/index';
+import { ApiClient } from '@api/client';
+import { branchCode, inBranch } from '@api/branch-scope';
 import { OrdersExtraApi } from '@api/orders-extra';
 import { expect, test } from '@fixtures/index';
 import { ROUTES } from '@data/routes';
 import { KitchenPage } from '@pages/kitchen.page';
 import { NotificationBell } from '@pages/notification-bell.page';
 import { VIEWPORTS } from '@utils/layout';
+import { unique } from '@utils/unique';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -185,4 +188,43 @@ test.describe('every kind of bell row opens its own page with its own record @no
       });
     });
   }
+});
+
+test.describe('a bell row opens an order sold in another branch @notifications @bell', () => {
+  test('the order details open while the person works in the main branch', async ({ api, signIn }) => {
+    const branch = await api.branches.create(branchCode(), unique('Makati Ayala'));
+    try {
+      const drink = await api.products.create({ price: 140 });
+      const created = await api.client.call('owner', 'POST', 'orders', {
+        headers: inBranch(branch.id),
+        body: api.orders.body({ items: [{ productId: drink.id, quantity: 1 }] }),
+      });
+      const order = await ApiClient.parse<{ id: string; orderNumber: number }>(created, 'create order in another branch');
+      const row = {
+        id: '00000000-0000-0000-0000-0000000002a0',
+        kind: 'OrderCreated',
+        severity: 'Info',
+        title: 'New order created in another branch',
+        body: `Order #${order.orderNumber}`,
+        path: `/orders/details/${order.id}`,
+        subjectId: order.id,
+        createdAt: new Date().toISOString(),
+        isRead: false,
+        reminderCount: 0,
+      };
+
+      const page = await signIn('owner', { landing: true });
+      await page.route(/\/api\/notifications\?(?:.*&)?pageSize=10(?:&.*)?$/, (route) =>
+        route.fulfill({ json: { items: [row], totalCount: 1, unreadCount: 1, unreadByKind: {} } }),
+      );
+      const bell = new NotificationBell(page);
+      await bell.open();
+      await bell.panel.locator('[data-bell-item]').filter({ hasText: row.title }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/orders/details/${order.id}`));
+      await expect(page.getByText(drink.name).first()).toBeVisible();
+      await expect(page.getByText('Order not found')).toHaveCount(0);
+    } finally {
+      await api.branches.closeQuietly(branch.id);
+    }
+  });
 });
