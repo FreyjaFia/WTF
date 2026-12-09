@@ -56,6 +56,7 @@ import {
   ModalStackService,
   OfflineOrderService,
   OrderService,
+  VoidRequestService,
   PlanStore,
   ProductService,
   PromotionService,
@@ -100,7 +101,10 @@ import {
   PromotionListItemDto,
   PromotionTypeEnum,
   UpdateOrderCommand,
+  VoidApprovalError,
   VoidOrderRequest,
+  VoidRequestDto,
+  VoidRequestStatus,
   formatSubCategoryName,
   SYSTEM_CATALOG_IDS,
 } from '@shared/models';
@@ -171,6 +175,7 @@ export class OrderEditor implements OnInit, OnDestroy {
   private readonly productService = inject(ProductService);
   private readonly promotionService = inject(PromotionService);
   private readonly orderService = inject(OrderService);
+  private readonly voidRequestService = inject(VoidRequestService);
   private readonly customerService = inject(CustomerService);
   private readonly authService = inject(AuthService);
   private readonly planStore = inject(PlanStore);
@@ -198,6 +203,9 @@ export class OrderEditor implements OnInit, OnDestroy {
 
   // Cancel order
   protected readonly showCancelOrderModal = signal(false);
+  protected readonly approvalRequired = signal(false);
+  protected readonly approvalError = signal<string | null>(null);
+  protected readonly isCancellingRequest = signal(false);
   protected readonly isOverrideMode = signal(false);
   protected readonly showOverrideModal = signal(false);
   protected readonly overrideReason = signal('');
@@ -282,6 +290,10 @@ export class OrderEditor implements OnInit, OnDestroy {
   protected readonly offlineOrderStatus = signal<OrderStatusEnum | null>(null);
   protected readonly showDiscardOrderModal = signal(false);
   protected readonly currentOrder = signal<OrderDto | null>(null);
+  protected readonly pendingVoidRequest = computed(() => {
+    const request = this.currentOrder()?.openVoidRequest;
+    return request && request.status === VoidRequestStatus.Open ? request : null;
+  });
 
   protected offlineLocalId: string | null = null;
 
@@ -2128,6 +2140,8 @@ export class OrderEditor implements OnInit, OnDestroy {
       return;
     }
 
+    this.approvalRequired.set(false);
+    this.approvalError.set(null);
     this.showCancelOrderModal.set(true);
     this.cancelOrderModalStackId = this.modalStack.push(() => this.dismissCancelOrder());
   }
@@ -2147,6 +2161,7 @@ export class OrderEditor implements OnInit, OnDestroy {
       return;
     }
 
+    this.approvalError.set(null);
     this.isCancellingOrder.set(true);
 
     this.orderService.voidOrder(order.id, request).subscribe({
@@ -2166,7 +2181,45 @@ export class OrderEditor implements OnInit, OnDestroy {
       },
       error: (err: Error) => {
         this.isCancellingOrder.set(false);
+        if (err instanceof VoidApprovalError) {
+          if (err.code === 'approval_required') {
+            this.approvalRequired.set(true);
+            this.alertService.error(err.message);
+          } else {
+            this.approvalError.set(err.message);
+          }
+
+          return;
+        }
+
         this.alertService.error(err.message || this.alertService.getUpdateErrorMessage('order'));
+      },
+    });
+  }
+
+  protected voidRequestSent(request: VoidRequestDto): void {
+    this.showCancelOrderModal.set(false);
+    this.removeStackId('cancelOrder');
+    this.currentOrder.update((current) => (current ? { ...current, openVoidRequest: request } : current));
+    this.alertService.success('Request sent. A manager will see it under Needs attention.');
+  }
+
+  protected cancelVoidRequest(): void {
+    const pending = this.pendingVoidRequest();
+    if (!pending || this.isCancellingRequest()) {
+      return;
+    }
+
+    this.isCancellingRequest.set(true);
+    this.voidRequestService.cancel(pending.id).subscribe({
+      next: () => {
+        this.isCancellingRequest.set(false);
+        this.currentOrder.update((current) => (current ? { ...current, openVoidRequest: null } : current));
+        this.alertService.success('Request cancelled.');
+      },
+      error: (err: Error) => {
+        this.isCancellingRequest.set(false);
+        this.alertService.error(err.message);
       },
     });
   }

@@ -8,6 +8,7 @@ import { announceLocalDataWiped } from './local-data-events';
 import { NeedsAttentionService } from './needs-attention.service';
 import { OrderService } from './order.service';
 import { UnsyncedOrderService } from './unsynced-order.service';
+import { VoidRequestService } from './void-request.service';
 
 describe('NeedsAttentionService', () => {
   let online: ReturnType<typeof signal<boolean>>;
@@ -15,12 +16,16 @@ describe('NeedsAttentionService', () => {
   let getUnsyncedOrders: ReturnType<typeof vi.fn>;
   let canWrite: boolean;
   let canOverride: boolean;
+  let canApprove: boolean;
+  let getCount: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     online = signal(true);
     canWrite = true;
     canOverride = true;
+    canApprove = true;
+    getCount = vi.fn(() => of(5));
     getOrdersPaged = vi.fn((query: { status: number }) => of({ totalCount: query.status === 5 ? 2 : 3 }));
     getUnsyncedOrders = vi.fn(() => of({ totalCount: 4 }));
     TestBed.configureTestingModule({
@@ -32,10 +37,12 @@ describe('NeedsAttentionService', () => {
             isAuthenticated: () => true,
             canWriteOrders: () => canWrite,
             canOverrideOrders: () => canOverride,
+            canApproveVoids: () => canApprove,
           },
         },
         { provide: OrderService, useValue: { getOrdersPaged } },
         { provide: UnsyncedOrderService, useValue: { getUnsyncedOrders } },
+        { provide: VoidRequestService, useValue: { getCount } },
       ],
     });
   });
@@ -44,12 +51,13 @@ describe('NeedsAttentionService', () => {
     vi.useRealTimers();
   });
 
-  it('adds up what is waiting, for someone who can answer all three kinds', () => {
+  it('adds up what is waiting, for someone who can answer all four kinds', () => {
     const service = TestBed.inject(NeedsAttentionService);
 
     service.refresh();
 
-    expect(service.total()).toBe(service.awaiting() + service.held() + service.unsynced());
+    expect(service.voidRequests()).toBe(5);
+    expect(service.total()).toBe(service.awaiting() + service.held() + service.unsynced() + service.voidRequests());
     expect(service.unsynced()).toBe(4);
     expect(service.total()).toBeGreaterThan(4);
   });
@@ -64,6 +72,16 @@ describe('NeedsAttentionService', () => {
     expect(getOrdersPaged).toHaveBeenCalledTimes(1);
     expect(service.unsynced()).toBe(0);
     expect(service.held()).toBe(0);
+  });
+
+  it('counts void requests only for someone who can approve them', () => {
+    canApprove = false;
+    const service = TestBed.inject(NeedsAttentionService);
+
+    service.refresh();
+
+    expect(getCount).not.toHaveBeenCalled();
+    expect(service.voidRequests()).toBe(0);
   });
 
   it('does not ask while offline', () => {

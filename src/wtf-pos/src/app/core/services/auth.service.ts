@@ -552,6 +552,14 @@ export class AuthService {
     return this.can(Permissions.OrdersOverride);
   }
 
+  public canVoidOrdersDirectly(): boolean {
+    return this.can(Permissions.OrdersVoidDirect);
+  }
+
+  public canApproveVoids(): boolean {
+    return this.can(Permissions.OrdersVoidApprove);
+  }
+
   public canReadInventory(): boolean {
     return this.canReadItems() || this.canReadStockMovements();
   }

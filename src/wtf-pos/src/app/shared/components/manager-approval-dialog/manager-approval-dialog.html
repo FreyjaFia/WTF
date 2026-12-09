@@ -1,0 +1,74 @@
+<app-confirm-dialog
+  variant="warning"
+  icon="icon-lock"
+  heading="Manager approval"
+  [confirmLabel]="actionLabel()"
+  busyLabel="Checking..."
+  cancelLabel="Back"
+  [isBusy]="isBusy()"
+  (confirmed)="submit()"
+  (cancelled)="cancelled.emit()"
+>
+  A manager signs off on order
+  <span class="font-medium whitespace-nowrap text-gray-700">{{ orderNumberText() }}</span
+  >. They type their own name and password here; nothing is saved.
+
+  <form
+    dialogExtra
+    class="mt-4 space-y-3 text-left"
+    autocomplete="off"
+    [formGroup]="form"
+    data-testid="manager-approval-dialog"
+    (ngSubmit)="submit()"
+  >
+    <div>
+      <label
+        for="manager-username"
+        class="mb-1 block text-xs font-semibold tracking-wide text-gray-600 uppercase"
+      >
+        Manager name
+      </label>
+      <input
+        id="manager-username"
+        type="text"
+        class="input input-bordered w-full outline-transparent"
+        formControlName="username"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        data-testid="manager-username"
+        [attr.aria-invalid]="usernameError() ? 'true' : null"
+      />
+      @if (usernameError(); as message) {
+        <p class="mt-1 text-xs text-red-600" role="alert">{{ message }}</p>
+      }
+    </div>
+
+    <div>
+      <label
+        for="manager-password"
+        class="mb-1 block text-xs font-semibold tracking-wide text-gray-600 uppercase"
+      >
+        Manager password
+      </label>
+      <input
+        id="manager-password"
+        type="password"
+        class="input input-bordered w-full outline-transparent"
+        formControlName="password"
+        autocomplete="new-password"
+        data-testid="manager-password"
+        [attr.aria-invalid]="passwordError() ? 'true' : null"
+      />
+      @if (passwordError(); as message) {
+        <p class="mt-1 text-xs text-red-600" role="alert">{{ message }}</p>
+      }
+    </div>
+
+    @if (errorMessage(); as message) {
+      <p class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700" role="alert" data-testid="manager-error">
+        {{ message }}
+      </p>
+    }
+  </form>
+</app-confirm-dialog>

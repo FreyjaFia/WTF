@@ -203,6 +203,46 @@
             </div>
           </div>
         </div>
+
+        <div class="card rounded-xl bg-surface shadow-lg">
+          <div class="card-body space-y-3">
+            <h2 class="text-sm font-semibold tracking-wide text-gray-500 uppercase">Cancels and refunds</h2>
+            <div class="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+              <div>
+                <label for="brand-voidApprovalMode" class="text-sm font-medium text-gray-900">Manager approval</label>
+                <p class="text-xs text-gray-500">Who must ask a manager before cancelling or refunding. Owners, Admins and anyone allowed to void directly are never asked</p>
+              </div>
+              <select
+                id="brand-voidApprovalMode"
+                formControlName="voidApprovalMode"
+                class="select select-sm w-44 shrink-0 bg-surface"
+                data-testid="brand-voidApprovalMode"
+              >
+                <option [ngValue]="0">Off</option>
+                <option [ngValue]="1">Refunds</option>
+                <option [ngValue]="2">Refunds and cancels</option>
+              </select>
+            </div>
+            @if (form.controls.voidApprovalMode.value !== 0) {
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+                <div>
+                  <label for="brand-voidRequestExpiryMinutes" class="text-sm font-medium text-gray-900">Request expires after</label>
+                  <p class="text-xs text-gray-500">Minutes a request waits for a manager before it lapses. 720 is 12 hours</p>
+                </div>
+                <input
+                  id="brand-voidRequestExpiryMinutes"
+                  type="number"
+                  min="5"
+                  max="10080"
+                  step="5"
+                  formControlName="voidRequestExpiryMinutes"
+                  class="input input-sm w-24 shrink-0 bg-surface text-right"
+                  data-testid="brand-voidRequestExpiryMinutes"
+                />
+              </div>
+            }
+          </div>
+        </div>
       </div>
 
       <div

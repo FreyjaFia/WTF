@@ -5,6 +5,7 @@ import { ConnectivityService } from '@core/services/connectivity.service';
 import { localDataWiped$ } from '@core/services/local-data-events';
 import { OrderService } from '@core/services/order.service';
 import { UnsyncedOrderService } from '@core/services/unsynced-order.service';
+import { VoidRequestService } from '@core/services/void-request.service';
 import { OrderStatusEnum, UnsyncedOrderStatusEnum } from '@shared/models';
 
 const POLL_MS = 60_000;
@@ -15,15 +16,18 @@ export class NeedsAttentionService implements OnDestroy {
   private readonly connectivity = inject(ConnectivityService);
   private readonly orderService = inject(OrderService);
   private readonly unsyncedService = inject(UnsyncedOrderService);
+  private readonly voidRequestService = inject(VoidRequestService);
 
   private readonly _awaiting = signal(0);
   private readonly _held = signal(0);
   private readonly _unsynced = signal(0);
+  private readonly _voidRequests = signal(0);
 
   public readonly awaiting = this._awaiting.asReadonly();
   public readonly held = this._held.asReadonly();
   public readonly unsynced = this._unsynced.asReadonly();
-  public readonly total = computed(() => this._awaiting() + this._held() + this._unsynced());
+  public readonly voidRequests = this._voidRequests.asReadonly();
+  public readonly total = computed(() => this._awaiting() + this._held() + this._unsynced() + this._voidRequests());
 
   private usage = 0;
   private wasOnline = false;
@@ -35,6 +39,7 @@ export class NeedsAttentionService implements OnDestroy {
       this._awaiting.set(0);
       this._held.set(0);
       this._unsynced.set(0);
+      this._voidRequests.set(0);
     });
 
     // What a person may act on is known a moment after sign-in, and the connection comes and goes: ask again at both.
@@ -42,10 +47,11 @@ export class NeedsAttentionService implements OnDestroy {
       const online = this.connectivity.isOnline();
       const mayWrite = this.auth.canWriteOrders();
       const mayOverride = this.auth.canOverrideOrders();
+      const mayApprove = this.auth.canApproveVoids();
       const reconnected = online && !this.wasOnline;
       this.wasOnline = online;
 
-      if (this.usage > 0 && (mayWrite || mayOverride || reconnected)) {
+      if (this.usage > 0 && (mayWrite || mayOverride || mayApprove || reconnected)) {
         untracked(() => this.refresh());
       }
     });
@@ -83,6 +89,10 @@ export class NeedsAttentionService implements OnDestroy {
       this.orderService
         .getOrdersPaged({ status: OrderStatusEnum.PendingApproval, page: 1, pageSize: 1 })
         .subscribe({ next: (r) => this._awaiting.set(r.totalCount), error: () => undefined });
+    }
+
+    if (this.auth.canApproveVoids()) {
+      this.voidRequestService.getCount().subscribe({ next: (count) => this._voidRequests.set(count), error: () => undefined });
     }
 
     if (this.auth.canOverrideOrders()) {

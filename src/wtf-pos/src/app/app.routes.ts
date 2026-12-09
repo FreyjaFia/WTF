@@ -65,6 +65,7 @@ import { AlertsComponent } from '@features/notifications/alerts/alerts';
 import { NotificationsComponent } from '@features/notifications/notifications';
 import { AwaitingApproval } from '@features/orders/awaiting-approval/awaiting-approval';
 import { HeldOrders } from '@features/orders/held-orders/held-orders';
+import { VoidRequests } from '@features/orders/void-requests/void-requests';
 import { NeedsAttention } from '@features/orders/needs-attention/needs-attention';
 import { KitchenBoardComponent } from '@features/kitchen/kitchen-board';
 import { OrderDetails } from '@features/orders/order-details/order-details';
@@ -181,6 +182,12 @@ export const routes: Routes = [
                 component: HeldOrders,
                 canActivate: [roleGuard],
                 data: { permission: Permissions.OrdersOverride },
+              },
+              {
+                path: 'void-requests',
+                component: VoidRequests,
+                canActivate: [roleGuard],
+                data: { permission: Permissions.OrdersWrite },
               },
             ],
           },

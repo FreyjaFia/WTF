@@ -8,7 +8,7 @@ import { AppRoutes } from '@shared/constants/app-routes';
 import { BrandDto } from '@shared/models/subscription.models';
 
 type BrandField = {
-  name: Exclude<keyof BrandDto, 'logoUrl' | 'seniorPwdEnabled' | 'vatRegistered' | 'kitchenBoardEnabled' | 'kitchenAlertsEnabled' | 'kitchenPushChanges' | 'kitchenTargetMinutes'>;
+  name: Exclude<keyof BrandDto, 'logoUrl' | 'seniorPwdEnabled' | 'vatRegistered' | 'kitchenBoardEnabled' | 'kitchenAlertsEnabled' | 'kitchenPushChanges' | 'kitchenTargetMinutes' | 'voidApprovalMode' | 'voidRequestExpiryMinutes'>;
   label: string;
   placeholder: string;
 };
@@ -60,6 +60,8 @@ export class BrandPageComponent implements OnInit {
     kitchenAlertsEnabled: [true],
     kitchenPushChanges: [false],
     kitchenTargetMinutes: [10, [Validators.required, Validators.min(1), Validators.max(120)]],
+    voidApprovalMode: [0],
+    voidRequestExpiryMinutes: [720, [Validators.required, Validators.min(5), Validators.max(10080)]],
   });
 
   protected readonly logoUrl = signal<string | null>(null);
@@ -141,6 +143,8 @@ export class BrandPageComponent implements OnInit {
       kitchenAlertsEnabled: value.kitchenAlertsEnabled,
       kitchenPushChanges: value.kitchenPushChanges,
       kitchenTargetMinutes: value.kitchenTargetMinutes,
+      voidApprovalMode: Number(value.voidApprovalMode),
+      voidRequestExpiryMinutes: value.voidRequestExpiryMinutes,
     };
 
     this.isSaving.set(true);
@@ -177,6 +181,8 @@ export class BrandPageComponent implements OnInit {
       kitchenAlertsEnabled: brand.kitchenAlertsEnabled ?? true,
       kitchenPushChanges: brand.kitchenPushChanges ?? false,
       kitchenTargetMinutes: brand.kitchenTargetMinutes ?? 10,
+      voidApprovalMode: brand.voidApprovalMode ?? 0,
+      voidRequestExpiryMinutes: brand.voidRequestExpiryMinutes ?? 720,
     };
   }
 

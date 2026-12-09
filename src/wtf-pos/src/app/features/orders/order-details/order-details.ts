@@ -14,6 +14,7 @@ import {
   InventoryService,
   KitchenService,
   OrderService,
+  VoidRequestService,
   PromotionService,
   SignalRService,
 } from '@core/services';
@@ -47,7 +48,10 @@ import {
   PaymentMethodEnum,
   PromotionTypeEnum,
   SYSTEM_CATALOG_IDS,
+  VoidApprovalError,
   VoidOrderRequest,
+  VoidRequestDto,
+  VoidRequestStatus,
 } from '@shared/models';
 import {
   addOnsTotal,
@@ -65,6 +69,7 @@ import {
   lineNetTotal,
   subtractMoney,
 } from '@shared/calculations';
+import { currentUserId } from '@core/services/tenant-context';
 import { AppRoutes } from '@shared/constants/app-routes';
 import { AddOnLabelsPipe } from '@shared/pipes';
 
@@ -101,6 +106,7 @@ export class OrderDetails implements OnInit {
   private readonly kitchenService = inject(KitchenService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly branchService = inject(BranchService);
+  private readonly voidRequestService = inject(VoidRequestService);
 
   protected readonly showChat = signal(false);
   /** Messages from the customer that no staff member has read yet, for the badge on the Chat button. */
@@ -117,6 +123,9 @@ export class OrderDetails implements OnInit {
   protected readonly isDownloadingReceipt = signal(false);
   protected readonly isRefunding = signal(false);
   protected readonly showRefundModal = signal(false);
+  protected readonly approvalRequired = signal(false);
+  protected readonly approvalError = signal<string | null>(null);
+  protected readonly isCancellingRequest = signal(false);
   protected readonly defaultNotReturnedLineIds = signal<string[]>([]);
   protected readonly stockMovements = signal<OrderStockMovementDto[]>([]);
 
@@ -201,6 +210,12 @@ export class OrderDetails implements OnInit {
   protected readonly canRefund = computed(
     () => this.order()?.status === OrderStatusEnum.Completed && this.authService.canWriteOrders(),
   );
+  protected readonly pendingVoidRequest = computed(() => {
+    const request = this.order()?.openVoidRequest;
+    return request && request.status === VoidRequestStatus.Open ? request : null;
+  });
+  protected readonly currentUserId = currentUserId();
+  protected readonly canReviewVoidRequest = computed(() => this.authService.canApproveVoids());
   protected readonly canOverride = computed(
     () => this.canRefund() && this.authService.canOverrideOrders(),
   );
@@ -373,12 +388,47 @@ export class OrderDetails implements OnInit {
       return;
     }
 
+    this.approvalRequired.set(false);
+    this.approvalError.set(null);
     this.defaultNotReturnedLineIds.set([...this.defaultNotReturnedLines()]);
     this.showRefundModal.set(true);
   }
 
   protected dismissRefundModal(): void {
     this.showRefundModal.set(false);
+  }
+
+  protected voidRequestSent(request: VoidRequestDto): void {
+    this.showRefundModal.set(false);
+    this.order.update((current) => (current ? { ...current, openVoidRequest: request } : current));
+    this.alertService.success('Request sent. A manager will see it under Needs attention.');
+  }
+
+  protected cancelVoidRequest(): void {
+    const pending = this.pendingVoidRequest();
+    if (!pending || this.isCancellingRequest()) {
+      return;
+    }
+
+    this.isCancellingRequest.set(true);
+    this.voidRequestService.cancel(pending.id).subscribe({
+      next: () => {
+        this.isCancellingRequest.set(false);
+        this.order.update((current) => (current ? { ...current, openVoidRequest: null } : current));
+        this.alertService.success('Request cancelled.');
+      },
+      error: (err: Error) => {
+        this.isCancellingRequest.set(false);
+        this.alertService.error(err.message);
+      },
+    });
+  }
+
+  protected reviewVoidRequest(): void {
+    const pending = this.pendingVoidRequest();
+    if (pending) {
+      void this.router.navigate([AppRoutes.OrdersVoidRequests], { queryParams: { request: pending.id } });
+    }
   }
 
   protected toggleStockMovements(): void {
@@ -391,6 +441,7 @@ export class OrderDetails implements OnInit {
       return;
     }
 
+    this.approvalError.set(null);
     this.isRefunding.set(true);
     this.orderService.voidOrder(current.id, request).subscribe({
       next: (updated) => {
@@ -402,9 +453,24 @@ export class OrderDetails implements OnInit {
       },
       error: (err: Error) => {
         this.isRefunding.set(false);
+        if (err instanceof VoidApprovalError) {
+          this.showApprovalProblem(err);
+          return;
+        }
+
         this.alertService.error(err.message || this.alertService.getUpdateErrorMessage('order'));
       },
     });
+  }
+
+  private showApprovalProblem(err: VoidApprovalError): void {
+    if (err.code === 'approval_required') {
+      this.approvalRequired.set(true);
+      this.alertService.error(err.message);
+      return;
+    }
+
+    this.approvalError.set(err.message);
   }
 
   protected getStatusVariant(status?: OrderStatusEnum | null): BadgeVariant {

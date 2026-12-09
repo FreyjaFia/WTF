@@ -19,6 +19,7 @@ import {
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { extractHttpErrorMessage } from './http-error-message';
+import { VoidApprovalErrors } from './void-approval-errors';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
@@ -312,6 +313,7 @@ export class OrderService {
       reasonId: request.reasonId ?? null,
       note: request.note ?? null,
       notReturnedLineIds: request.notReturnedLineIds ?? [],
+      ...(request.approval ? { approval: request.approval } : {}),
     };
 
     return this.http
@@ -319,6 +321,11 @@ export class OrderService {
       .pipe(
         catchError((error: HttpErrorResponse) => {
           console.error('Error voiding order:', error);
+          const approvalError = VoidApprovalErrors.from(error);
+          if (approvalError) {
+            return throwError(() => approvalError);
+          }
+
           return throwError(
             () =>
               new Error(

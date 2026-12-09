@@ -85,6 +85,7 @@ describe('system role permissions vs the API policies (golden)', () => {
     WasteReasonsRead: ['Owner', 'Admin', 'AdminViewer', 'StockManager', 'Cashier'],
     RefundReasonsRead: ['Owner', 'Admin', 'AdminViewer', 'Cashier'],
     RefundReasonsManage: ['Owner', 'Admin'],
+    OrdersVoidApprove: ['Owner', 'Admin'],
   };
 
   it('has an expectation for every policy in the shared map', () => {
@@ -98,6 +99,15 @@ describe('system role permissions vs the API policies (golden)', () => {
         const allowed = keys.some((key) => held.includes(key));
         expect(allowed, `${policy} for ${role}`).toBe(expectedByPolicy[policy].includes(role));
       }
+    }
+  });
+
+  it('gives only Owner and Admin the keys to cancel and refund without asking and to approve', () => {
+    for (const role of Object.values(AppRoles)) {
+      const held = SystemRolePermissions[role] as readonly string[];
+      const trusted = role === AppRoles.Owner || role === AppRoles.Admin;
+      expect(held.includes('orders.void.direct'), `direct for ${role}`).toBe(trusted);
+      expect(held.includes('orders.void.approve'), `approve for ${role}`).toBe(trusted);
     }
   });
 

@@ -1,6 +1,6 @@
 import { ServiceErrorMessages, HttpErrorMessages } from '@core/messages';
 import { environment } from '@environments/environment.development';
-import { OrderStatusEnum } from '@shared/models';
+import { OrderStatusEnum, VoidApprovalError } from '@shared/models';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capture, failNetwork, failWith, setupHttpService } from '../../testing/service-testing';
 import { OrderService } from './order.service';
@@ -386,5 +386,52 @@ describe('OrderService', () => {
       expect(sync.error).toBe(msgs.SyncOrdersFailed);
       expect(override.error).toBe(msgs.OverrideOrderFailed);
     });
+  });
+});
+
+describe('OrderService void approval', () => {
+  const base = `${environment.apiUrl}/orders`;
+
+  it('sends the manager credentials only when there are some', () => {
+    const { service, http } = setupHttpService(OrderService);
+    service.voidOrder('4', { reasonId: 7, approval: { username: 'mia', password: 'pw' } }).subscribe();
+
+    const req = http.expectOne(`${base}/4/void`);
+    expect(req.request.body).toEqual({
+      reasonId: 7,
+      note: null,
+      notReturnedLineIds: [],
+      approval: { username: 'mia', password: 'pw' },
+    });
+    req.flush({});
+  });
+
+  it.each([
+    [403, { code: 'approval_required', message: 'A manager needs to approve this first.' }, 'approval_required', null],
+    [400, { code: 'approval_invalid', message: 'The manager name or password is wrong, or they cannot approve this.' }, 'approval_invalid', null],
+    [429, { code: 'locked', retryAfterSeconds: 540 }, 'locked', 540],
+  ])('reports a %i answer with code %s as an approval error', (status, body, code, retry) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { service, http } = setupHttpService(OrderService);
+    let error: unknown;
+    service.voidOrder('1').subscribe({ error: (err: unknown) => (error = err) });
+
+    failWith(http.expectOne(`${base}/1/void`), status, body);
+
+    expect(error).toBeInstanceOf(VoidApprovalError);
+    expect((error as VoidApprovalError).code).toBe(code);
+    expect((error as VoidApprovalError).retryAfterSeconds).toBe(retry);
+    expect((error as VoidApprovalError).message.length).toBeGreaterThan(0);
+  });
+
+  it('keeps other failures as plain errors', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { service, http } = setupHttpService(OrderService);
+    let error: unknown;
+    service.voidOrder('1').subscribe({ error: (err: unknown) => (error = err) });
+
+    failWith(http.expectOne(`${base}/1/void`), 400, { message: 'Already voided' });
+
+    expect(error).not.toBeInstanceOf(VoidApprovalError);
   });
 });

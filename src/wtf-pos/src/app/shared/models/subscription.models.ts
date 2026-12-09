@@ -101,6 +101,8 @@ export interface BrandDto {
   kitchenAlertsEnabled?: boolean;
   kitchenPushChanges?: boolean;
   kitchenTargetMinutes?: number;
+  voidApprovalMode?: number;
+  voidRequestExpiryMinutes?: number;
 }
 
 export interface PublicBrandDto {

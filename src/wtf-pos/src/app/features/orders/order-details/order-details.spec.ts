@@ -11,15 +11,35 @@ import {
   ConversationService,
   InventoryService,
   OrderService,
+  VoidRequestService,
   PromotionService,
   RefundReasonService,
   SignalRService,
 } from '@core/services';
 import { AppRoutes } from '@shared/constants/app-routes';
-import { CartBundleItemDto, CartItemDto, DiscountedProductPromotionDto, KitchenStateEnum, OrderDto, OrderItemDto, FulfillmentTypeEnum, OrderSourceEnum, OrderStatusEnum, PaymentMethodEnum, PromotionTypeEnum, SeniorPwdTypeEnum } from '@shared/models';
+import { CartBundleItemDto, CartItemDto, DiscountedProductPromotionDto, KitchenStateEnum, OrderDto, OrderItemDto, FulfillmentTypeEnum, OrderSourceEnum, OrderStatusEnum, PaymentMethodEnum, PromotionTypeEnum, SeniorPwdTypeEnum, VoidApprovalError, VoidRequestDto } from '@shared/models';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderDetails } from './order-details';
+
+function openRequest(overrides: Partial<VoidRequestDto> = {}): VoidRequestDto {
+  return {
+    id: 'r1',
+    orderId: 'o1',
+    orderNumber: 231,
+    branchId: 'b1',
+    kind: 2,
+    reasonName: 'Wrong order made',
+    notReturnedLineIds: [],
+    orderTotal: 100,
+    status: 0,
+    requestedBy: 'u1',
+    requestedByName: 'Ana Reyes',
+    requestedAt: '2026-12-09T02:00:00Z',
+    expiresAt: '2026-12-09T14:00:00Z',
+    ...overrides,
+  };
+}
 
 interface Internals {
   order: { (): OrderDto | null; set: (o: OrderDto | null) => void };
@@ -28,6 +48,10 @@ interface Internals {
   isDownloadingReceipt: () => boolean;
   isRefunding: () => boolean;
   showRefundModal: () => boolean;
+  approvalRequired: () => boolean;
+  approvalError: () => string | null;
+  cancelVoidRequest: () => void;
+  voidRequestSent: (request: VoidRequestDto) => void;
   defaultNotReturnedLineIds: () => string[];
   itemCount: () => number;
   canRefund: () => boolean;
@@ -55,7 +79,7 @@ interface Internals {
   openOverrideEditor: () => void;
   openRefundModal: () => void;
   dismissRefundModal: () => void;
-  confirmRefund: (request: { reasonId?: number | null; note?: string | null; notReturnedLineIds?: string[] }) => void;
+  confirmRefund: (request: { reasonId?: number | null; note?: string | null; notReturnedLineIds?: string[]; approval?: { username: string; password: string } }) => void;
   getStatusVariant: (s?: OrderStatusEnum | null) => string;
   getStatusLabel: (s?: OrderStatusEnum | null) => string;
   getPaymentMethodLabel: (m?: PaymentMethodEnum | null) => string;
@@ -115,7 +139,9 @@ describe('OrderDetails', () => {
     bundlePromotions: ReturnType<typeof signal<unknown[]>>;
     getAddOnsForProduct: ReturnType<typeof vi.fn>;
     refundReasons: ReturnType<typeof signal<unknown[]>>;
+    shopSettings: ReturnType<typeof signal<{ seniorPwdEnabled: boolean; vatRegistered: boolean; voidApprovalMode: number }>>;
   };
+  let voidRequests: { cancel: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> };
   let promotions: { getActiveDiscountedProductPromotions: ReturnType<typeof vi.fn> };
   let paramId: string | null;
   let canReadStock: boolean;
@@ -173,7 +199,9 @@ describe('OrderDetails', () => {
       bundlePromotions: signal<unknown[]>([]),
       getAddOnsForProduct: vi.fn().mockReturnValue([]),
       refundReasons: signal<unknown[]>([]),
+      shopSettings: signal({ seniorPwdEnabled: false, vatRegistered: false, voidApprovalMode: 0 }),
     };
+    voidRequests = { cancel: vi.fn(), create: vi.fn() };
     promotions = { getActiveDiscountedProductPromotions: vi.fn().mockReturnValue(of([])) };
     queryParams$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     unreadByOrder = {};
@@ -219,6 +247,8 @@ describe('OrderDetails', () => {
           provide: AuthService,
           useValue: {
             canOverrideOrders: canOverride,
+            canVoidOrdersDirectly: () => false,
+            canApproveVoids: () => false,
             canWriteOrders: () => canWrite,
             canUpdateKitchen: () => true,
             canReadChat: () => true, canWriteChat: () => true,
@@ -226,6 +256,7 @@ describe('OrderDetails', () => {
           },
         },
         { provide: CatalogCacheService, useValue: catalog },
+        { provide: VoidRequestService, useValue: voidRequests },
         { provide: RefundReasonService, useValue: { getReasons: () => of(REFUND_REASONS) } },
         { provide: ConnectivityService, useValue: { isOnline: signal(true).asReadonly() } },
         { provide: InventoryService, useValue: inventory },
@@ -818,6 +849,60 @@ describe('OrderDetails', () => {
       expect(t.showRefundModal()).toBe(false);
       expect(t.isRefunding()).toBe(false);
       expect(alert['success']).toHaveBeenCalledWith('Order has been refunded');
+    });
+
+    it('shows the waiting state with Cancel request while a request is open', async () => {
+      await create(makeOrder({ openVoidRequest: openRequest() }));
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="void-waiting"]')?.textContent).toContain('Waiting for manager approval');
+      expect(el.querySelector('[data-testid="void-cancel-request"]')).not.toBeNull();
+      expect(el.textContent).not.toContain('Refund Order');
+    });
+
+    it('cancels the open request and brings the refund button back', async () => {
+      await create(makeOrder({ openVoidRequest: openRequest() }));
+      voidRequests.cancel.mockReturnValue(of(openRequest({ status: 3 })));
+      t.cancelVoidRequest();
+      fixture.detectChanges();
+
+      expect(voidRequests.cancel).toHaveBeenCalledWith('r1');
+      expect(t.order()?.openVoidRequest).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Refund Order');
+    });
+
+    it('closes the dialog and shows the waiting state once a request is sent', async () => {
+      await create(makeOrder());
+      t.openRefundModal();
+      t.voidRequestSent(openRequest());
+      fixture.detectChanges();
+
+      expect(t.showRefundModal()).toBe(false);
+      expect(t.order()?.openVoidRequest?.id).toBe('r1');
+      expect(alert['success']).toHaveBeenCalled();
+    });
+
+    it('asks for a manager when the server says approval is required', async () => {
+      await create(makeOrder());
+      orderService.voidOrder.mockReturnValue(throwError(() => new VoidApprovalError('A manager needs to approve this first.', 'approval_required')));
+      t.openRefundModal();
+      t.confirmRefund({ reasonId: 1, note: null, notReturnedLineIds: [] });
+
+      expect(t.approvalRequired()).toBe(true);
+      expect(t.showRefundModal()).toBe(true);
+      expect(t.isRefunding()).toBe(false);
+    });
+
+    it('keeps the manager step open with the message when the credentials are wrong', async () => {
+      await create(makeOrder());
+      orderService.voidOrder.mockReturnValue(throwError(() => new VoidApprovalError('The manager name or password is wrong, or they cannot approve this.', 'approval_invalid')));
+      t.openRefundModal();
+      t.confirmRefund({ reasonId: 1, note: null, notReturnedLineIds: [], approval: { username: 'mia', password: 'x' } });
+
+      expect(t.approvalError()).toContain('wrong');
+      expect(t.showRefundModal()).toBe(true);
+      expect(alert['error']).not.toHaveBeenCalled();
     });
 
     it('offers made drinks as not returned and retail goods as returned by default', async () => {

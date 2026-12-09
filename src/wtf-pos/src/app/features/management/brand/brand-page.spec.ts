@@ -46,6 +46,28 @@ describe('BrandPageComponent', () => {
     expect(el.textContent).not.toContain('Currency');
   });
 
+  it('shows the approval switch, hides the expiry while it is off and saves both', () => {
+    const { fixture, service, el } = setup();
+    const mode = el.querySelector('[data-testid="brand-voidApprovalMode"]') as HTMLSelectElement;
+    expect(mode).toBeTruthy();
+    expect(el.querySelector('[data-testid="brand-voidRequestExpiryMinutes"]')).toBeNull();
+
+    mode.value = mode.options[1].value;
+    mode.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const expiry = el.querySelector('[data-testid="brand-voidRequestExpiryMinutes"]') as HTMLInputElement;
+    expect(expiry.value).toBe('720');
+    expiry.value = '240';
+    expiry.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (el.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+
+    expect(service.save).toHaveBeenCalledWith(
+      expect.objectContaining({ voidApprovalMode: 1, voidRequestExpiryMinutes: 240 }),
+    );
+  });
+
   it('uploads a logo and shows it, then removes it', () => {
     const { fixture, service, el } = setup();
     const input = el.querySelector('[data-testid="brand-logo-input"]') as HTMLInputElement;

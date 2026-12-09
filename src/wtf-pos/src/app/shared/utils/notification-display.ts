@@ -15,6 +15,8 @@ export function notificationIcon(kind: string): string {
     case NotificationKinds.OrderCreated:
     case NotificationKinds.OnlineOrder:
     case NotificationKinds.OrderStatus:
+    case NotificationKinds.VoidRequested:
+    case NotificationKinds.VoidDecided:
       return 'icon-cart';
     case NotificationKinds.OrderMessage:
       return 'icon-chat';

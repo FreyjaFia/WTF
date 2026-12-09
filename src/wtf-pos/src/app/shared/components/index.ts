@@ -11,6 +11,7 @@ export * from './bundle-items-selector/bundle-items-selector';
 export * from './cart-drawer/cart-drawer';
 export * from './chat/chat';
 export * from './confirm-dialog/confirm-dialog';
+export * from './manager-approval-dialog/manager-approval-dialog';
 export * from './connection-error/connection-error';
 export * from './customer-dropdown/customer-dropdown';
 export * from './dock/dock';

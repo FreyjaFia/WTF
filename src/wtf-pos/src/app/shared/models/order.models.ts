@@ -1,4 +1,5 @@
 import type { OrderRefundDto } from './refund.models';
+import type { VoidRequestDto } from './void-request.models';
 
 export enum OrderStatusEnum {
   All = 0,
@@ -164,6 +165,7 @@ export interface OrderDto {
   /** 0 new, 1 preparing, 2 ready, 3 served. Null when the kitchen board does not track this order. */
   kitchenStatus?: number | null;
   refund?: OrderRefundDto | null;
+  openVoidRequest?: VoidRequestDto | null;
 }
 
 export type HeldRejectStockOutcome = 'none' | 'waste';

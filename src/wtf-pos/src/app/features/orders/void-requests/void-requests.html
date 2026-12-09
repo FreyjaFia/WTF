@@ -1,0 +1,369 @@
+<div class="flex h-full flex-col pt-4 md:pt-0">
+  <div class="mb-4 flex shrink-0 flex-col gap-3 sm:mb-6">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex min-w-0 flex-col gap-1">
+        <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">Void requests</h1>
+        <p class="text-xs text-gray-500 sm:text-sm">
+          Cancels and refunds waiting for a manager. Approving runs it right away.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-3">
+      <div
+        class="mb-2 flex w-full min-w-0 items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 transition-colors focus-within:bg-surface focus-within:ring-2 focus-within:ring-gray-200 md:mb-0 md:max-w-104 md:flex-1"
+      >
+        <app-search-input
+          [value]="search()"
+          placeholder="Search order, person, reason"
+          ariaLabel="Search void requests"
+          (valueChange)="search.set($event)"
+        />
+      </div>
+
+      <div class="ml-auto flex items-center justify-end gap-2">
+        <app-filter-button [count]="activeFilterCount()" (pressed)="openFilters()" />
+        @if (!isAndroidPlatform) {
+          <button
+            type="button"
+            class="app-btn app-btn-ghost pointer-events-auto z-30 p-2"
+            [class.opacity-70]="isRefreshing()"
+            [disabled]="isRefreshing()"
+            aria-label="Refresh void requests"
+            (click)="refresh()"
+          >
+            <app-icon
+              name="icon-refresh"
+              [class]="isRefreshing() ? 'h-5 w-5 animate-spin text-gray-600' : 'h-5 w-5 text-gray-600 transition-colors hover:text-gray-900'"
+              [fill]="'currentColor'"
+            />
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (requests().length > 0) {
+      <div class="flex flex-wrap items-center gap-2" data-testid="void-summary">
+        <span class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+          {{ openCount() }} waiting &middot; PHP {{ openAmount() | number: '1.2-2' }}
+        </span>
+      </div>
+    }
+  </div>
+
+  <app-side-drawer
+    [isOpen]="isFiltersOpen()"
+    [title]="'Void Request Filters'"
+    [subtitle]="'Refine the requests'"
+    [showOnDesktop]="true"
+    (closed)="closeFilters()"
+  >
+    <div class="space-y-3">
+      <div class="rounded-xl border border-gray-200 bg-surface p-3">
+        <div class="mb-3 flex items-center justify-between">
+          <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">Status</p>
+          <button type="button" class="app-btn app-btn-secondary app-btn-xs" (click)="setStatus('open')">
+            Reset
+          </button>
+        </div>
+        <div class="space-y-2" role="radiogroup" aria-label="Status">
+          @for (option of statusOptions; track option.value) {
+            <label
+              class="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2 text-sm text-gray-700"
+            >
+              <span class="min-w-0 wrap-break-word">{{ option.label }}</span>
+              <input
+                type="radio"
+                name="void-status"
+                class="radio radio-sm shrink-0"
+                [attr.data-status]="option.value"
+                [checked]="statusFilter() === option.value"
+                (change)="setStatus(option.value)"
+              />
+            </label>
+          }
+        </div>
+      </div>
+
+      @if (requesters().length > 0) {
+        <div class="rounded-xl border border-gray-200 bg-surface p-3">
+          <div class="mb-3 flex items-center justify-between">
+            <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">Requested by</p>
+            <button type="button" class="app-btn app-btn-secondary app-btn-xs" (click)="setRequester('')">
+              Clear
+            </button>
+          </div>
+          <div class="space-y-2" role="radiogroup" aria-label="Requested by">
+            @for (requester of requesters(); track requester.id) {
+              <label
+                class="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2 text-sm text-gray-700"
+              >
+                <span class="min-w-0 wrap-break-word">{{ requester.name }}</span>
+                <input
+                  type="radio"
+                  name="void-requester"
+                  class="radio radio-sm shrink-0"
+                  [checked]="requesterId() === requester.id"
+                  (change)="setRequester(requester.id)"
+                />
+              </label>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </app-side-drawer>
+
+  @if (isLoading()) {
+    <div class="flex justify-center py-8">
+      <span class="loading loading-spinner loading-lg"></span>
+    </div>
+  }
+
+  @if (!isLoading()) {
+    <app-pull-to-refresh [refreshing]="isRefreshing()" (refreshTriggered)="refresh()">
+      <div>
+        @if (connectionFailed()) {
+          <app-connection-error />
+        } @else if (visibleRequests().length === 0) {
+          <div class="rounded-lg bg-surface p-8 text-center shadow-lg" data-testid="void-empty">
+            <div class="mb-3 flex justify-center">
+              <app-icon name="icon-check" [class]="'h-12 w-12 opacity-60'" />
+            </div>
+            <p class="text-lg font-semibold text-gray-700">No void requests</p>
+            <p class="text-sm text-gray-500">Nothing is waiting for a manager. Try adjusting your filters.</p>
+          </div>
+        }
+
+        @if (sortedRequests().length > 0) {
+          <div
+            class="sticky top-0 z-10 hidden grid-cols-12 items-start gap-4 border-b border-gray-100 bg-surface pt-3 pr-4 pb-5 pl-6 lg:grid"
+            data-testid="void-columns"
+          >
+            <app-sort-header class="col-span-2" label="Order" align="start" [active]="sortColumn() === 'order'" [direction]="sortDirection()" (sorted)="toggleSort('order')" />
+            <app-sort-header class="col-span-3" label="Reason" align="start" [active]="sortColumn() === 'reason'" [direction]="sortDirection()" (sorted)="toggleSort('reason')" />
+            <app-sort-header class="col-span-2" label="Requested by" align="start" [active]="sortColumn() === 'requester'" [direction]="sortDirection()" (sorted)="toggleSort('requester')" />
+            <app-sort-header class="col-span-3" label="Asked" align="center" [active]="sortColumn() === 'age'" [direction]="sortDirection()" (sorted)="toggleSort('age')" />
+            <app-sort-header class="col-span-2" label="Amount" align="end" [active]="sortColumn() === 'amount'" [direction]="sortDirection()" (sorted)="toggleSort('amount')" />
+          </div>
+        }
+
+        <ul class="space-y-2.5">
+          @for (request of pager.rows(); track request.id) {
+            <li
+              class="relative cursor-pointer overflow-hidden rounded-xl bg-surface shadow transition-shadow duration-200 ease-out hover:shadow-md"
+              [attr.data-testid]="'void-request-' + request.orderNumber"
+              [attr.data-status]="request.status"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="kindLabel(request) + ' request for order ' + request.orderNumber"
+              (click)="openRequest(request)"
+              (keydown.enter)="openRequest(request)"
+            >
+              <span class="absolute inset-y-0 left-0 w-1.5" [class]="isOpen(request) ? 'bg-amber-400' : 'bg-gray-300'" aria-hidden="true"></span>
+              <div class="space-y-2 p-3 pl-5 sm:p-4 sm:pl-6">
+                <div class="flex flex-wrap items-start justify-between gap-2 lg:grid lg:grid-cols-12 lg:items-start lg:gap-4">
+                  <div class="min-w-0 lg:col-span-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-semibold text-gray-900">{{ request.orderLabel || '#' + request.orderNumber }}</span>
+                      <app-badge [variant]="statusVariant(request)"><span data-testid="void-status">{{ isOpen(request) ? kindLabel(request) : statusLabel(request) }}</span></app-badge>
+                      @if (branchService.isMultiBranch() && branchService.isAllSelected() && request.branchName) {
+                        <app-badge variant="info" data-testid="void-branch">{{ request.branchName }}</app-badge>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="order-last w-full min-w-0 text-xs text-gray-600 lg:order-0 lg:col-span-3 lg:w-auto lg:text-sm lg:text-gray-700">
+                    <p class="font-medium wrap-break-word text-gray-800">{{ request.reasonName }}</p>
+                    @if (request.note) {
+                      <p class="wrap-break-word text-gray-500">{{ request.note }}</p>
+                    }
+                  </div>
+
+                  <p class="hidden text-sm text-gray-700 lg:col-span-2 lg:block">{{ request.requestedByName }}</p>
+                  <p class="hidden text-center text-sm text-gray-700 lg:col-span-3 lg:block">{{ request.requestedAt | date: 'd MMM, h:mm a' }}</p>
+                  <span class="text-base font-semibold whitespace-nowrap text-gray-950 lg:col-span-2 lg:text-right lg:text-lg">
+                    <span class="text-sm opacity-70 lg:text-base"
+                      ><app-icon name="icon-peso" [class]="'inline h-3 w-3 align-[-0.125em]'" [fill]="'currentColor'" /></span
+                    >{{ request.orderTotal | number: '1.2-2' }}
+                  </span>
+                </div>
+
+                <p class="text-xs text-gray-500 lg:hidden">
+                  {{ request.requestedByName }} &middot; Asked {{ request.requestedAt | date: 'd MMM, h:mm a' }}
+                </p>
+              </div>
+            </li>
+          }
+        </ul>
+
+        <app-pagination
+          label="Void request pages"
+          [page]="pager.page()"
+          [pageSize]="pager.pageSize()"
+          [totalCount]="pager.totalCount()"
+          (pageChange)="pager.goTo($event)"
+          (pageSizeChange)="pager.setPageSize($event)"
+        />
+      </div>
+    </app-pull-to-refresh>
+  }
+</div>
+
+@if (selected(); as request) {
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="void-request-title"
+    class="fixed inset-0 z-50 flex items-center justify-center app-backdrop bg-black/30 backdrop-blur-md transition-opacity duration-200"
+    data-testid="void-request-dialog"
+    tabindex="0"
+    (click)="closeRequest()"
+    (keydown.escape)="closeRequest()"
+  >
+    <div
+      role="document"
+      class="mx-4 max-h-[90dvh] w-full max-w-md overflow-y-auto app-dialog animate-[modal-pop_0.2s_ease-out] rounded-2xl bg-surface p-6 shadow-2xl"
+      (click)="$event.stopPropagation()"
+      (keydown)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="void-request-title" class="text-lg font-semibold text-gray-900">
+            {{ kindLabel(request) }} request for {{ request.orderLabel || '#' + request.orderNumber }}
+          </h3>
+          <p class="text-xs text-gray-500">
+            {{ request.requestedByName }} asked on {{ request.requestedAt | date: 'd MMM, h:mm a' }}
+          </p>
+        </div>
+        <app-badge [variant]="statusVariant(request)">{{ statusLabel(request) }}</app-badge>
+      </div>
+
+      <div class="mt-4 space-y-3 text-sm">
+        <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
+          <span class="text-gray-600">Order total</span>
+          <span class="font-semibold text-gray-900">PHP {{ request.orderTotal | number: '1.2-2' }}</span>
+        </div>
+
+        <div class="rounded-lg bg-gray-50 px-3 py-2">
+          <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">Reason</p>
+          <p class="font-medium text-gray-900" data-testid="void-detail-reason">{{ request.reasonName }}</p>
+          @if (request.note) {
+            <p class="mt-1 wrap-break-word text-gray-600" data-testid="void-detail-note">{{ request.note }}</p>
+          }
+        </div>
+
+        @if (request.lines && request.lines.length > 0) {
+          <div class="rounded-lg bg-gray-50 px-3 py-2" data-testid="void-detail-lines">
+            <p class="mb-1 text-xs font-semibold tracking-wide text-gray-500 uppercase">Items</p>
+            <ul class="space-y-0.5">
+              @for (line of request.lines; track line.id) {
+                <li class="flex gap-2 text-gray-700">
+                  <span class="shrink-0 font-medium">{{ line.quantity }}x</span>
+                  <span class="min-w-0 wrap-break-word">{{ line.productName }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        @if (request.decidedByName) {
+          <div class="rounded-lg bg-gray-50 px-3 py-2" data-testid="void-detail-decision">
+            <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">Decision</p>
+            <p class="text-gray-800">{{ statusLabel(request) }} by {{ request.decidedByName }}</p>
+            @if (request.decisionNote) {
+              <p class="mt-1 wrap-break-word text-gray-600">{{ request.decisionNote }}</p>
+            }
+          </div>
+        }
+
+        @if (isRejecting()) {
+          <div>
+            <label for="void-decision-note" class="mb-1 block text-xs font-semibold tracking-wide text-gray-600 uppercase">
+              Why not?
+            </label>
+            <div class="relative">
+              <textarea
+                id="void-decision-note"
+                class="textarea textarea-bordered w-full pr-16 outline-transparent"
+                rows="3"
+                placeholder="A short reason the cashier will see"
+                data-testid="void-decision-note"
+                [attr.maxlength]="maxDecisionNoteLength"
+                [attr.aria-invalid]="decisionNoteError() ? 'true' : null"
+                [value]="decisionNote()"
+                [disabled]="isDeciding()"
+                (input)="onDecisionNote($any($event.target).value)"
+              ></textarea>
+              <span class="absolute right-3 bottom-2 text-xs text-gray-400 select-none">
+                {{ decisionNote().length }}/{{ maxDecisionNoteLength }}
+              </span>
+            </div>
+            @if (decisionNoteError(); as message) {
+              <p class="mt-1 text-xs text-red-600" role="alert" data-testid="void-decision-note-error">{{ message }}</p>
+            }
+          </div>
+        }
+
+        @if (isOpen(request) && !isOnline()) {
+          <p class="text-xs text-amber-700" data-testid="void-offline">Deciding needs an internet connection.</p>
+        }
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center justify-end gap-3">
+        @if (isRejecting()) {
+          <button type="button" class="app-btn app-btn-secondary app-btn-md" [disabled]="isDeciding()" (click)="backFromReject()">Back</button>
+          <button
+            type="button"
+            class="app-btn app-btn-danger app-btn-md px-6"
+            data-testid="void-reject-confirm"
+            [disabled]="isDeciding() || !isOnline()"
+            (click)="rejectSelected()"
+          >
+            @if (isDeciding()) {
+              <span class="loading loading-spinner loading-xs mr-2"></span>
+            }
+            Reject request
+          </button>
+        } @else {
+          <button type="button" class="app-btn app-btn-secondary app-btn-md" [disabled]="isDeciding()" (click)="closeRequest()">Close</button>
+          <button type="button" class="app-btn app-btn-ghost app-btn-md" (click)="openOrder(request)">View order</button>
+          @if (canCancel(request) && !canDecide(request)) {
+            <button
+              type="button"
+              class="app-btn app-btn-outline-danger app-btn-md"
+              data-testid="void-cancel-request"
+              [disabled]="isDeciding() || !isOnline()"
+              (click)="cancelSelected()"
+            >
+              Cancel request
+            </button>
+          }
+          @if (canDecide(request)) {
+            <button
+              type="button"
+              class="app-btn app-btn-outline-danger app-btn-md"
+              data-testid="void-reject"
+              [disabled]="isDeciding() || !isOnline()"
+              (click)="startReject()"
+            >
+              Reject
+            </button>
+            <button
+              type="button"
+              class="app-btn app-btn-primary app-btn-md px-6"
+              data-testid="void-approve"
+              [disabled]="isDeciding() || !isOnline()"
+              (click)="approveSelected()"
+            >
+              @if (isDeciding()) {
+                <span class="loading loading-spinner loading-xs mr-2"></span>
+              }
+              Approve {{ kindLabel(request).toLowerCase() }}
+            </button>
+          }
+        }
+      </div>
+    </div>
+  </div>
+}

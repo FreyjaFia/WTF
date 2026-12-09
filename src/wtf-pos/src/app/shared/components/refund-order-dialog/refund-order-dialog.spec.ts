@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuthService } from '@core/services/auth.service';
 import { CatalogCacheService } from '@core/services/catalog-cache.service';
 import { ConnectivityService } from '@core/services/connectivity.service';
 import { RefundReasonService } from '@core/services/refund-reason.service';
+import { VoidRequestService } from '@core/services/void-request.service';
 import { RefundReasonDto } from '@shared/models';
 import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,19 +40,34 @@ describe('RefundOrderDialogComponent', () => {
       lines?: { id: string; name: string; quantity: number }[];
       defaults?: string[];
       busy?: boolean;
+      approvalMode?: number;
+      canVoidDirectly?: boolean;
+      approvalRequired?: boolean;
+      create?: ReturnType<typeof vi.fn>;
     } = {},
   ) {
     const getReasons = vi.fn(() => options.reasons$ ?? of(REASONS));
+    const create = options.create ?? vi.fn(() => of({ id: 'r1', orderId: 'o1', status: 0 }));
     TestBed.configureTestingModule({
       providers: [
         { provide: RefundReasonService, useValue: { getReasons } },
-        { provide: CatalogCacheService, useValue: { refundReasons: () => options.cached ?? [] } },
+        {
+          provide: CatalogCacheService,
+          useValue: {
+            refundReasons: () => options.cached ?? [],
+            shopSettings: () => ({ voidApprovalMode: options.approvalMode ?? 0 }),
+          },
+        },
+        { provide: AuthService, useValue: { canVoidOrdersDirectly: () => options.canVoidDirectly ?? false } },
+        { provide: VoidRequestService, useValue: { create } },
         { provide: ConnectivityService, useValue: { isOnline: online.asReadonly() } },
       ],
     });
     fixture = TestBed.createComponent(RefundOrderDialogComponent);
     fixture.componentRef.setInput('kind', options.kind ?? 'refund');
     fixture.componentRef.setInput('orderNumberText', '#231');
+    fixture.componentRef.setInput('orderId', 'o1');
+    fixture.componentRef.setInput('approvalRequired', options.approvalRequired ?? false);
     fixture.componentRef.setInput('totalAmount', 245.5);
     fixture.componentRef.setInput('tips', 10.1);
     fixture.componentRef.setInput('paymentMethodLabel', 'Cash');
@@ -62,7 +79,9 @@ describe('RefundOrderDialogComponent', () => {
     const cancelled = vi.fn();
     fixture.componentInstance.confirmed.subscribe(confirmed);
     fixture.componentInstance.cancelled.subscribe(cancelled);
-    return { getReasons, confirmed, cancelled };
+    const requestSent = vi.fn();
+    fixture.componentInstance.requestSent.subscribe(requestSent);
+    return { getReasons, confirmed, cancelled, requestSent, create };
   }
 
   const el = () => fixture.nativeElement as HTMLElement;
@@ -230,5 +249,124 @@ describe('RefundOrderDialogComponent', () => {
     const { cancelled } = setup();
     button('Keep Order')!.click();
     expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  describe('when a manager has to approve', () => {
+    it('shows the plain confirm button to someone who may void directly', () => {
+      setup({ approvalMode: 1, canVoidDirectly: true });
+      expect(byId('ask-manager')).toBeNull();
+      expect(button('Refund Order')).toBeTruthy();
+    });
+
+    it('leaves cancels alone when only refunds need approval', () => {
+      setup({ kind: 'cancel', approvalMode: 1 });
+      expect(byId('ask-manager')).toBeNull();
+      expect(button('Cancel Order')).toBeTruthy();
+    });
+
+    it('asks a cashier for a manager on a refund, with both ways offered', () => {
+      setup({ approvalMode: 1 });
+      expect(byId('ask-manager')).toBeTruthy();
+      expect(button('Manager is here')).toBeTruthy();
+      expect(byId('refund-needs-approval')).toBeTruthy();
+    });
+
+    it('needs approval for cancels too in mode 2', () => {
+      setup({ kind: 'cancel', approvalMode: 2 });
+      expect(byId('ask-manager')).toBeTruthy();
+    });
+
+    it('follows the server when it says approval is required although the cache said no', () => {
+      setup({ approvalMode: 0, approvalRequired: true });
+      expect(byId('ask-manager')).toBeTruthy();
+    });
+
+    it('still asks for a reason before anything is sent', () => {
+      const { create } = setup({ approvalMode: 1 });
+      byId<HTMLButtonElement>('ask-manager')!.click();
+      fixture.detectChanges();
+      expect(create).not.toHaveBeenCalled();
+      expect(byId('refund-reason-error')).toBeTruthy();
+    });
+
+    it('sends the request and reports it', () => {
+      const { create, requestSent } = setup({ approvalMode: 1 });
+      choose('1');
+      byId<HTMLButtonElement>('ask-manager')!.click();
+
+      expect(create).toHaveBeenCalledWith('o1', { reasonId: 1, note: null, notReturnedLineIds: [] });
+      expect(requestSent).toHaveBeenCalledOnce();
+    });
+
+    it('shows why a request could not be sent', () => {
+      const { requestSent } = setup({
+        approvalMode: 1,
+        create: vi.fn(() => throwError(() => new Error('This order already has a request.'))),
+      });
+      choose('1');
+      byId<HTMLButtonElement>('ask-manager')!.click();
+      fixture.detectChanges();
+
+      expect(requestSent).not.toHaveBeenCalled();
+      expect(byId('refund-request-error')?.textContent).toContain('already has a request');
+    });
+
+    it('moves to the manager step and sends the credentials with the refund', () => {
+      const { confirmed } = setup({ approvalMode: 1 });
+      choose('1');
+      button('Manager is here')!.click();
+      fixture.detectChanges();
+      expect(byId('manager-approval-dialog')).toBeTruthy();
+
+      const username = byId<HTMLInputElement>('manager-username')!;
+      const password = byId<HTMLInputElement>('manager-password')!;
+      username.value = ' mia ';
+      username.dispatchEvent(new Event('input'));
+      password.value = 'secret-pass';
+      password.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      button('Approve refund')!.click();
+
+      expect(confirmed).toHaveBeenCalledWith({
+        reasonId: 1,
+        note: null,
+        notReturnedLineIds: [],
+        approval: { username: 'mia', password: 'secret-pass' },
+      });
+    });
+
+    it('does not send empty manager credentials', () => {
+      const { confirmed } = setup({ approvalMode: 1 });
+      choose('1');
+      button('Manager is here')!.click();
+      fixture.detectChanges();
+      button('Approve refund')!.click();
+      fixture.detectChanges();
+
+      expect(confirmed).not.toHaveBeenCalled();
+      expect(el().textContent).toContain('Enter the manager password.');
+    });
+
+    it('shows the server message on the manager step and goes back to the form', () => {
+      setup({ approvalMode: 1 });
+      choose('1');
+      button('Manager is here')!.click();
+      fixture.componentRef.setInput('approvalError', 'The manager name or password is wrong, or they cannot approve this.');
+      fixture.detectChanges();
+      expect(byId('manager-error')?.textContent).toContain('wrong');
+
+      button('Back')!.click();
+      fixture.detectChanges();
+      expect(byId('refund-dialog')).toBeTruthy();
+    });
+
+    it('disables both ways while offline', () => {
+      online.set(false);
+      setup({ approvalMode: 1 });
+      expect(byId<HTMLButtonElement>('ask-manager')!.disabled).toBe(true);
+      expect(button('Manager is here')!.disabled).toBe(true);
+      expect(byId('refund-offline')?.textContent).toContain('Refunds need an internet connection');
+      online.set(true);
+    });
   });
 });

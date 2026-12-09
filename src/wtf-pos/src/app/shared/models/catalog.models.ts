@@ -33,6 +33,7 @@ export interface CatalogLookupsDto {
 export interface PosShopSettingsDto {
   seniorPwdEnabled: boolean;
   vatRegistered: boolean;
+  voidApprovalMode?: number;
 }
 
 export interface SubCategorySetupDto extends SubCategoryLookupDto {

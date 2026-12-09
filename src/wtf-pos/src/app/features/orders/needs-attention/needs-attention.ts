@@ -1,6 +1,6 @@
 import { Component, computed, DestroyRef, inject, OnInit } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService, NeedsAttentionService } from '@core/services';
+import { AuthService, CatalogCacheService, NeedsAttentionService } from '@core/services';
 import { IconComponent } from '@shared/components';
 import { AppRoutes } from '@shared/constants/app-routes';
 
@@ -23,6 +23,7 @@ export class NeedsAttention implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly attention = inject(NeedsAttentionService);
+  private readonly catalogCache = inject(CatalogCacheService);
 
   protected readonly tabs = computed<AttentionTab[]>(() => {
     const tabs: AttentionTab[] = [];
@@ -35,6 +36,12 @@ export class NeedsAttention implements OnInit {
       tabs.push({ id: 'unsynced', label: 'Unsynced', shortLabel: 'Unsynced', route: AppRoutes.OrdersUnsynced, count: this.attention.unsynced() });
       tabs.push({ id: 'review', label: 'Offline review', shortLabel: 'Review', route: AppRoutes.OrdersHeld, count: this.attention.held() });
     }
+
+    const asksForApproval = this.auth.canWriteOrders() && (this.catalogCache.shopSettings().voidApprovalMode ?? 0) > 0;
+    if (this.auth.canApproveVoids() || asksForApproval) {
+      tabs.push({ id: 'void-requests', label: 'Void requests', shortLabel: 'Voids', route: AppRoutes.OrdersVoidRequests, count: this.attention.voidRequests() });
+    }
+
 
     return tabs;
   });

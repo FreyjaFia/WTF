@@ -5,6 +5,8 @@ export const Permissions = {
   OrdersRead: 'orders.read',
   OrdersWrite: 'orders.write',
   OrdersOverride: 'orders.override',
+  OrdersVoidDirect: 'orders.void.direct',
+  OrdersVoidApprove: 'orders.void.approve',
   OrdersSeniorPwdApply: 'orders.seniorpwd.apply',
   OrdersSyncPolicy: 'orders.sync.policy',
   ChatRead: 'chat.read',

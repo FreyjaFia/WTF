@@ -30,16 +30,18 @@ interface PosCatalogDto {
   lookups?: CatalogLookupsDto;
   seniorPwdEnabled?: boolean;
   vatRegistered?: boolean;
+  voidApprovalMode?: number;
   refundReasons?: RefundReasonDto[];
   syncedAt: string;
 }
 
 const NO_SHOP_SETTINGS: PosShopSettingsDto = { seniorPwdEnabled: false, vatRegistered: false };
 
-function settingsOf(catalog: Pick<PosCatalogDto, 'seniorPwdEnabled' | 'vatRegistered'>): PosShopSettingsDto {
+function settingsOf(catalog: Pick<PosCatalogDto, 'seniorPwdEnabled' | 'vatRegistered' | 'voidApprovalMode'>): PosShopSettingsDto {
   return {
     seniorPwdEnabled: catalog.seniorPwdEnabled ?? false,
     vatRegistered: catalog.vatRegistered ?? false,
+    voidApprovalMode: catalog.voidApprovalMode ?? 0,
   };
 }
 

@@ -415,6 +415,26 @@
       "requires": [
         "refundreasons.read"
       ]
+    },
+    {
+      "key": "orders.void.direct",
+      "area": "Orders",
+      "label": "Cancel and refund without asking",
+      "description": "Cancel or refund an order without a manager approving it.",
+      "feature": "core",
+      "requires": [
+        "orders.write"
+      ]
+    },
+    {
+      "key": "orders.void.approve",
+      "area": "Orders",
+      "label": "Approve cancels and refunds",
+      "description": "Approve other people's cancel and refund requests, and sign off a cancel or refund on the spot with a password.",
+      "feature": "core",
+      "requires": [
+        "orders.write"
+      ]
     }
   ],
   "systemRoles": {
@@ -465,7 +485,9 @@
       "audit.read",
       "schemascripts.read",
       "refundreasons.read",
-      "refundreasons.manage"
+      "refundreasons.manage",
+      "orders.void.direct",
+      "orders.void.approve"
     ],
     "Admin": [
       "orders.read",
@@ -509,7 +531,9 @@
       "subscription.billing",
       "branches.read",
       "refundreasons.read",
-      "refundreasons.manage"
+      "refundreasons.manage",
+      "orders.void.direct",
+      "orders.void.approve"
     ],
     "AdminViewer": [
       "orders.read",
@@ -717,6 +741,9 @@
     ],
     "RefundReasonsManage": [
       "refundreasons.manage"
+    ],
+    "OrdersVoidApprove": [
+      "orders.void.approve"
     ]
   }
 }

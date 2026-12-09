@@ -224,8 +224,8 @@ describe('CatalogCacheService', () => {
       await answerSync({ shop: { seniorPwdEnabled: true, vatRegistered: true } });
       await done;
 
-      expect(service.shopSettings()).toEqual({ seniorPwdEnabled: true, vatRegistered: true });
-      expect(stored?.settings).toEqual({ seniorPwdEnabled: true, vatRegistered: true });
+      expect(service.shopSettings()).toEqual({ seniorPwdEnabled: true, vatRegistered: true, voidApprovalMode: 0 });
+      expect(stored?.settings).toEqual({ seniorPwdEnabled: true, vatRegistered: true, voidApprovalMode: 0 });
     });
 
     it('keeps the refund reasons beside the products so the dialog opens offline', async () => {

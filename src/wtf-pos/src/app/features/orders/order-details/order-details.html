@@ -174,16 +174,44 @@
               }
               <app-order-receipt #receipt [data]="receiptData()" />
               @if (canRefund()) {
-                <div class="ms-auto flex items-center gap-2">
-                  <span class="text-[11px] text-gray-400">Requires confirmation</span>
-                  <button
-                    type="button"
-                    class="app-btn app-btn-outline-danger app-btn-sm"
-                    (click)="openRefundModal()"
-                    [disabled]="isRefunding()"
-                  >
-                    Refund Order
-                  </button>
+                <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
+                  @if (pendingVoidRequest(); as pending) {
+                    <span
+                      class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900"
+                      data-testid="void-waiting"
+                    >
+                      Waiting for manager approval
+                    </span>
+                    @if (canReviewVoidRequest() && pending.requestedBy !== currentUserId) {
+                      <button
+                        type="button"
+                        class="app-btn app-btn-primary app-btn-sm"
+                        data-testid="void-review"
+                        (click)="reviewVoidRequest()"
+                      >
+                        Review request
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="app-btn app-btn-outline-danger app-btn-sm"
+                      data-testid="void-cancel-request"
+                      [disabled]="isCancellingRequest()"
+                      (click)="cancelVoidRequest()"
+                    >
+                      Cancel request
+                    </button>
+                  } @else {
+                    <span class="text-[11px] text-gray-400">Requires confirmation</span>
+                    <button
+                      type="button"
+                      class="app-btn app-btn-outline-danger app-btn-sm"
+                      (click)="openRefundModal()"
+                      [disabled]="isRefunding()"
+                    >
+                      Refund Order
+                    </button>
+                  }
                 </div>
               }
             </div>
@@ -794,6 +822,9 @@
   <app-refund-order-dialog
     kind="refund"
     [orderNumberText]="orderNumberText(currentOrder)"
+    [orderId]="currentOrder.id"
+    [approvalRequired]="approvalRequired()"
+    [approvalError]="approvalError()"
     [totalAmount]="currentOrder.totalAmount"
     [tips]="currentOrder.tips ?? 0"
     [paymentMethodLabel]="refundPaymentLabel()"
@@ -801,6 +832,7 @@
     [defaultNotReturnedLineIds]="defaultNotReturnedLineIds()"
     [isBusy]="isRefunding()"
     (confirmed)="confirmRefund($event)"
+    (requestSent)="voidRequestSent($event)"
     (cancelled)="dismissRefundModal()"
   />
 }

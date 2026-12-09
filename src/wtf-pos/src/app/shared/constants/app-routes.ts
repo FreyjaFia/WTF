@@ -18,6 +18,7 @@ export const AppRoutes = {
   OrdersAwaiting: '/orders/attention/awaiting',
   OrdersUnsynced: '/orders/attention/unsynced',
   OrdersHeld: '/orders/attention/review',
+  OrdersVoidRequests: '/orders/attention/void-requests',
   OrdersEditor: '/orders/editor',
   OrderEditorById: (orderId: string) => `/orders/editor/${orderId}`,
   OrderDetailsById: (orderId: string) => `/orders/details/${orderId}`,

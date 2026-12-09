@@ -31,6 +31,7 @@ export interface VoidOrderRequest {
   reasonId?: number | null;
   note?: string | null;
   notReturnedLineIds?: string[];
+  approval?: { username: string; password: string } | null;
 }
 
 export interface OrderRefundDto {
