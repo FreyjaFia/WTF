@@ -74,6 +74,18 @@ export class BranchService {
     writeStored(id);
   }
 
+  public switchForRecord(branchId: string | null | undefined): boolean {
+    const active = this._activeId();
+    const allowed = this.branches().some((b) => b.id === branchId);
+    if (!branchId || !this.isMultiBranch() || active === ALL_BRANCHES || active === branchId || !allowed || !navigator.onLine) {
+      return false;
+    }
+
+    writeStored(branchId);
+    window.location.reload();
+    return true;
+  }
+
   public noteMenuBranch(id: string | null | undefined): void {
     this._menuBranchId.set(id);
   }

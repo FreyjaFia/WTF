@@ -891,6 +891,10 @@ export class OrderDetails implements OnInit {
     }
     this.orderService.getOrder(orderId).subscribe({
       next: (order) => {
+        if (this.branchService.switchForRecord(order.branchId)) {
+          return;
+        }
+
         this.order.set(order);
         this.isLoading.set(false);
         this.isRefreshing.set(false);

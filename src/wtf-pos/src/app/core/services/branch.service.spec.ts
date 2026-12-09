@@ -55,6 +55,25 @@ describe('BranchService', () => {
     vi.restoreAllMocks();
   });
 
+  describe('opening a record from another branch', () => {
+    it('does nothing when the record is in the branch already open', () => {
+      localStorage.setItem('wtf_active_branch', MALL);
+      const service = create();
+      load(service, mine());
+      expect(service.switchForRecord(MALL)).toBe(false);
+      expect(localStorage.getItem('wtf_active_branch')).toBe(MALL);
+    });
+
+    it('does nothing for a branch the person may not use, or for no branch', () => {
+      localStorage.setItem('wtf_active_branch', MALL);
+      const service = create();
+      load(service, mine());
+      expect(service.switchForRecord('44444444-4444-4444-8444-444444444444')).toBe(false);
+      expect(service.switchForRecord(null)).toBe(false);
+      expect(localStorage.getItem('wtf_active_branch')).toBe(MALL);
+    });
+  });
+
   describe('the saved branch', () => {
     it('is kept when it is an open branch the person may use', () => {
       localStorage.setItem('wtf_active_branch', MALL);
