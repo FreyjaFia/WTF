@@ -16,6 +16,17 @@ Build order: **A1, A3, A2.** A1 and A3 do not touch each other. A2 comes last be
 Nothing here depends on it; the login rate limit (A1) is useful on its own and the passkey plan already says to add it first,
 so A1 simply satisfies that.
 
+### Update 9 Dec 2026 (main is now v1.24.0)
+
+Main moved after the first version of this plan. What changed in the code, and what it changes here:
+
+- **One wording for alerts.** `WTF.Calculations/Orders/OrderAlertRules` now holds the title and body of every order alert, used by the device push, the bell row and the staging seed alike. Every new alert in Release A gets the same treatment: a small rules class in `WTF.Calculations` (`SecurityAlertRules` for A1, `VoidAlertRules` for A2) used by the push, the bell row and the seed, with a test file next to `OrderAlertRulesTests`.
+- **One way to open a bell row.** `RecordNavigationService.open(path, branchId)` is now the only way the bell, the Notifications page and a push tap open a page, and `BranchService.switchForRecord` switches the branch first when the row names one the person may use (skipped on All branches, offline, or a branch they cannot use; a loop guard stops repeated reloads). New rows in A1 and A2 must not navigate on their own.
+- **Bell rows carry the branch, for orders.** The branch of a row is worked out when the list is read (`BranchesOfOrdersAsync`, from the order the row's `SubjectId` points to, only for branches the person may use), and pushes carry `branchId` in their data. Rows about anything that is not an order have no branch yet; that gap is the Branch awareness plan ([branch-awareness](branch-awareness.md)).
+- **Order lookups cross branches.** `GetOrderByIdHandler` finds an order in any branch the person may use (filter off, allowed branches checked). The new void request lookups below copy that pattern.
+- **Wording and routes of order alerts changed:** "Order completed" when an order is created already paid, and orders other than accepted-unpaid ones open on details, not the editor. Void and refund alerts (`SendOrderStatusChangedAsync`) are unchanged and still fire when the void runs.
+- **Seed and tests.** The staging seed writes bell rows through the shared wording and spreads order rows over branches so the bell switch can be shown; e2e tests for the bell live in `tests/notifications/bell-links.spec.ts` and `same-page-navigation.spec.ts`; the .NET tests got `SqlServerAvailability` and faster database setup. New seed rows and tests below follow those.
+
 ### What exists today (read from the code on 8 Dec 2026)
 
 - **Login.** `POST /api/auth/login` (`LoginHandler`) is anonymous and has **no rate limit and no lockout**. Usernames are
@@ -111,7 +122,10 @@ should empty it so staging starts clean, so add it to the empty list, not the ke
   not exist are in `LoginAttempts` only (the audit table needs a real user). Passwords are never logged.
 - **Notification.** When a username becomes locked (existing user only), people with `users.write` in that shop get a bell row
   and a push: "Maria Santos was locked out after 5 wrong passwords" (kind `UserLocked`, new always-on group `security`, like
-  `HeldOrders`: it cannot be muted). Sent once per lock, not per failure.
+  `HeldOrders`: it cannot be muted). Sent once per lock, not per failure. Wording lives in `WTF.Calculations/Security/SecurityAlertRules`
+  (push, bell row and seed share it, as `OrderAlertRules` does for orders). The row's `SubjectId` is the user and its path is the
+  user editor; users are shop-wide, so the row names no branch and the bell simply opens the page through
+  `RecordNavigationService` (no custom navigation).
 
 ### UI
 
@@ -302,16 +316,22 @@ leak); a short PIN would need its own hashing and lockout and is the "staff PIN 
 approval" with a **Cancel request** button.
 - `POST /api/orders/{id}/void-requests` (needs `orders.write`; body: reason, note, not-returned lines) stores the request and
   tells every `orders.void.approve` holder who works in that branch (`INotificationAudience`, push plus bell, kind
-  `VoidRequested`, new always-on group `approvals`, deep link to the approvals list). One open request per order (filtered
-  unique index); asking again returns the open one.
+  `VoidRequested`, new always-on group `approvals`). The row's `SubjectId` is the **order** and its path is the request list
+  (`/orders/attention/void-requests?request=<id>`), so the bell reads the order's branch the way it does for order rows,
+  switches the approver to that branch through `RecordNavigationService` and opens the list there. Wording comes from
+  `WTF.Calculations/Orders/VoidAlertRules` (push, bell row, seed). One open request per order (filtered unique index); asking
+  again returns the open one.
 - Approvers see it in **Orders > Needs attention** (new fourth kind "Void requests" with a count, next to awaiting, held and
   unsynced; `NeedsAttentionService` gets a `voidRequests` signal and the same 60 second poll plus SignalR refresh) and on the
   order's details. The list page `features/orders/void-requests` follows the held-orders page: sortable columns (order, branch,
   requested by, reason, amount, age), filters drawer (status, branch, requested by), mobile cards at 375, row opens a dialog
   with the order lines, reason, note, requester, and **Approve** / **Reject** (reject asks for a short decision note).
 - **Approve runs the void on the server right then** (through the same `OrderVoider`), so the cashier's phone does not need
-  to be online or open; the record gets `ApprovedBy`, mode 3. The requester gets a bell row and push ("Your refund for order
-  #231 was approved" or "...was rejected: reason"), kind `VoidDecided`, and SignalR refreshes the order.
+  to be online or open; the record gets `ApprovedBy`, mode 3. On **approve** the requester already hears it from the normal
+  order alert (the void sends "Order Refunded" or "Order Cancelled" through `SendOrderStatusChangedAsync` to everyone but the
+  approver), so no second alert is added. On **reject** (and when a request goes stale) the requester gets a bell row and push
+  ("Refund for order #231 was not approved: reason"), kind `VoidDecided`, `SubjectId` the order, path the order details, branch
+  from the order. SignalR refreshes the order in both cases.
 - **Stale requests:** if the order changed after the request (status changed, overridden, voided by someone else), the approve
   action shows "This order changed. Ask again." and the request becomes `Stale`. Requests past the expiry are `Expired` and
   cannot be approved. The requester or any approver can cancel an open request.
@@ -333,7 +353,9 @@ approve (no background job needed); a status is written to `Expired` lazily when
 
 `POST /api/orders/{id}/void-requests`, `GET /api/orders/void-requests?status=&branchId=` (paged, `orders.void.approve` or the
 requester's own), `GET /api/orders/void-requests/count` (for Needs attention), `POST /api/orders/void-requests/{id}/approve`,
-`/reject`, `/cancel`. `PATCH /api/orders/{id}/void` takes the on-the-spot `approval`. Each is branch-scoped like other order
+`/reject`, `/cancel`. The by-id reads and the approve/reject/cancel calls find the request in any branch the person may use
+(filter off, allowed branches checked, the same code shape as `GetOrderByIdHandler`), because a bell row can open a request
+from another branch; the list itself follows the branch switcher. `PATCH /api/orders/{id}/void` takes the on-the-spot `approval`. Each is branch-scoped like other order
 routes (`ICurrentBranch`), tenant-filtered, and added to `RouteTableTests`. The existing void route still works for people
 who may act directly (and for everyone when the mode is Off). When approval is required and none is sent the response is 403
 with `{ code: "approval_required" }`, so the POS can open the right dialog even if its cached setting was stale.
@@ -352,7 +374,9 @@ mode and reason, so one row answers "who voided this and who allowed it".
 2. Offline: both approval ways need the server. When offline the two buttons are disabled with the line "Refunds need an
    internet connection" (same wording as the existing offline messages). Queuing a refund request offline is not planned
    (Question 4).
-3. Needs attention page and the sidebar/bell badge include open void requests for approvers.
+3. Needs attention page and the sidebar/bell badge include open void requests for approvers. Bell rows and push taps for void
+   requests open through `RecordNavigationService` (branch switch included); the request list page also calls
+   `switchForRecord` when opened by a pasted link to a request of another branch.
 4. Users and roles screens list the two new permissions (roles editor reads the catalog, so no new UI).
 5. All new dialogs and lists are checked at 375/820/1440 by eye and by screenshot, with 200ms ease-out.
 
@@ -371,13 +395,17 @@ Needs attention list follows the branch switcher (All branches shows branch chip
   manager refused), request/approve/reject/cancel/expire/stale, double approve race (second gets "already voided"), audit
   contents, notification audience; database tests for the unique open request; route and role snapshot updates.
 - Angular: dialog specs for each person type, needs-attention count, void-requests list spec, offline disabled state.
+- Alert wording tests next to `OrderAlertRulesTests` (`VoidAlertRulesTests`, `SecurityAlertRulesTests`), a bell spec like
+  `bell-links.spec.ts` for a request row in another branch, and database tests guarded by the new `SqlServerAvailability` helper.
 - Playwright (two browser contexts, one cashier one manager, separate ports and tag, throwaway DB, at least 3 workers): cashier
   asks, manager approves from the Needs attention list, cashier sees the result; on-the-spot approval with right and wrong
   passwords; the lock after 5 wrong manager passwords; 375/820/1440.
 
 ### Staging seed and rollout
 
-Seed: set `VoidApprovalMode` to **1 (Refunds)** for the demo so the flow is easy to show; users `cashier` (no
+Seed (follows the seed conventions on main: bell rows are written with the shared alert wording class, order and request rows
+are spread over the seeded branches, and some rows sit in a branch other than the default so the bell's branch switch shows on
+demo): set `VoidApprovalMode` to **1 (Refunds)** for the demo so the flow is easy to show; users `cashier` (no
 void permissions), `manager` and `admin` (can approve) already exist. Seed one open request from the cashier on a completed
 order (so Needs attention shows a count and Pogi can approve it live), one approved and one rejected request in the list, and
 refunds in the A3 data that show "approved by Manager". Dates fall in the last days so the list looks alive. Rollout: scripts,
@@ -392,7 +420,8 @@ First production shop: turn it on together with the owner and walk the cashier t
   the new actions with no extra work, only `AuditAction` and `AuditEntityType` additions.
 - **Notifications:** two new always-on groups, `security` (A1) and `approvals` (A2, requests and decisions). They are listed on
   the Alerts page like Subscription and Held orders ("Always on"), because money and security alerts cannot be muted. Push and
-  bell go through `INotificationAudience` only.
+  bell go through `INotificationAudience` only. Alert wording lives in `WTF.Calculations` classes shared by push, bell and seed
+  (see "Update 9 Dec 2026"), and every row is opened through `RecordNavigationService`.
 - **Calculations rule:** the three decisions (lockout, refundable amount, needs approval) are pure code in
   `WTF.Calculations` (`Security/LoginLockoutRules`, `Orders/RefundRules`, `Orders/VoidApprovalRules`), tested in `WTF.Tests`.
   None needs an Angular twin; the POS asks the API, which keeps the API the authority.
