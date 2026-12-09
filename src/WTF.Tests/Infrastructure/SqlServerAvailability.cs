@@ -43,6 +43,7 @@ internal static class SqlServerAvailability
             {
                 using var connection = new SqlConnection(ServerConnectionString);
                 connection.Open();
+                TraceDeadlocksOnCi(connection);
                 return (true, "ok");
             }
             catch (Exception ex)
@@ -56,6 +57,27 @@ internal static class SqlServerAvailability
         }
 
         return (false, reason);
+    }
+
+    // On CI only: have SQL Server write every deadlock (the statements and locks involved) to its error log, which the
+    // workflow prints when a run fails. It costs nothing unless a deadlock happens and never changes a test's result.
+    private static void TraceDeadlocksOnCi(SqlConnection connection)
+    {
+        if (!RequiredByCi || Environment.GetEnvironmentVariable(EnvironmentVariable) is not { Length: > 0 })
+        {
+            return;
+        }
+
+        try
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "DBCC TRACEON(1222, -1)";
+            command.ExecuteNonQuery();
+        }
+        catch (SqlException)
+        {
+            // Diagnostics only: a login that may not set trace flags simply gets no deadlock details.
+        }
     }
 }
 

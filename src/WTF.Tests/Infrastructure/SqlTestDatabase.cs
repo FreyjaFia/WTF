@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Features.Orders.Enums;
@@ -17,9 +18,15 @@ namespace WTF.Tests.Infrastructure;
 internal sealed class SqlTestDatabase : IAsyncDisposable
 {
     private const string Prefix = "WTF_Test_";
+    private static readonly ConcurrentBag<Task> PendingDrops = [];
     private static int _staleDatabasesDropped;
 
     private readonly string _connectionString;
+
+    static SqlTestDatabase()
+    {
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Task.WaitAll(PendingDrops.ToArray(), TimeSpan.FromMinutes(2));
+    }
 
     private SqlTestDatabase(string name, string connectionString)
     {
@@ -163,7 +170,16 @@ internal sealed class SqlTestDatabase : IAsyncDisposable
             .ToList();
     }
 
-    public async ValueTask DisposeAsync()
+    // Dropping a database takes about 3 seconds (SQL Server waits for the pooled connections to go away), which was
+    // spent by every test one after another. The drop now runs in the background and the test run waits for the
+    // drops that are still going when the process ends.
+    public ValueTask DisposeAsync()
+    {
+        PendingDrops.Add(Task.Run(DropAsync));
+        return ValueTask.CompletedTask;
+    }
+
+    private async Task DropAsync()
     {
         try
         {

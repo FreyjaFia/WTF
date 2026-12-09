@@ -91,6 +91,16 @@ jobs:
           WTF_TEST_SQL: Server=localhost,1433;User Id=sa;Password=Wtf-Test-Passw0rd!;TrustServerCertificate=true;Encrypt=false
         run: dotnet test src/WTF.Tests/WTF.Tests.csproj --configuration Release
 
+      # The tests turn on SQL Server's deadlock trace (see SqlServerAvailability). Print what it recorded, if anything,
+      # so a deadlock in a test can be traced to its statements. Free when there was none.
+      - name: Show SQL Server deadlocks
+        if: always()
+        run: |
+          container="$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest -q | head -n 1)"
+          if [ -n "$container" ]; then
+            docker exec "$container" grep -A80 -i "deadlock-list" /var/opt/mssql/log/errorlog | head -n 400 || echo "No deadlock recorded."
+          fi
+
   test-frontend:
     name: Test Frontend (unit)
     runs-on: ubuntu-26.04
@@ -110,7 +120,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: src/wtf-pos/node_modules
-          key: ${{ runner.os }}-node20-app-modules-${{ hashFiles('src/wtf-pos/package-lock.json') }}
+          key: ${{ runner.os }}-node22-app-modules-${{ hashFiles('src/wtf-pos/package-lock.json') }}
 
       - name: Install dependencies
         if: steps.app-modules.outputs.cache-hit != 'true'
@@ -121,27 +131,12 @@ jobs:
         working-directory: src/wtf-pos
         run: npm test -- --watch=false
 
-  # Browser tests (Playwright) against a throwaway database, split over 4 runners (each has its own SQL Server container,
-  # API and app). A failing test turns the job red, but no other job lists this one in "needs", so it cannot hold up a
-  # build or a deploy yet. To make it a requirement, add test-e2e to the "needs" of the build and deploy jobs.
-  test-e2e:
-    name: Test E2E (browser, shard ${{ matrix.shard }} of 4)
+  # The API and the app for the browser tests are built once here and unpacked by every shard of test-e2e below,
+  # instead of each shard building them again (about a minute and a half per shard).
+  build-e2e:
+    name: Build for browser tests
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    # The same kind of throw-away SQL Server the API tests use. The password only protects this container.
-    services:
-      sqlserver:
-        image: mcr.microsoft.com/mssql/server:2022-latest
-        env:
-          ACCEPT_EULA: 'Y'
-          MSSQL_PID: Developer
-          MSSQL_SA_PASSWORD: Wtf-Test-Passw0rd!
-        ports:
-          - 1433:1433
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -164,28 +159,85 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            src/wtf-pos/package-lock.json
-            src/wtf-e2e/package-lock.json
+          cache-dependency-path: src/wtf-pos/package-lock.json
 
       - name: Cache app node_modules
         id: app-modules
         uses: actions/cache@v5
         with:
           path: src/wtf-pos/node_modules
-          key: ${{ runner.os }}-node20-app-modules-${{ hashFiles('src/wtf-pos/package-lock.json') }}
+          key: ${{ runner.os }}-node22-app-modules-${{ hashFiles('src/wtf-pos/package-lock.json') }}
 
       - name: Install app dependencies
         if: steps.app-modules.outputs.cache-hit != 'true'
         working-directory: src/wtf-pos
         run: npm ci
 
+      - name: Build the API and the database tool
+        run: dotnet build src/WTF.E2E.Database/WTF.E2E.Database.csproj -c Release -v q --nologo
+
+      - name: Build the app (e2e configuration)
+        working-directory: src/wtf-pos
+        run: npx ng build --configuration e2e --output-path ${{ runner.temp }}/e2e-app-dist
+
+      - name: Collect the builds
+        run: |
+          mkdir -p e2e-build/src/WTF.Api/bin/Release e2e-build/src/WTF.E2E.Database/bin/Release e2e-build/app
+          cp -r src/WTF.Api/bin/Release/net10.0 e2e-build/src/WTF.Api/bin/Release/
+          cp -r src/WTF.E2E.Database/bin/Release/net10.0 e2e-build/src/WTF.E2E.Database/bin/Release/
+          cp -r ${{ runner.temp }}/e2e-app-dist/. e2e-build/app/
+
+      - name: Upload the builds
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-build
+          path: e2e-build
+          retention-days: 1
+
+  # Browser tests (Playwright) against a throwaway database, split over 6 runners (each has its own SQL Server container,
+  # API and app). A failing test turns the job red, but no other job lists this one in "needs", so it cannot hold up a
+  # build or a deploy yet. To make it a requirement, add test-e2e to the "needs" of the build and deploy jobs.
+  test-e2e:
+    name: Test E2E (browser, shard ${{ matrix.shard }} of 6)
+    runs-on: ubuntu-26.04
+    needs: [build-e2e]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    # The same kind of throw-away SQL Server the API tests use. The password only protects this container.
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Wtf-Test-Passw0rd!
+        ports:
+          - 1433:1433
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.x'
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/wtf-e2e/package-lock.json
+
       - name: Cache test node_modules
         id: e2e-modules
         uses: actions/cache@v5
         with:
           path: src/wtf-e2e/node_modules
-          key: ${{ runner.os }}-node20-e2e-modules-${{ hashFiles('src/wtf-e2e/package-lock.json') }}
+          key: ${{ runner.os }}-node22-e2e-modules-${{ hashFiles('src/wtf-e2e/package-lock.json') }}
 
       - name: Install test dependencies
         if: steps.e2e-modules.outputs.cache-hit != 'true'
@@ -208,12 +260,26 @@ jobs:
             npx playwright install --with-deps chromium
           fi
 
-      # run.sh builds the API, creates a WTF_E2E_* database on the container, starts the API (5290) and the app (4300),
-      # runs the tests and drops the database. It waits for the container to accept logins.
+      - name: Download the builds
+        uses: actions/download-artifact@v7
+        with:
+          name: e2e-build
+          path: ${{ runner.temp }}/e2e-build
+
+      - name: Put the builds in place
+        run: |
+          mkdir -p src/WTF.Api/bin/Release src/WTF.E2E.Database/bin/Release
+          cp -r ${{ runner.temp }}/e2e-build/src/WTF.Api/bin/Release/net10.0 src/WTF.Api/bin/Release/
+          cp -r ${{ runner.temp }}/e2e-build/src/WTF.E2E.Database/bin/Release/net10.0 src/WTF.E2E.Database/bin/Release/
+
+      # run.sh creates a WTF_E2E_* database on the container, starts the API (5290) and the app (4300) from the builds
+      # above, runs the tests and drops the database. It waits for the container to accept logins.
       - name: Run browser tests
         env:
           E2E_SQL: Server=localhost,1433;User Id=sa;Password=Wtf-Test-Passw0rd!;TrustServerCertificate=true;Encrypt=false
-        run: bash src/wtf-e2e/run.sh --shard=${{ matrix.shard }}/4
+          E2E_PREBUILT: '1'
+          E2E_APP_DIST: ${{ runner.temp }}/e2e-build/app
+        run: bash src/wtf-e2e/run.sh --shard=${{ matrix.shard }}/6
 
       - name: Upload the test report
         if: always()
