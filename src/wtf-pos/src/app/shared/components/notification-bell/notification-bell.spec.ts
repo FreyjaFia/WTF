@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NotificationService } from '@core/services';
+import { BranchService } from '@core/services/branch.service';
 import { NotificationDto } from '@shared/models';
 import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,7 +23,9 @@ const row = (id: string, overrides: Partial<NotificationDto> = {}): Notification
 });
 
 describe('NotificationBellComponent', () => {
-  function setup(options: { unread?: number; items?: NotificationDto[]; listError?: boolean } = {}) {
+  const switchForRecord = vi.fn().mockReturnValue(false);
+
+function setup(options: { unread?: number; items?: NotificationDto[]; listError?: boolean } = {}) {
     const unread = signal(options.unread ?? 0);
     const changed = new Subject<void>();
     const service = {
@@ -37,7 +40,11 @@ describe('NotificationBellComponent', () => {
       markRead: vi.fn().mockReturnValue(of({ unreadCount: 0, unreadByKind: {} })),
     };
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: NotificationService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: NotificationService, useValue: service },
+        { provide: BranchService, useValue: { switchForRecord } },
+      ],
     });
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
@@ -113,6 +120,18 @@ describe('NotificationBellComponent', () => {
     expect(items[0].getAttribute('data-unread')).toBe('true');
     expect(items[1].getAttribute('data-unread')).toBe('false');
     expect(items[1].textContent).toContain('Reminder 2');
+  });
+
+  it('opening a row from another branch switches to that branch instead of navigating', () => {
+    switchForRecord.mockReturnValueOnce(true);
+    const { el, navigate, open, fixture } = setup({ items: [row('a', { branchId: 'b-2' })] });
+    open();
+
+    (el.querySelector('[data-bell-item]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(switchForRecord).toHaveBeenCalledWith('b-2');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('opening a row marks it read and goes to its screen', () => {

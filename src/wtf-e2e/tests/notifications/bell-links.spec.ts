@@ -276,4 +276,34 @@ test.describe('a bell row opens an order sold in another branch @notifications @
       await api.branches.closeQuietly(branch.id);
     }
   });
+
+  test('a bell row that names another branch switches the app to that branch before it opens', async ({ api, signIn }) => {
+    const branch = await api.branches.create(branchCode(), unique('Makati Ayala'));
+    try {
+      const row = {
+        id: '00000000-0000-0000-0000-0000000002c0',
+        kind: 'KitchenTicket',
+        severity: 'Info',
+        title: 'Kitchen ticket in another branch',
+        body: '1x Latte',
+        path: '/kitchen',
+        subjectId: null,
+        branchId: branch.id,
+        createdAt: new Date().toISOString(),
+        isRead: false,
+        reminderCount: 0,
+      };
+
+      const page = await signIn('owner', { landing: true });
+      await page.route(/\/api\/notifications\?(?:.*&)?pageSize=10(?:&.*)?$/, (route) =>
+        route.fulfill({ json: { items: [row], totalCount: 1, unreadCount: 1, unreadByKind: {} } }),
+      );
+      const bell = new NotificationBell(page);
+      await bell.open();
+      await bell.panel.locator('[data-bell-item]').filter({ hasText: row.title }).first().click();
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('wtf_active_branch'))).toBe(branch.id);
+    } finally {
+      await api.branches.closeQuietly(branch.id);
+    }
+  });
 });

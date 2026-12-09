@@ -2,6 +2,7 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { AlertService, NotificationService } from '@core/services';
+import { BranchService } from '@core/services/branch.service';
 import { ScrollLoaderComponent, SideDrawerComponent } from '@shared/components';
 import { AppRoutes } from '@shared/constants/app-routes';
 import { FilterButtonComponent } from '@shared/components/filter-button/filter-button';
@@ -31,6 +32,7 @@ export class NotificationsComponent implements OnInit {
   private readonly service = inject(NotificationService);
   private readonly alertService = inject(AlertService);
   private readonly router = inject(Router);
+  private readonly branchService = inject(BranchService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly alertsRoute = AppRoutes.Alerts;
@@ -158,6 +160,10 @@ export class NotificationsComponent implements OnInit {
     if (!item.isRead) {
       this.items.update((list) => list.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)));
       this.service.markRead({ ids: [item.id] }).subscribe({ error: () => undefined });
+    }
+
+    if (this.branchService.switchForRecord(item.branchId)) {
+      return;
     }
 
     if (item.path) {

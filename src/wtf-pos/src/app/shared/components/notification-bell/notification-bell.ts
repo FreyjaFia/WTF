@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { BranchService } from '@core/services/branch.service';
 import { NotificationService } from '@core/services';
 import { IconComponent } from '@shared/components/icons/icon/icon';
 import { AppRoutes } from '@shared/constants/app-routes';
@@ -38,6 +39,7 @@ const PANEL_SIZE = 10;
 export class NotificationBellComponent implements OnInit {
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly router = inject(Router);
+  private readonly branchService = inject(BranchService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly notifications = inject(NotificationService);
 
@@ -95,6 +97,10 @@ export class NotificationBellComponent implements OnInit {
     }
 
     this.close();
+    if (this.branchService.switchForRecord(item.branchId)) {
+      return;
+    }
+
     if (item.path) {
       void this.router.navigateByUrl(item.path);
     }

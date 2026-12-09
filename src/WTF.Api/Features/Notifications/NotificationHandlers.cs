@@ -67,13 +67,33 @@ public class GetNotificationsHandler(WTFDbContext db, IHttpContextAccessor httpC
             })
             .ToListAsync(cancellationToken);
 
+        var branchByOrder = await BranchesOfOrdersAsync(rows.Where(n => NotificationKinds.Orders.Contains(n.Kind) && n.SubjectId != null).Select(n => n.SubjectId!.Value).Distinct().ToList(), cancellationToken);
+
         var counts = await NotificationCounts.ForAsync(db, userId, cancellationToken);
         return new NotificationListDto(
             rows.Select(n => new NotificationDto(
-                n.Id, n.Kind, SeverityName(n.Severity), n.Title, n.Body, n.Path, n.SubjectId, n.CreatedAt, n.IsRead, n.ReminderCount)).ToList(),
+                n.Id, n.Kind, SeverityName(n.Severity), n.Title, n.Body, n.Path, n.SubjectId, n.CreatedAt, n.IsRead, n.ReminderCount,
+                n.SubjectId is { } subject && branchByOrder.TryGetValue(subject, out var branchId) ? branchId : null)).ToList(),
             total,
             counts.UnreadCount,
             counts.UnreadByKind);
+    }
+
+    // A row about an order says which branch the order is in, so the app can switch there before opening it. Only branches the person may use are named.
+    private async Task<Dictionary<Guid, Guid>> BranchesOfOrdersAsync(List<Guid> orderIds, CancellationToken cancellationToken)
+    {
+        if (orderIds.Count == 0)
+        {
+            return [];
+        }
+
+        var filterByBranch = db.BranchFilterEnabled;
+        var allowedBranchIds = db.AllowedBranchIds.ToList();
+        return await db.Orders
+            .AsNoTracking()
+            .IgnoreQueryFilters([WTFDbContext.BranchFilterName])
+            .Where(o => orderIds.Contains(o.Id) && (!filterByBranch || allowedBranchIds.Contains(o.BranchId)))
+            .ToDictionaryAsync(o => o.Id, o => o.BranchId, cancellationToken);
     }
 
     private static string SeverityName(byte severity) => severity switch

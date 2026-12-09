@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AlertService, NotificationService } from '@core/services';
+import { BranchService } from '@core/services/branch.service';
 import { NotificationDto } from '@shared/models';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,8 @@ const row = (id: string, overrides: Partial<NotificationDto> = {}): Notification
 });
 
 describe('NotificationsComponent', () => {
+  const switchForRecord = vi.fn().mockReturnValue(false);
+
   beforeEach(() => {
     vi.stubGlobal(
       'IntersectionObserver',
@@ -59,6 +62,7 @@ describe('NotificationsComponent', () => {
         provideRouter([]),
         { provide: NotificationService, useValue: service },
         { provide: AlertService, useValue: alerts },
+        { provide: BranchService, useValue: { switchForRecord } },
       ],
     });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -180,6 +184,17 @@ describe('NotificationsComponent', () => {
     const { el } = setup({ items: [row('a')], total: 1 });
 
     expect(el.querySelector('[data-testid="load-more"]')).toBeNull();
+  });
+
+  it('a row from another branch switches to that branch instead of navigating', () => {
+    switchForRecord.mockReturnValueOnce(true);
+    const { rows, navigate, fixture } = setup({ items: [row('a', { branchId: 'b-2' })] });
+
+    rows()[0].click();
+    fixture.detectChanges();
+
+    expect(switchForRecord).toHaveBeenCalledWith('b-2');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('opening a row marks it read and goes to its screen; a read row only navigates', () => {

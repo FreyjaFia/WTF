@@ -1338,6 +1338,35 @@ async Task SeedMainShopAsync()
         }
 
         added.Add($"{branchKitchenSpecs.Count} kitchen board orders at BGC and Quezon City");
+
+        // A ticket from another branch, newest in the bell: opening it switches the app to BGC and shows the board there.
+        var bgcBranchId = branchRows["BGC"];
+        var bgcTicket = await db.Orders.IgnoreQueryFilters().AsNoTracking()
+            .Where(o => o.TenantId == shopId && o.BranchId == bgcBranchId && o.KitchenStatus == (byte)KitchenState.New)
+            .OrderByDescending(o => o.CreatedAt)
+            .Select(o => new { o.Id, o.OrderNumber })
+            .FirstOrDefaultAsync();
+        var bgcKitchenUser = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username == "kitchen" && u.TenantId == shopId);
+        if (bgcTicket is not null)
+        {
+            foreach (var person in new[] { bgcKitchenUser, manager, owner }.Where(u => u is not null).DistinctBy(u => u!.Id))
+            {
+                db.Notifications.Add(new Notification
+                {
+                    UserId = person!.Id,
+                    Kind = "KitchenTicket",
+                    Severity = 0,
+                    Title = KitchenAlertRules.TicketTitle($"#{bgcTicket.OrderNumber}"),
+                    Body = "2x Spanish Latte, 1x Croissant",
+                    Path = "/kitchen",
+                    SubjectId = bgcTicket.Id,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            await db.SaveChangesAsync();
+            added.Add("a kitchen ticket bell row for the BGC branch");
+        }
     }
 
     // Two weeks of finished kitchen orders, so the Kitchen Speed report has a history: the morning rush and the lunch peak run

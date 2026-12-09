@@ -11,6 +11,7 @@ export interface NotificationDto {
   createdAt: string;
   isRead: boolean;
   reminderCount: number;
+  branchId?: string | null;
 }
 
 export interface NotificationCountsDto {

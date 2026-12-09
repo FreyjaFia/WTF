@@ -10,7 +10,8 @@ public record NotificationDto(
     Guid? SubjectId,
     DateTime CreatedAt,
     bool IsRead,
-    int ReminderCount);
+    int ReminderCount,
+    Guid? BranchId = null);
 
 public record NotificationListDto(
     List<NotificationDto> Items,

@@ -55,6 +55,26 @@ public class NotificationHandlerTests
     }
 
     [Fact]
+    public async Task List_AnOrderRowNamesTheBranchOfItsOrder_AndOtherRowsNameNone()
+    {
+        var branchId = Guid.NewGuid();
+        var orderId = Guid.NewGuid();
+        await using (var db = TestDb.Create(_db))
+        {
+            db.Orders.Add(new Order { Id = orderId, BranchId = branchId, StatusId = 1, CreatedAt = DateTime.UtcNow, CreatedBy = _me });
+            db.Notifications.Add(new Notification { Id = Guid.NewGuid(), UserId = _me, Kind = "KitchenTicket", Title = "Kitchen ticket", Body = "Latte", Path = "/kitchen", SubjectId = orderId, CreatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        await Add(_me, "StockAlert", minutesAgo: 5);
+
+        var result = await List().Handle(new GetNotificationsQuery(), CancellationToken.None);
+
+        result.Items.Single(i => i.Kind == "KitchenTicket").BranchId.ShouldBe(branchId);
+        result.Items.Single(i => i.Kind == "StockAlert").BranchId.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task List_FiltersByKindAndUnread()
     {
         await Add(_me, "StockAlert");
