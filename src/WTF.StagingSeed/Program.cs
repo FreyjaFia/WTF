@@ -7,6 +7,7 @@ using WTF.Api.Features.Inventory;
 using WTF.Api.Features.Inventory.Counts;
 using WTF.Api.Features.Inventory.Purchasing;
 using WTF.Api.Features.Inventory.Waste;
+using WTF.Api.Features.OrderLinks;
 using WTF.Api.Features.Orders.Enums;
 using WTF.Api.Features.Platform;
 using WTF.Api.Features.Promotions.DTOs;
@@ -703,7 +704,7 @@ async Task SeedMainShopAsync()
     var customerRows = new (string First, string? Last, string? Address, string? Phone, bool Link)[]
     {
         ("Maria", "Santos", "12 Rizal Street, Barangay Poblacion, Makati City", "09171234567", true),
-        ("Juan", "Dela Cruz", "45 Mabini Avenue, Quezon City", "09181234567", false),
+        ("Juan", "Dela Cruz", "45 Mabini Avenue, Quezon City", "09181234567", true),
         ("Ana", null, null, null, false),
     };
     var customers = new Dictionary<string, Customer>();
@@ -965,6 +966,134 @@ async Task SeedMainShopAsync()
         }
     }
 
+    var seededLinkOrderIds = new HashSet<Guid>();
+    // Customer ordering links: Maria has one per branch, Juan one at Main. The link orders above are tied to them, a few more
+    // orders in other states and branches are added, and three order chats are written (one the shop has not read, one the
+    // customer has not read, one finished). The tokens are random, so the links are new after every deploy.
+    if (!await db.ShortLinks.IgnoreQueryFilters().AnyAsync(l => l.TenantId == shopId))
+    {
+        var linkBranches = await db.Branches.IgnoreQueryFilters().Where(b => b.TenantId == shopId && b.IsActive).ToListAsync();
+        var linkMain = linkBranches.First(b => b.IsMain);
+        var links = new Dictionary<(string Customer, Guid BranchId), ShortLink>();
+        void AddLink(string customerName, Branch branch, int daysAgo)
+        {
+            var link = new ShortLink
+            {
+                Id = Guid.NewGuid(),
+                Token = OrderLinkToken.Generate(),
+                TargetType = OrderLinkToken.TargetType,
+                TargetId = customers[customerName].Id,
+                CreatedAt = now.AddDays(-daysAgo),
+                CreatedBy = owner.Id,
+                LastUsedAt = now.AddMinutes(-5),
+                TenantId = shopId,
+                BranchId = branch.Id,
+            };
+            db.ShortLinks.Add(link);
+            links[(customerName, branch.Id)] = link;
+        }
+
+        foreach (var branch in linkBranches.OrderByDescending(b => b.IsMain).ThenBy(b => b.Name))
+        {
+            AddLink("Maria", branch, branch.IsMain ? 14 : 6);
+        }
+
+        AddLink("Juan", linkMain, 3);
+        await db.SaveChangesAsync();
+
+        var linkPricing = await LoadBranchPricingAsync(db, shopId);
+        var linkVat = settings?.VatRegistered ?? false;
+        var linkSpecs = new List<OrderSpec>
+        {
+            new("link order, delivered", "Please ring the doorbell twice", OrderStatusEnum.Completed, PaymentMethodEnum.GCash, "Maria", -28, [new("Latte", 2, ["Large", "Vanilla"]), new("Croissant", 1, [])], FromLink: true),
+            new("link order, ready for pickup", "Name on the cup: Maria", OrderStatusEnum.Pending, null, "Maria", 0, [new("Latte", 1, ["Large", "Iced"]), new("Ham and Cheese Sandwich", 1, [])], MinutesAgo: -22, FromLink: true, Kitchen: new(KitchenState.Ready, StartedMinutesAfter: 2, ReadyMinutesAfter: 11)),
+            new("BGC link order waiting approval", "Extra hot please", OrderStatusEnum.PendingApproval, null, "Maria", 0, [new("Spanish Latte", 2, []), new("Basque Cheesecake Slice", 1, [])], MinutesAgo: -8, FromLink: true, BranchCode: "BGC"),
+            new("BGC link order, completed", "Delivered to the lobby", OrderStatusEnum.Completed, PaymentMethodEnum.GCash, "Maria", -52, [new("Ube Cheese Pandesal", 3, []), new("Latte", 1, ["Medium", "Hot"])], FromLink: true, BranchCode: "BGC"),
+            new("Quezon City link order accepted", "Pickup in 30 minutes", OrderStatusEnum.Pending, null, "Maria", 0, [new("Kapeng Barako", 2, []), new("Croissant", 1, [])], MinutesAgo: -25, FromLink: true, BranchCode: "QC", Kitchen: new(KitchenState.Preparing, StartedMinutesAfter: 3)),
+            new("Quezon City link order, completed", null, OrderStatusEnum.Completed, PaymentMethodEnum.Cash, "Maria", -76, [new("Kapeng Barako", 2, [])], FromLink: true, BranchCode: "QC"),
+        };
+
+        var linkStatusIds = await db.Statuses.Select(s => s.Id).ToListAsync();
+        var linkOrders = new Dictionary<string, Order>();
+        foreach (var spec in linkSpecs.Where(sp => linkStatusIds.Contains((int)sp.Status)).OrderBy(sp => sp.HoursAgo).ThenBy(sp => sp.MinutesAgo))
+        {
+            linkOrders[spec.Label] = AddOrder(db, spec, products, addOnProducts, customers, owner, shopId, now, linkVat, linkPricing);
+            seededLinkOrderIds.Add(linkOrders[spec.Label].Id);
+            await db.SaveChangesAsync();
+        }
+
+        var namesById = customers.ToDictionary(c => c.Value.Id, c => c.Key);
+        var orphans = await db.Orders.IgnoreQueryFilters()
+            .Where(o => o.TenantId == shopId && o.Source == (byte)OrderSourceEnum.CustomerLink && o.OrderLinkId == null && o.CustomerId != null)
+            .ToListAsync();
+        foreach (var orphan in orphans)
+        {
+            if (links.TryGetValue((namesById[orphan.CustomerId!.Value], orphan.BranchId), out var own))
+            {
+                orphan.OrderLinkId = own.Id;
+            }
+        }
+
+        await db.SaveChangesAsync();
+
+        var waitingAtMain = orphans.FirstOrDefault(o => o.StatusId == (int)OrderStatusEnum.PendingApproval && o.CustomerId == customers["Maria"].Id && o.BranchId == linkMain.Id);
+        var chats = new List<(Order? Order, (MessageSender Sender, string Body, int MinutesAfter, bool Read)[] Lines)>
+        {
+            (linkOrders.GetValueOrDefault("BGC link order waiting approval"), [
+                (MessageSender.Customer, "Hi! Can you add an extra shot to the Spanish Latte?", 2, false)]),
+            (linkOrders.GetValueOrDefault("link order, ready for pickup"), [
+                (MessageSender.Customer, "Hello, is my order ready around 5 PM?", 3, true),
+                (MessageSender.Staff, "Yes, it is ready now. See you at the counter!", 12, false)]),
+            (linkOrders.GetValueOrDefault("BGC link order, completed"), [
+                (MessageSender.Customer, "Thank you, the pandesal was still warm!", 55, true),
+                (MessageSender.Staff, "Glad you liked it, Maria. See you again soon!", 58, true)]),
+            (waitingAtMain, [
+                (MessageSender.Customer, "Please call me when you are at the gate, the bell is broken.", 1, true),
+                (MessageSender.Staff, "Noted, we will call you when the rider arrives.", 4, true)]),
+        };
+
+        foreach (var (chatOrder, lines) in chats)
+        {
+            if (chatOrder is null)
+            {
+                continue;
+            }
+
+            var number = await db.Orders.IgnoreQueryFilters().AsNoTracking().Where(o => o.Id == chatOrder.Id).Select(o => o.OrderNumber).FirstAsync();
+            var conversation = new Conversation
+            {
+                Id = Guid.NewGuid(),
+                CustomerId = chatOrder.CustomerId!.Value,
+                Kind = (byte)ConversationKind.Order,
+                OrderId = chatOrder.Id,
+                Title = ConversationRules.OrderTitle(number),
+                CreatedAt = chatOrder.CreatedAt.AddMinutes(lines[0].MinutesAfter),
+                LastMessageAt = chatOrder.CreatedAt.AddMinutes(lines[^1].MinutesAfter),
+                TenantId = shopId,
+            };
+            db.Conversations.Add(conversation);
+            foreach (var (sender, body, minutesAfter, read) in lines)
+            {
+                var sentAt = chatOrder.CreatedAt.AddMinutes(minutesAfter);
+                db.ConversationMessages.Add(new ConversationMessage
+                {
+                    Id = Guid.NewGuid(),
+                    ConversationId = conversation.Id,
+                    SenderType = (byte)sender,
+                    SenderUserId = sender == MessageSender.Staff ? owner.Id : null,
+                    Body = body,
+                    CreatedAt = sentAt,
+                    ReadByStaffAt = sender == MessageSender.Staff || read ? sentAt.AddMinutes(1) : null,
+                    ReadByCustomerAt = sender == MessageSender.Customer || read ? sentAt.AddMinutes(1) : null,
+                    TenantId = shopId,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync();
+        added.Add("customer ordering links (Maria at every branch, Juan at Main) with link orders in several states and three order chats");
+    }
+
     // Order rows in the bell, so two different orders can be opened one after the other from the bell on staging.
     if (!await db.Notifications.IgnoreQueryFilters().AnyAsync(n => n.Kind == "OrderStatus" && n.TenantId == shopId))
     {
@@ -1031,7 +1160,8 @@ async Task SeedMainShopAsync()
         var boardOrders = ordersByAge.Where(o => o.KitchenStatus != null).Take(4).ToList();
         // Online orders and customer chat belong to orders a customer placed through their link; the chat panel only opens for those.
         var linkOrders = await db.Orders.IgnoreQueryFilters()
-            .Where(o => o.TenantId == shopId && o.Source == (byte)OrderSourceEnum.CustomerLink && o.CustomerId != null)
+            .Where(o => o.TenantId == shopId && o.Source == (byte)OrderSourceEnum.CustomerLink && o.CustomerId != null && !seededLinkOrderIds.Contains(o.Id)
+                && !db.Conversations.Any(c => c.OrderId == o.Id))
             .OrderByDescending(o => o.CreatedAt)
             .Select(o => new { o.Id, o.OrderNumber, o.StatusId, o.CustomerId, o.CreatedAt, CustomerName = o.Customer!.FirstName })
             .Take(2)
