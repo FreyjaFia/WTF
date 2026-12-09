@@ -306,4 +306,61 @@ test.describe('a bell row opens an order sold in another branch @notifications @
       await api.branches.closeQuietly(branch.id);
     }
   });
+
+  // The same click, started from every kind of page: the order that opens must be the one the row names, in the row's branch.
+  const STARTING_PAGES: ReadonlyArray<{ readonly name: string; readonly path: (orderId: string) => string }> = [
+    { name: 'order details', path: (id) => `/orders/details/${id}` },
+    { name: 'order editor', path: (id) => `/orders/editor/${id}` },
+    { name: 'order list', path: () => ROUTES.ordersList },
+    { name: 'dashboard', path: () => ROUTES.dashboard },
+  ];
+  for (const start of STARTING_PAGES) {
+    for (const where of ['another branch', 'the same branch'] as const) {
+      test(`a bell row for an order in ${where} opens that order from the ${start.name}`, async ({ api, signIn }) => {
+        const branch = await api.branches.create(branchCode(), unique('Makati Ayala'));
+        try {
+          const first = await api.products.create({ price: 80 });
+          const second = await api.products.create({ price: 85 });
+          const current = await api.orders.create({ status: OrderStatus.Pending, items: [{ productId: first.id, quantity: 1 }] }, 'owner');
+          const targetResponse = await api.client.call('owner', 'POST', 'orders', {
+            headers: where === 'another branch' ? inBranch(branch.id) : {},
+            body: api.orders.body({ status: OrderStatus.Pending, items: [{ productId: second.id, quantity: 1 }] }),
+          });
+          const target = await ApiClient.parse<{ id: string; orderNumber: number; branchId: string }>(targetResponse, 'create the order the row names');
+          const row = {
+            id: '00000000-0000-0000-0000-0000000002d0',
+            kind: 'OrderCreated',
+            severity: 'Info',
+            title: 'Row for the other order',
+            body: `Order #${target.orderNumber}`,
+            path: `/orders/editor/${target.id}`,
+            subjectId: target.id,
+            branchId: target.branchId,
+            createdAt: new Date().toISOString(),
+            isRead: false,
+            reminderCount: 0,
+          };
+
+          const page = await signIn('owner', { landing: true });
+          await page.route(/\/api\/notifications\?(?:.*&)?pageSize=10(?:&.*)?$/, (route) =>
+            route.fulfill({ json: { items: [row], totalCount: 1, unreadCount: 1, unreadByKind: {} } }),
+          );
+          await page.goto(start.path(current.id));
+          await expect(page.locator('app-root')).toBeVisible();
+          const bell = new NotificationBell(page);
+          await bell.open();
+          await bell.panel.locator('[data-bell-item]').filter({ hasText: row.title }).first().click();
+
+          await expect(page).toHaveURL(new RegExp(`/orders/editor/${target.id}`));
+          await expect(page.getByText(second.name).first()).toBeVisible();
+          await expect(page.getByText(first.name)).toHaveCount(0);
+          if (where === 'another branch') {
+            await expect.poll(() => page.evaluate(() => localStorage.getItem('wtf_active_branch'))).toBe(branch.id);
+          }
+        } finally {
+          await api.branches.closeQuietly(branch.id);
+        }
+      });
+    }
+  }
 });

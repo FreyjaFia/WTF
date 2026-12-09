@@ -193,7 +193,7 @@ describe('NotificationsComponent', () => {
     rows()[0].click();
     fixture.detectChanges();
 
-    expect(switchForRecord).toHaveBeenCalledWith('b-2');
+    expect(switchForRecord).toHaveBeenCalledWith('b-2', '/inventory/items/details/a');
     expect(navigate).not.toHaveBeenCalled();
   });
 

@@ -14,6 +14,7 @@ import { ServiceErrorMessages } from '@core/messages';
 import { AppRoutes } from '@shared/constants/app-routes';
 import { AlertService } from './alert.service';
 import { AuthService } from './auth.service';
+import { BranchService } from './branch.service';
 import { HuaweiPush } from './huawei-push.plugin';
 import { NotificationService } from './notification.service';
 
@@ -39,6 +40,7 @@ export class PushNotificationService implements OnDestroy {
   private readonly alerts = inject(AlertService);
   private readonly zone = inject(NgZone);
   private readonly router = inject(Router);
+  private readonly branchService = inject(BranchService);
   private readonly notifications = inject(NotificationService);
   private readonly baseUrl = `${environment.apiUrl}/push`;
   private loginSub: Subscription | null = null;
@@ -282,14 +284,14 @@ export class PushNotificationService implements OnDestroy {
             ? this.resolveOrderPath(data, AppRoutes.OrderDetailsById)
             : (data['path'] ?? '');
         if (path) {
-          void this.navigateToPath(path);
+          void this.navigateToPath(path, data['branchId']);
         }
       });
 
       LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
         const path = event.notification?.extra?.path as string | undefined;
         if (path) {
-          void this.navigateToPath(path);
+          void this.navigateToPath(path, event.notification?.extra?.branchId as string | undefined);
         }
       });
     }
@@ -340,7 +342,7 @@ export class PushNotificationService implements OnDestroy {
           id,
           title: notification.title ?? 'WTF POS',
           body: notification.body ?? '',
-          extra: { path },
+          extra: { path, branchId: data['branchId'] },
           channelId: 'orders',
           smallIcon: 'ic_stat_wtfv2',
         },
@@ -379,7 +381,7 @@ export class PushNotificationService implements OnDestroy {
     }
   }
 
-  private async navigateToPath(path: string): Promise<void> {
+  private async navigateToPath(path: string, branchId?: string): Promise<void> {
     const canNavigate = await this.ensureSession();
     if (!canNavigate) {
       this.zone.run(() => {
@@ -390,6 +392,10 @@ export class PushNotificationService implements OnDestroy {
     }
 
     this.zone.run(() => {
+      if (this.branchService.switchForRecord(branchId, path)) {
+        return;
+      }
+
       this.router.navigateByUrl(path).catch(() => {
         window.location.assign(path);
       });

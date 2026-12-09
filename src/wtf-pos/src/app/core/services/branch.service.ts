@@ -21,6 +21,8 @@ import { currentTenantId, currentUserId } from './tenant-context';
 const STORAGE_KEY = 'wtf_active_branch';
 const MINE_STORAGE_KEY = 'wtf_my_branches';
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RECORD_SWITCH_KEY = 'wtf_record_switch';
+const RECORD_SWITCH_GUARD_MS = 5000;
 
 @Injectable({ providedIn: 'root' })
 export class BranchService {
@@ -74,15 +76,29 @@ export class BranchService {
     writeStored(id);
   }
 
-  public switchForRecord(branchId: string | null | undefined): boolean {
+  public switchForRecord(branchId: string | null | undefined, openPath?: string | null): boolean {
     const active = this._activeId();
-    const allowed = this.branches().some((b) => b.id === branchId);
-    if (!branchId || !this.isMultiBranch() || active === ALL_BRANCHES || active === branchId || !allowed || !navigator.onLine) {
+    const usable = this.branches().some((b) => b.id === branchId && b.isActive);
+    if (!branchId || !this.isMultiBranch() || active === ALL_BRANCHES || active === branchId || !usable || !navigator.onLine) {
       return false;
     }
 
+    // A second switch to the same branch within seconds means the first one did not stick; stop rather than reload forever.
+    const marker = `${branchId}|${openPath ?? window.location.pathname}`;
+    const last = sessionStorage.getItem(RECORD_SWITCH_KEY)?.split('@');
+    if (last?.[0] === marker && Date.now() - Number(last[1]) < RECORD_SWITCH_GUARD_MS) {
+      return false;
+    }
+
+    sessionStorage.setItem(RECORD_SWITCH_KEY, `${marker}@${Date.now()}`);
     writeStored(branchId);
-    window.location.reload();
+    // From the bell the page is still the old one, so load the page the row names; a record page that found its own branch reloads itself.
+    if (openPath) {
+      window.location.assign(openPath);
+    } else {
+      window.location.reload();
+    }
+
     return true;
   }
 

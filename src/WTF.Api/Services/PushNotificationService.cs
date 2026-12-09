@@ -108,6 +108,7 @@ public sealed class PushNotificationService(
         {
             ["orderId"] = order.Id.ToString(),
             ["orderNumber"] = order.OrderNumber.ToString(),
+            ["branchId"] = order.BranchId.ToString(),
             ["path"] = order.StatusId == (int)OrderStatusEnum.Pending ? $"/orders/editor/{order.Id}" : $"/orders/details/{order.Id}"
         };
 
@@ -133,6 +134,7 @@ public sealed class PushNotificationService(
         {
             ["orderId"] = order.Id.ToString(),
             ["orderNumber"] = order.OrderNumber.ToString(),
+            ["branchId"] = order.BranchId.ToString(),
             ["type"] = PushTypes.OnlineOrder,
             ["path"] = "/orders/list"
         };
@@ -174,6 +176,7 @@ public sealed class PushNotificationService(
         {
             ["orderId"] = order.Id.ToString(),
             ["orderNumber"] = order.OrderNumber.ToString(),
+            ["branchId"] = order.BranchId.ToString(),
             ["type"] = PushTypes.OrderMessage,
             ["path"] = $"/orders/{screen}/{order.Id}?chat=open",
             ["chat"] = "open"
@@ -212,6 +215,7 @@ public sealed class PushNotificationService(
         {
             ["orderId"] = order.Id.ToString(),
             ["orderNumber"] = order.OrderNumber.ToString(),
+            ["branchId"] = order.BranchId.ToString(),
             ["status"] = newStatus.ToString(),
             ["path"] = $"/orders/details/{order.Id}"
         };
@@ -399,6 +403,7 @@ public sealed class PushNotificationService(
             {
                 ["orderId"] = order.Id.ToString(),
                 ["orderNumber"] = order.OrderNumber.ToString(),
+                ["branchId"] = order.BranchId.ToString(),
                 ["type"] = PushTypes.OrderReady,
                 ["path"] = $"/orders/details/{order.Id}",
                 ["tag"] = $"ready-{order.Id}"
@@ -425,6 +430,7 @@ public sealed class PushNotificationService(
     {
         ["orderId"] = order.Id.ToString(),
         ["orderNumber"] = order.OrderNumber.ToString(),
+        ["branchId"] = order.BranchId.ToString(),
         ["type"] = type,
         ["path"] = "/kitchen",
         ["tag"] = $"kitchen-{order.Id}"

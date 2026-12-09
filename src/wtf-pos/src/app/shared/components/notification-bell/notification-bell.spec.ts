@@ -130,7 +130,7 @@ function setup(options: { unread?: number; items?: NotificationDto[]; listError?
     (el.querySelector('[data-bell-item]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(switchForRecord).toHaveBeenCalledWith('b-2');
+    expect(switchForRecord).toHaveBeenCalledWith('b-2', '/inventory/items/details/a');
     expect(navigate).not.toHaveBeenCalled();
   });
 
