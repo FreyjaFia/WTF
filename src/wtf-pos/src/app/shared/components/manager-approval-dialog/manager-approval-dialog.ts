@@ -44,5 +44,6 @@ export class ManagerApprovalDialogComponent {
     const { username, password } = this.form.getRawValue();
     this.approved.emit({ username: username.trim(), password });
     this.form.controls.password.reset('');
+    this.submitted.set(false);
   }
 }
