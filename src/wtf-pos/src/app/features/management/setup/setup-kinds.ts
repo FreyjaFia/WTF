@@ -1,6 +1,6 @@
 import { AuthService } from '@core/services';
 
-export type SetupKindId = 'categories' | 'subcategories' | 'addon-types' | 'waste-reasons' | 'suppliers';
+export type SetupKindId = 'categories' | 'subcategories' | 'addon-types' | 'waste-reasons' | 'refund-reasons' | 'suppliers';
 
 export interface SetupKind {
   readonly id: SetupKindId;
@@ -38,6 +38,13 @@ export const SETUP_KINDS: readonly SetupKind[] = [
     group: 'Inventory',
     description: 'The reasons staff choose when they record waste',
     canOpen: (auth) => auth.canManageWasteReasons(),
+  },
+  {
+    id: 'refund-reasons',
+    label: 'Refund Reasons',
+    group: 'Orders',
+    description: 'The reasons staff choose when they cancel or refund an order',
+    canOpen: (auth) => auth.canManageRefundReasons(),
   },
   {
     id: 'suppliers',

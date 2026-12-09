@@ -14,6 +14,7 @@ import {
   PagedResultDto,
   SeniorPwdIdCheckDto,
   UpdateOrderCommand,
+  VoidOrderRequest,
 } from '@shared/models';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -306,13 +307,15 @@ export class OrderService {
     );
   }
 
-  public voidOrder(
-    id: string,
-    note?: string | null,
-    notReturnedLineIds: string[] = [],
-  ): Observable<OrderDto> {
+  public voidOrder(id: string, request: VoidOrderRequest = {}): Observable<OrderDto> {
+    const body = {
+      reasonId: request.reasonId ?? null,
+      note: request.note ?? null,
+      notReturnedLineIds: request.notReturnedLineIds ?? [],
+    };
+
     return this.http
-      .patch<OrderDto>(`${this.baseUrl}/${id}/void`, { note: note ?? null, notReturnedLineIds })
+      .patch<OrderDto>(`${this.baseUrl}/${id}/void`, body)
       .pipe(
         catchError((error: HttpErrorResponse) => {
           console.error('Error voiding order:', error);

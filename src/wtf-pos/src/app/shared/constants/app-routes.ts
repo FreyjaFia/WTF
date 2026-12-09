@@ -84,4 +84,5 @@ export const AppRoutes = {
   ManagementBranches: '/management/branches',
   ManagementSchemaScripts: '/management/schema-scripts',
   ManagementSyncPolicy: '/management/sync-policy',
+  ManagementRefundReasons: '/management/setup/refund-reasons',
 } as const;

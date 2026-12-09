@@ -31,3 +31,4 @@ export * from './subscription.models';
 export * from './catalog.models';
 export * from './offline-sync-policy.models';
 export * from './branch.models';
+export * from './refund.models';

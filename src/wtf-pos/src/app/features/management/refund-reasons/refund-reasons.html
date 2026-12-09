@@ -1,0 +1,395 @@
+<div class="flex h-full flex-col pt-4 md:pt-0">
+  <div class="mb-4 flex shrink-0 flex-col gap-3 sm:mb-6">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex min-w-0 items-start gap-4">
+        @if (backRoute(); as back) {
+          <a
+            draggable="false"
+            class="app-btn app-btn-ghost mt-1 shrink-0 p-2"
+            [routerLink]="back"
+            aria-label="Go back"
+            title="Back"
+            data-testid="setup-back"
+          >
+            <app-icon name="icon-back" [class]="'h-5 w-5 text-gray-600'" />
+          </a>
+        }
+        <div class="flex min-w-0 flex-col gap-1">
+          <h1 class="shrink-0 text-xl font-bold text-gray-900 sm:text-2xl">Refund Reasons</h1>
+          <p class="text-xs text-gray-500 sm:text-sm">
+            The reasons staff choose when they cancel or refund an order
+          </p>
+        </div>
+      </div>
+      @if (canManage()) {
+        <button
+          type="button"
+          class="app-btn app-btn-primary app-btn-sm"
+          data-testid="add-refund-reason"
+          (click)="openAdd()"
+        >
+          <app-icon name="icon-plus" [class]="'h-4 w-4'" />
+          Add Reason
+        </button>
+      }
+    </div>
+
+    <div class="ml-auto flex items-center justify-end gap-2">
+      <app-filter-button [count]="activeFilterCount()" (pressed)="openFilters()" />
+      @if (!isAndroid) {
+        <button
+          class="app-btn app-btn-ghost p-2"
+          [class.opacity-70]="isRefreshing()"
+          type="button"
+          (click)="refresh()"
+          [disabled]="isRefreshing()"
+          aria-label="Refresh refund reasons"
+        >
+          <app-icon
+            name="icon-refresh"
+            [class]="
+              isRefreshing() ? 'h-5 w-5 animate-spin text-gray-600' : 'h-5 w-5 text-gray-600'
+            "
+            [fill]="'currentColor'"
+          />
+        </button>
+      }
+    </div>
+  </div>
+
+  <app-side-drawer
+    [isOpen]="isFiltersOpen()"
+    title="Reason Filters"
+    subtitle="Refine the refund reason list"
+    [showOnDesktop]="true"
+    (closed)="closeFilters()"
+  >
+    <div class="space-y-3">
+      <div class="rounded-xl border border-gray-200 bg-surface p-3">
+        <div class="mb-3 flex items-center justify-between">
+          <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">Status</p>
+          <button type="button" class="app-btn app-btn-secondary app-btn-xs" (click)="setStatusFilter('all')">
+            Clear
+          </button>
+        </div>
+        <div class="space-y-2">
+          @for (option of statusOptions; track option.value) {
+            <label class="flex cursor-pointer items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm text-gray-700">
+              <span>{{ option.label }}</span>
+              <input
+                type="radio"
+                name="refund-status-filter"
+                class="radio radio-sm"
+                [checked]="statusFilter() === option.value"
+                [attr.data-testid]="'filter-status-' + option.value"
+                (change)="setStatusFilter(option.value)"
+              />
+            </label>
+          }
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-gray-200 bg-surface p-3">
+        <div class="mb-3 flex items-center justify-between">
+          <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">Applies to</p>
+          <button type="button" class="app-btn app-btn-secondary app-btn-xs" (click)="setAppliesFilter('all')">
+            Clear
+          </button>
+        </div>
+        <div class="space-y-2">
+          @for (option of appliesOptions; track option.value) {
+            <label class="flex cursor-pointer items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm text-gray-700">
+              <span>{{ option.label }}</span>
+              <input
+                type="radio"
+                name="refund-applies-filter"
+                class="radio radio-sm"
+                [checked]="appliesFilter() === option.value"
+                [attr.data-testid]="'filter-applies-' + option.value"
+                (change)="setAppliesFilter(option.value)"
+              />
+            </label>
+          }
+        </div>
+      </div>
+    </div>
+  </app-side-drawer>
+
+  @if (isLoading()) {
+    <div class="flex justify-center py-8">
+      <span class="loading loading-spinner loading-lg"></span>
+    </div>
+  } @else {
+    <app-pull-to-refresh [refreshing]="isRefreshing()" (refreshTriggered)="refresh()">
+      @if (connectionFailed()) {
+        <app-connection-error />
+      } @else if (sortedReasons().length === 0) {
+        <div class="bg-surface rounded-lg p-8 text-center shadow-lg">
+          <div class="mb-3 flex justify-center">
+            <app-icon name="icon-tag" [class]="'h-12 w-12 opacity-60'" />
+          </div>
+          <p class="text-lg font-semibold text-gray-700">No refund reasons found</p>
+          <p class="text-sm text-gray-500">Add a reason so orders can be cancelled or refunded.</p>
+        </div>
+      } @else {
+        <div class="space-y-2 pb-4 lg:space-y-3">
+          <div
+            class="bg-surface sticky top-0 z-10 hidden grid-cols-12 items-start gap-4 border-b border-gray-100 px-4 pt-3 pb-5 lg:grid"
+          >
+            <app-sort-header
+              class="col-span-3"
+              label="Name"
+              align="start"
+              [active]="sortColumn() === 'name'"
+              [direction]="sortDirection()"
+              (sorted)="toggleSort('name')"
+            />
+            <app-sort-header
+              class="col-span-2"
+              label="Applies to"
+              align="center"
+              [active]="sortColumn() === 'applies'"
+              [direction]="sortDirection()"
+              (sorted)="toggleSort('applies')"
+            />
+            <app-sort-header
+              class="col-span-2"
+              label="Status"
+              align="center"
+              [active]="sortColumn() === 'status'"
+              [direction]="sortDirection()"
+              (sorted)="toggleSort('status')"
+            />
+            <div
+              class="col-span-2 text-center text-xs font-semibold tracking-wider text-gray-600 uppercase"
+            >
+              Rules
+            </div>
+            <app-sort-header
+              class="col-span-1"
+              label="Order"
+              align="center"
+              [active]="sortColumn() === 'order'"
+              [direction]="sortDirection()"
+              (sorted)="toggleSort('order')"
+            />
+            <div class="col-span-1"></div>
+          </div>
+          <ul class="space-y-2 lg:space-y-3" data-testid="refund-reason-list">
+            @for (reason of pager.rows(); track reason.id; let last = $last) {
+              <li
+                class="bg-surface relative flex items-center gap-3 rounded-xl border border-gray-100 px-4 py-3 shadow-sm transition-shadow duration-200 focus-within:z-30 hover:z-10 hover:shadow-md lg:grid lg:grid-cols-12 lg:gap-4 lg:border-0 lg:px-4 lg:py-4 lg:shadow-lg lg:hover:shadow-xl"
+                [class.opacity-70]="!reason.isActive"
+              >
+                <div class="min-w-0 flex-1 lg:col-span-3 lg:flex-none">
+                  <p class="font-semibold wrap-break-word text-gray-900">{{ reason.name }}</p>
+                  <div
+                    class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-gray-500 lg:hidden"
+                  >
+                    <app-badge [variant]="reason.isActive ? 'success' : 'default'">
+                      {{ reason.isActive ? 'Active' : 'Inactive' }}
+                    </app-badge>
+                    @if (reason.isSystem) {
+                      <app-badge variant="info">Built-in</app-badge>
+                    }
+                    @if (reason.requiresNote) {
+                      <app-badge variant="amber">Note required</app-badge>
+                    }
+                    <span>{{ appliesLabels[reason.appliesTo] }}</span>
+                    <span>Order {{ reason.sortOrder }}</span>
+                  </div>
+                </div>
+                <div
+                  class="hidden text-center text-sm text-gray-700 lg:col-span-2 lg:block"
+                  data-testid="refund-reason-applies"
+                >
+                  {{ appliesLabels[reason.appliesTo] }}
+                </div>
+                <div class="hidden lg:col-span-2 lg:flex lg:justify-center">
+                  <app-badge [variant]="reason.isActive ? 'success' : 'default'">
+                    {{ reason.isActive ? 'Active' : 'Inactive' }}
+                  </app-badge>
+                </div>
+                <div
+                  class="hidden flex-wrap items-center justify-center gap-1.5 lg:col-span-2 lg:flex"
+                >
+                  @if (reason.isSystem) {
+                    <app-badge variant="info">Built-in</app-badge>
+                  }
+                  @if (reason.requiresNote) {
+                    <app-badge variant="amber">Note required</app-badge>
+                  }
+                </div>
+                <div class="hidden text-center text-sm text-gray-700 lg:col-span-1 lg:block">
+                  {{ reason.sortOrder }}
+                </div>
+                <div class="shrink-0 lg:col-span-1 lg:flex lg:justify-end" role="presentation">
+                  @if (canManage()) {
+                  <div class="dropdown dropdown-end" [class.dropdown-top]="last">
+                    <button
+                      type="button"
+                      class="app-btn app-btn-ghost p-1.5"
+                      tabindex="0"
+                      aria-label="Reason actions"
+                    >
+                      <app-icon
+                        name="icon-ellipsis-vertical"
+                        [class]="'h-5 w-5 text-gray-600'"
+                        [fill]="'currentColor'"
+                      />
+                    </button>
+                    <ul
+                      tabindex="0"
+                      class="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow"
+                    >
+                      <li>
+                        <button type="button" class="app-menu-item" (click)="openEdit(reason)">
+                          <app-icon name="icon-edit" [class]="'h-4 w-4 text-gray-600'" />
+                          Edit
+                        </button>
+                      </li>
+                      @if (reason.isActive && !reason.isSystem) {
+                        <li>
+                          <button
+                            type="button"
+                            class="app-menu-item-danger"
+                            (click)="openDeactivate(reason)"
+                          >
+                            <app-icon name="icon-delete" [class]="'h-4 w-4 text-red-600'" />
+                            Turn Off
+                          </button>
+                        </li>
+                      }
+                      @if (!reason.isActive) {
+                        <li>
+                          <button
+                            type="button"
+                            class="app-menu-item-success"
+                            (click)="openRestore(reason)"
+                          >
+                            <app-icon name="icon-refresh" [class]="'text-brand-ink h-4 w-4'" />
+                            Restore
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <app-pagination
+          label="Refund reason pages"
+          [page]="pager.page()"
+          [pageSize]="pager.pageSize()"
+          [totalCount]="pager.totalCount()"
+          (pageChange)="pager.goTo($event)"
+          (pageSizeChange)="pager.setPageSize($event)"
+        />
+      }
+    </app-pull-to-refresh>
+  }
+</div>
+
+@if (dialog() === 'edit') {
+  <app-confirm-dialog
+    variant="success"
+    icon="icon-edit"
+    [heading]="selected() ? 'Edit Refund Reason' : 'Add Refund Reason'"
+    [confirmLabel]="selected() ? 'Save' : 'Add Reason'"
+    busyLabel="Saving..."
+    [isBusy]="isSaving()"
+    (confirmed)="saveReason()"
+    (cancelled)="closeDialog()"
+  >
+    Staff pick this reason when they cancel or refund an order.
+    <div dialogExtra class="mt-4 space-y-3 text-left" [formGroup]="form">
+      <div>
+        <label for="refund-reason-name" class="mb-1 block text-xs font-semibold text-gray-500">
+          Name
+        </label>
+        <input
+          id="refund-reason-name"
+          type="text"
+          maxlength="80"
+          class="input input-bordered w-full outline-transparent"
+          formControlName="name"
+        />
+      </div>
+      <div>
+        <label for="refund-reason-order" class="mb-1 block text-xs font-semibold text-gray-500">
+          Sort order
+        </label>
+        <input
+          id="refund-reason-order"
+          type="number"
+          min="0"
+          step="1"
+          inputmode="numeric"
+          class="input input-bordered w-full outline-transparent"
+          formControlName="sortOrder"
+        />
+      </div>
+      <div>
+        <label for="refund-reason-applies" class="mb-1 block text-xs font-semibold text-gray-500">
+          Applies to
+        </label>
+        <select
+          id="refund-reason-applies"
+          class="select select-bordered w-full outline-transparent"
+          formControlName="appliesTo"
+          data-testid="refund-reason-applies-select"
+        >
+          <option [ngValue]="3">Cancels and refunds</option>
+          <option [ngValue]="1">Cancels only</option>
+          <option [ngValue]="2">Refunds only</option>
+        </select>
+      </div>
+      <label class="flex cursor-pointer items-center gap-3">
+        <input type="checkbox" class="toggle toggle-primary" formControlName="requiresNote" />
+        <span class="text-sm text-gray-700">A note is required</span>
+      </label>
+      @if (selected()?.isSystem && selected()?.requiresNote) {
+        <p class="text-xs text-gray-500">This built-in reason always needs a note.</p>
+      }
+      @if (formError()) {
+        <p class="text-sm text-red-600" role="alert">{{ formError() }}</p>
+      }
+    </div>
+  </app-confirm-dialog>
+}
+
+@if (dialog() === 'deactivate' && selected(); as reason) {
+  <app-confirm-dialog
+    variant="danger"
+    icon="icon-delete"
+    heading="Turn Off Reason"
+    confirmLabel="Turn Off"
+    busyLabel="Turning off..."
+    [isBusy]="isSaving()"
+    (confirmed)="confirmDeactivate()"
+    (cancelled)="closeDialog()"
+  >
+    <span class="font-medium wrap-break-word text-gray-700">{{ reason.name }}</span>
+    will no longer be offered when an order is cancelled or refunded. Past orders keep their reason.
+  </app-confirm-dialog>
+}
+
+@if (dialog() === 'restore' && selected(); as reason) {
+  <app-confirm-dialog
+    variant="success"
+    icon="icon-refresh"
+    heading="Restore Reason"
+    confirmLabel="Restore"
+    busyLabel="Restoring..."
+    [isBusy]="isSaving()"
+    (confirmed)="confirmRestore()"
+    (cancelled)="closeDialog()"
+  >
+    <span class="font-medium wrap-break-word text-gray-700">{{ reason.name }}</span>
+    will be offered again when an order is cancelled or refunded.
+  </app-confirm-dialog>
+}

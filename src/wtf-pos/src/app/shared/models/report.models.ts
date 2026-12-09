@@ -45,6 +45,7 @@ export interface ReportQuery {
   kitchenGroupBy?: KitchenSpeedGroupBy;
   itemId?: string;
   wasteReasonId?: number;
+  reasonId?: number;
 }
 
 /** What the on-screen table shows, so the downloaded file matches it. */
@@ -196,6 +197,8 @@ export interface VoidedOrderReportRowDto {
   voidedBy?: string | null;
   amount: number;
   reason?: string | null;
+  reasonId?: number | null;
+  approvedByName?: string | null;
   staffVoidRate: number;
 }
 

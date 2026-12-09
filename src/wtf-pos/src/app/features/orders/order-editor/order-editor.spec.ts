@@ -19,6 +19,7 @@ import {
   OrderService,
   ProductService,
   PromotionService,
+  RefundReasonService,
   SignalRService,
   StockLimitsService,
 } from '@core/services';
@@ -60,8 +61,6 @@ interface Editor {
   activeSubCategoryTab: () => ProductSubCategoryEnum;
   showAbandonModal: () => boolean;
   showCancelOrderModal: () => boolean;
-  cancelOrderNote: () => string;
-  showCancelOrderNoteError: () => boolean;
   showOverrideModal: () => boolean;
   overrideReason: () => string;
   showOverrideReasonError: () => boolean;
@@ -175,8 +174,7 @@ interface Editor {
   confirmAbandon: () => void;
   cancelAbandon: () => void;
   openCancelOrderModal: () => void;
-  onCancelOrderNoteInput: (e: Event) => void;
-  confirmCancelOrder: () => void;
+  confirmCancelOrder: (request?: { reasonId?: number | null; note?: string | null; notReturnedLineIds?: string[] }) => void;
   dismissCancelOrder: () => void;
   cancelOverride: () => void;
   onOverrideReasonInput: (e: Event) => void;
@@ -330,6 +328,7 @@ describe('OrderEditor', () => {
     discountedPromotions: ReturnType<typeof vi.fn>;
     shopSettings: ReturnType<typeof signal<{ seniorPwdEnabled: boolean; vatRegistered: boolean }>>;
     branchMenuMissing: ReturnType<typeof signal<boolean>>;
+    refundReasons: ReturnType<typeof signal<never[]>>;
   };
   let modalStack: ModalStackService;
   let selectorOpen: ReturnType<typeof vi.spyOn>;
@@ -486,6 +485,7 @@ describe('OrderEditor', () => {
       discountedPromotions: vi.fn().mockReturnValue([]),
       shopSettings: signal({ seniorPwdEnabled: false, vatRegistered: false }),
       branchMenuMissing: signal(false),
+      refundReasons: signal([]),
     };
 
     queryParams$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
@@ -547,6 +547,15 @@ describe('OrderEditor', () => {
         { provide: OfflineOrderService, useValue: offline },
         { provide: CatalogCacheService, useValue: catalog },
         { provide: ConnectivityService, useValue: { isOnline } },
+        {
+          provide: RefundReasonService,
+          useValue: {
+            getReasons: () =>
+              of([
+                { id: 1, name: 'Wrong order made', requiresNote: false, appliesTo: 3, sortOrder: 10, isActive: true, isSystem: false },
+              ]),
+          },
+        },
         { provide: StockLimitsService, useValue: stockLimits },
         { provide: BranchService, useValue: { isMultiBranch: multiBranch, isAllSelected: allSelected, switchForRecord: () => switchesBranch } },
       ],
@@ -3267,8 +3276,12 @@ describe('OrderEditor', () => {
       await start();
       t.openCancelOrderModal();
       expect(t.showCancelOrderModal()).toBe(true);
-      t.confirmCancelOrder();
-      expect(orderService['voidOrder']).toHaveBeenCalledWith('o1', null);
+      t.confirmCancelOrder({ reasonId: null, note: null, notReturnedLineIds: [] });
+      expect(orderService['voidOrder']).toHaveBeenCalledWith('o1', {
+        reasonId: null,
+        note: null,
+        notReturnedLineIds: [],
+      });
       expect(alert['success']).toHaveBeenCalledWith('Order has been cancelled');
       expect(nav).toHaveBeenCalledWith(AppRoutes.OrdersList);
       expect(t.showCancelOrderModal()).toBe(false);
@@ -3278,22 +3291,18 @@ describe('OrderEditor', () => {
       await start();
       orderService['voidOrder'].mockReturnValue(throwError(() => new Error('')));
       t.openCancelOrderModal();
-      t.confirmCancelOrder();
+      t.confirmCancelOrder({ reasonId: null });
       expect(alert['error']).toHaveBeenCalledWith('update order failed');
       expect(t.isCancellingOrder()).toBe(false);
     });
 
-    it('cancel note input and dismiss', async () => {
+    it('cancel dialog opens, renders the shared dialog and dismisses', async () => {
       await start();
       t.openCancelOrderModal();
-      const ta = document.createElement('textarea');
-      ta.value = ' why ';
-      const ev = new Event('input');
-      Object.defineProperty(ev, 'target', { value: ta });
-      t.onCancelOrderNoteInput(ev);
-      expect(t.cancelOrderNote()).toBe(' why ');
-      t.onCancelOrderNoteInput(new Event('input'));
-      expect(t.cancelOrderNote()).toBe('');
+      fixture.detectChanges();
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector('app-refund-order-dialog');
+      expect(dialog?.textContent).toContain('Cancel Order?');
+      expect(dialog?.querySelector('[data-testid="refund-amount-line"]')).toBeNull();
       t.dismissCancelOrder();
       expect(t.showCancelOrderModal()).toBe(false);
       expect(modalStack.hasOpen()).toBe(false);
@@ -3303,7 +3312,7 @@ describe('OrderEditor', () => {
       canWrite = false;
       await start();
       t.openCancelOrderModal();
-      t.confirmCancelOrder();
+      t.confirmCancelOrder({ reasonId: null });
       expect(alert['errorUnauthorized']).toHaveBeenCalledTimes(2);
       expect(orderService['voidOrder']).not.toHaveBeenCalled();
     });
@@ -3430,27 +3439,20 @@ describe('OrderEditor', () => {
       expect(nav).toHaveBeenCalledWith(AppRoutes.OrderDetailsById('o1'));
     });
 
-    it('refunding a completed order demands a note', async () => {
+    it('refunding a completed order opens the refund dialog and sends the reason it returns', async () => {
       await start();
       t.openCancelOrderModal();
-      expect(t.cancelOrderNote()).toBe('prev');
-      t.onCancelOrderNoteInput(
-        Object.defineProperty(new Event('input'), 'target', {
-          value: Object.assign(document.createElement('textarea'), { value: '  ' }),
-        }),
-      );
-      t.confirmCancelOrder();
-      expect(t.showCancelOrderNoteError()).toBe(true);
-      expect(alert['error']).toHaveBeenCalledWith('Refund note is required.');
-      expect(orderService['voidOrder']).not.toHaveBeenCalled();
+      fixture.detectChanges();
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector('app-refund-order-dialog');
+      expect(dialog?.textContent).toContain('Refund Order?');
+      expect(dialog?.querySelector('[data-testid="refund-amount-line"]')).not.toBeNull();
 
-      t.onCancelOrderNoteInput(
-        Object.defineProperty(new Event('input'), 'target', {
-          value: Object.assign(document.createElement('textarea'), { value: 'refund me' }),
-        }),
-      );
-      t.confirmCancelOrder();
-      expect(orderService['voidOrder']).toHaveBeenCalledWith('o1', 'refund me');
+      t.confirmCancelOrder({ reasonId: 1, note: 'refund me', notReturnedLineIds: [] });
+      expect(orderService['voidOrder']).toHaveBeenCalledWith('o1', {
+        reasonId: 1,
+        note: 'refund me',
+        notReturnedLineIds: [],
+      });
       expect(alert['success']).toHaveBeenCalledWith('Order has been refunded');
     });
   });

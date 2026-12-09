@@ -7,6 +7,7 @@ import { OrdersApi } from '@api/orders';
 import { ProductsApi } from '@api/products';
 import { PromotionsApi } from '@api/promotions';
 import { PublicShopApi } from '@api/public-shop';
+import { RefundReasonsApi } from '@api/refund-reasons';
 import { UsersApi } from '@api/users';
 import { WasteApi } from '@api/waste';
 
@@ -20,6 +21,7 @@ export class Api {
   public readonly shop: PublicShopApi;
   public readonly users: UsersApi;
   public readonly waste: WasteApi;
+  public readonly refundReasons: RefundReasonsApi;
   public readonly promotions: PromotionsApi;
 
   public constructor(request: APIRequestContext) {
@@ -32,6 +34,7 @@ export class Api {
     this.shop = new PublicShopApi(this.client);
     this.users = new UsersApi(this.client);
     this.waste = new WasteApi(this.client);
+    this.refundReasons = new RefundReasonsApi(this.client);
     this.promotions = new PromotionsApi(this.client);
   }
 }

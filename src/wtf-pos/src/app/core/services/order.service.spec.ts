@@ -115,13 +115,13 @@ describe('OrderService', () => {
     service.overrideOrder({ id: '3' } as never).subscribe();
     expect(http.expectOne(`${base}/3/override`).request.method).toBe('PUT');
 
-    service.voidOrder('4', 'wrong order').subscribe();
+    service.voidOrder('4', { reasonId: 7, note: 'wrong order' }).subscribe();
     const voided = http.expectOne(`${base}/4/void`);
     expect(voided.request.method).toBe('PATCH');
-    expect(voided.request.body).toEqual({ note: 'wrong order', notReturnedLineIds: [] });
+    expect(voided.request.body).toEqual({ reasonId: 7, note: 'wrong order', notReturnedLineIds: [] });
 
     service.voidOrder('5').subscribe();
-    expect(http.expectOne(`${base}/5/void`).request.body).toEqual({ note: null, notReturnedLineIds: [] });
+    expect(http.expectOne(`${base}/5/void`).request.body).toEqual({ reasonId: null, note: null, notReturnedLineIds: [] });
   });
 
   describe('offline orders', () => {

@@ -397,6 +397,24 @@
       "description": "See which database scripts have run.",
       "feature": "core",
       "requires": []
+    },
+    {
+      "key": "refundreasons.read",
+      "area": "Orders",
+      "label": "View refund reasons",
+      "description": "See the refund and cancel reason list.",
+      "feature": "core",
+      "requires": []
+    },
+    {
+      "key": "refundreasons.manage",
+      "area": "Orders",
+      "label": "Manage refund reasons",
+      "description": "Add and change the reasons for refunds and cancels.",
+      "feature": "core",
+      "requires": [
+        "refundreasons.read"
+      ]
     }
   ],
   "systemRoles": {
@@ -445,7 +463,9 @@
       "branches.read",
       "branches.manage",
       "audit.read",
-      "schemascripts.read"
+      "schemascripts.read",
+      "refundreasons.read",
+      "refundreasons.manage"
     ],
     "Admin": [
       "orders.read",
@@ -487,7 +507,9 @@
       "users.write",
       "brand.manage",
       "subscription.billing",
-      "branches.read"
+      "branches.read",
+      "refundreasons.read",
+      "refundreasons.manage"
     ],
     "AdminViewer": [
       "orders.read",
@@ -505,7 +527,8 @@
       "dashboard.read",
       "reports.read",
       "users.read",
-      "branches.read"
+      "branches.read",
+      "refundreasons.read"
     ],
     "Cashier": [
       "orders.read",
@@ -518,7 +541,8 @@
       "kitchen.update",
       "customers.write",
       "stock.waste.record",
-      "wastereasons.read"
+      "wastereasons.read",
+      "refundreasons.read"
     ],
     "ItemManager": [
       "items.read",
@@ -686,6 +710,13 @@
     ],
     "ReportsGenerate": [
       "reports.generate"
+    ],
+    "RefundReasonsRead": [
+      "refundreasons.read",
+      "orders.write"
+    ],
+    "RefundReasonsManage": [
+      "refundreasons.manage"
     ]
   }
 }

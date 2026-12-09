@@ -712,7 +712,58 @@
               </div>
             </section>
 
-            @if (currentOrder.note?.trim()) {
+            @if (currentOrder.refund; as refund) {
+              <section
+                class="rounded-2xl border px-4 py-3"
+                [class.border-red-200]="refund.kind === 2"
+                [class.bg-red-50]="refund.kind === 2"
+                [class.border-slate-200]="refund.kind !== 2"
+                [class.bg-slate-50]="refund.kind !== 2"
+                data-testid="refund-box"
+              >
+                <p
+                  class="text-xs font-semibold tracking-wide uppercase"
+                  [class.text-red-700]="refund.kind === 2"
+                  [class.text-slate-600]="refund.kind !== 2"
+                >
+                  {{ refund.kind === 2 ? 'Refunded' : 'Cancelled' }}
+                  <span class="font-normal tracking-normal normal-case">
+                    on {{ refund.requestedAt | date: 'd MMM y, h:mm a' }}
+                  </span>
+                </p>
+                <p class="mt-1 text-sm font-medium text-gray-900" data-testid="refund-box-reason">
+                  {{ refund.reasonName }}
+                </p>
+                @if (refund.note?.trim()) {
+                  <p class="mt-1 text-sm wrap-break-word text-gray-700 italic" data-testid="refund-box-note">
+                    {{ refund.note }}
+                  </p>
+                }
+                <dl class="mt-2 space-y-1 text-sm text-gray-600">
+                  @if (refund.kind === 2 && refund.amount !== null && refund.amount !== undefined) {
+                    <div class="flex justify-between gap-3">
+                      <dt>Given back</dt>
+                      <dd class="font-semibold text-gray-900" data-testid="refund-box-amount">
+                        ₱{{ refundGivenBack(refund) | number: '1.2-2' }}
+                        @if (refund.paymentMethod) {
+                          <span class="font-normal text-gray-500">by {{ refund.paymentMethod }}</span>
+                        }
+                      </dd>
+                    </div>
+                  }
+                  <div class="flex justify-between gap-3">
+                    <dt>By</dt>
+                    <dd class="text-gray-900" data-testid="refund-box-by">{{ refund.requestedByName }}</dd>
+                  </div>
+                  @if (refund.approvedByName) {
+                    <div class="flex justify-between gap-3">
+                      <dt>Approved by</dt>
+                      <dd class="text-gray-900" data-testid="refund-box-approved-by">{{ refund.approvedByName }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+            } @else if (currentOrder.note?.trim()) {
               <section class="rounded-2xl border border-gray-200 bg-gray-50 p-4">
                 <p class="mb-1 text-xs font-semibold tracking-wide text-gray-500 uppercase">Note</p>
                 <p class="text-sm wrap-break-word text-gray-700 italic">{{ currentOrder.note }}</p>
@@ -740,67 +791,18 @@
 </div>
 
 @if (showRefundModal() && order(); as currentOrder) {
-  <app-confirm-dialog
-    icon="icon-cart"
-    heading="Refund Order?"
-    confirmLabel="Refund Order"
-    busyLabel="Refunding..."
-    cancelLabel="Keep Order"
+  <app-refund-order-dialog
+    kind="refund"
+    [orderNumberText]="orderNumberText(currentOrder)"
+    [totalAmount]="currentOrder.totalAmount"
+    [tips]="currentOrder.tips ?? 0"
+    [paymentMethodLabel]="refundPaymentLabel()"
+    [lines]="refundLines()"
+    [defaultNotReturnedLineIds]="defaultNotReturnedLineIds()"
     [isBusy]="isRefunding()"
-    (confirmed)="confirmRefund()"
+    (confirmed)="confirmRefund($event)"
     (cancelled)="dismissRefundModal()"
-  >
-    Are you sure you want to refund order
-    <span class="font-medium whitespace-nowrap text-gray-700">{{ orderNumberText(currentOrder) }}</span
-    >?
-
-    <div dialogExtra class="mt-4 space-y-4">
-      @if (refundLines().length > 0) {
-      <div data-testid="refund-stock">
-        <p class="mb-1 text-xs font-semibold tracking-wide text-gray-600 uppercase">
-          What happens to the stock?
-        </p>
-        <p class="mb-2 text-xs text-gray-500">
-          Only matters for items linked to stock. A drink that was already made cannot go back on the shelf.
-        </p>
-        @for (line of refundLines(); track line.id) {
-          <div class="flex flex-col gap-1 py-2 text-left text-sm">
-            <span class="min-w-0 font-medium wrap-break-word">{{ line.quantity }}x {{ line.name }}</span>
-            <select
-              class="select select-bordered select-sm w-full outline-transparent"
-              [attr.aria-label]="'Stock for ' + line.name"
-              [value]="isLineReturned(line.id) ? 'returned' : 'made'"
-              (change)="setLineReturned(line.id, $any($event.target).value === 'returned')"
-            >
-              <option value="returned">Returned to stock</option>
-              <option value="made">Not returned / was made</option>
-            </select>
-          </div>
-        }
-      </div>
-      }
-
-      <div>
-      <label
-        for="refund-note"
-        class="mb-1 block text-xs font-semibold tracking-wide text-gray-600 uppercase"
-      >
-        Refund note
-      </label>
-      <textarea
-        id="refund-note"
-        class="textarea textarea-bordered min-h-24 w-full text-sm"
-        [value]="refundNote()"
-        (input)="onRefundNoteInput($event)"
-        placeholder="Enter reason for refund"
-        maxlength="500"
-      ></textarea>
-      @if (showRefundNoteError()) {
-        <p class="mt-1 text-xs text-red-600">Refund note is required.</p>
-      }
-      </div>
-    </div>
-  </app-confirm-dialog>
+  />
 }
 
 <app-order-chat-drawer

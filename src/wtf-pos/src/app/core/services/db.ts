@@ -3,6 +3,7 @@ import type {
   AddOnGroupDto,
   CatalogLookupsDto,
   PosShopSettingsDto,
+  RefundReasonDto,
   CreateOrderCommand,
   CustomerDto,
   DiscountedProductPromotionDto,
@@ -37,6 +38,7 @@ export interface CachedCatalog {
   mixMatchPromotions?: MixMatchPromotionDto[];
   lookups?: CatalogLookupsDto;
   settings?: PosShopSettingsDto;
+  refundReasons?: RefundReasonDto[];
   // The branch whose prices this catalog holds (a branch can price a product on its own). Missing: saved before branches.
   branchId?: string | null;
   syncedAt: string;

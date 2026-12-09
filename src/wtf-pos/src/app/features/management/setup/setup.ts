@@ -6,6 +6,7 @@ import {
   AlertService,
   AuthService,
   CatalogSetupService,
+  RefundReasonService,
   SupplierService,
   WasteReasonService,
 } from '@core/services';
@@ -15,6 +16,7 @@ import { AppRoutes } from '@shared/constants/app-routes';
 import { CatalogSetupDto } from '@shared/models';
 import { map } from 'rxjs';
 import { CatalogComponent, CatalogSection } from '../catalog/catalog';
+import { RefundReasonsComponent } from '../refund-reasons/refund-reasons';
 import { WasteReasonsComponent } from '../waste-reasons/waste-reasons';
 import { SetupKind, SetupKindId, visibleSetupKinds } from './setup-kinds';
 
@@ -26,6 +28,7 @@ import { SetupKind, SetupKindId, visibleSetupKinds } from './setup-kinds';
     PullToRefreshComponent,
     CatalogComponent,
     WasteReasonsComponent,
+    RefundReasonsComponent,
   ],
   templateUrl: './setup.html',
   host: { class: 'flex-1 min-h-0' },
@@ -37,6 +40,7 @@ export class SetupComponent implements OnInit {
   private readonly alertService = inject(AlertService);
   private readonly catalogService = inject(CatalogSetupService);
   private readonly wasteReasonService = inject(WasteReasonService);
+  private readonly refundReasonService = inject(RefundReasonService);
   private readonly supplierService = inject(SupplierService);
 
   protected readonly setupRoute = AppRoutes.ManagementSetup;
@@ -58,6 +62,7 @@ export class SetupComponent implements OnInit {
     const descriptions: Record<string, string> = {
       Menu: 'How products are grouped and the choices a customer can add to a drink.',
       Inventory: 'Suppliers, and the reasons staff choose when they record stock losses.',
+      Orders: 'The reasons staff choose when they cancel or refund an order.',
     };
     const groups: { name: string; description: string; kinds: SetupKind[] }[] = [];
     for (const kind of this.kinds()) {
@@ -127,6 +132,23 @@ export class SetupComponent implements OnInit {
           this.counts.update((c) => ({
             ...c,
             'waste-reasons': reasons.filter((r) => r.isActive).length,
+          }));
+          done();
+        },
+        error: (err: Error) => {
+          this.onLoadError(err);
+          done();
+        },
+      });
+    }
+
+    if (this.authService.canManageRefundReasons()) {
+      pending += 1;
+      this.refundReasonService.getReasons().subscribe({
+        next: (reasons) => {
+          this.counts.update((c) => ({
+            ...c,
+            'refund-reasons': reasons.filter((r) => r.isActive).length,
           }));
           done();
         },

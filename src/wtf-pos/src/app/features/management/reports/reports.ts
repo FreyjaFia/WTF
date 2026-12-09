@@ -12,6 +12,7 @@ import {
   BranchService,
   FileDownloadService,
   PlanStore,
+  RefundReasonService,
   ReportsService,
   SectionNavService,
   UserService,
@@ -32,12 +33,14 @@ import { BadgeComponent } from '@shared/components/badge/badge';
 import { FilterButtonComponent } from '@shared/components/filter-button/filter-button';
 import {
   MonthlyReportWorkbookStatusDto,
+  RefundReasonDto,
   ReportGroupBy,
   ReportQuery,
   ReportSortDirection,
   ReportSource,
   ReportType,
   UserDto,
+  VoidReasonSummaryRowDto,
   WasteReportGroupBy,
   KitchenSpeedGroupBy,
   formatSubCategoryName,
@@ -120,6 +123,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private readonly lookups = inject(CatalogLookupService);
   private readonly fileDownload = inject(FileDownloadService);
   private readonly userService = inject(UserService);
+  private readonly refundReasonService = inject(RefundReasonService);
   private readonly alertService = inject(AlertService);
   protected readonly canGenerate = inject(AuthService).canGenerateReports();
   private readonly formBuilder = inject(FormBuilder);
@@ -142,6 +146,8 @@ export class ReportsComponent implements OnInit, OnDestroy {
   protected readonly searchTerm = signal('');
   protected readonly isFiltersOpen = signal(false);
   protected readonly staffOptions = signal<StaffFilterOption[]>([]);
+  protected readonly reasonOptions = signal<RefundReasonDto[]>([]);
+  protected readonly reasonSummary = signal<VoidReasonSummaryRowDto[]>([]);
   protected readonly monthlyWorkbookStatus = signal<MonthlyReportWorkbookStatusDto | null>(null);
   protected readonly activeTab = signal<ReportPageTab>(ReportPageTabs.Reports);
   protected readonly sortKey = signal<string | null>(null);
@@ -235,6 +241,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
     categoryId: this.formBuilder.control<number | null>(null),
     subCategoryId: this.formBuilder.control<number | null>(null),
     staffId: this.formBuilder.control<string | null>(null),
+    reasonId: this.formBuilder.control<number | null>(null),
     source: this.formBuilder.control<ReportSource | null>(null),
     splitAddOns: this.formBuilder.control<boolean>(false, { nonNullable: true }),
   });
@@ -303,6 +310,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
       (value.categoryId != null ? 1 : 0) +
       (value.subCategoryId != null ? 1 : 0) +
       (value.staffId != null ? 1 : 0) +
+      (value.reasonId != null ? 1 : 0) +
       (value.source != null ? 1 : 0) +
       (value.splitAddOns ? 1 : 0) +
       (value.groupBy !== 'Day' ? 1 : 0)
@@ -614,6 +622,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
     this.isLoading.set(true);
     this.connectionFailed.set(false);
+    this.loadReasonSummary(definition, query);
     this.reportsService.getReport<ReportRow>(definition.type, query).subscribe({
       next: (rows) => {
         if (this.selectedType() !== definition.type) {
@@ -629,6 +638,29 @@ export class ReportsComponent implements OnInit, OnDestroy {
         this.rows.set([]);
         this.finishLoading();
       },
+    });
+  }
+
+  private loadReasonSummary(definition: ReportDefinition, query: ReportQuery): void {
+    if (!definition.filters.includes('voidReason')) {
+      this.reasonSummary.set([]);
+      return;
+    }
+
+    if (this.reasonOptions().length === 0) {
+      this.refundReasonService.getReasons(true).subscribe({
+        next: (reasons) => this.reasonOptions.set(reasons),
+        error: () => this.reasonOptions.set([]),
+      });
+    }
+
+    this.reportsService.getVoidReasonSummary(query).subscribe({
+      next: (rows) => {
+        if (this.selectedType() === definition.type) {
+          this.reasonSummary.set(rows);
+        }
+      },
+      error: () => this.reasonSummary.set([]),
     });
   }
 
@@ -688,6 +720,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
     if (this.hasFilter('staff') && form.staffId?.trim()) {
       query.staffId = form.staffId.trim();
+    }
+
+    if (this.hasFilter('voidReason') && form.reasonId !== null) {
+      query.reasonId = form.reasonId;
     }
 
     return query;

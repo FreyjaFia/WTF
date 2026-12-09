@@ -603,6 +603,10 @@ export class AuthService {
     return this.can(Permissions.WasteReasonsManage);
   }
 
+  public canManageRefundReasons(): boolean {
+    return this.can(Permissions.RefundReasonsManage);
+  }
+
   public canReadBranches(): boolean {
     return this.can(Permissions.BranchesRead);
   }

@@ -84,6 +84,35 @@ describe('ReportsService', () => {
       expect(params.get('splitAddOns')).toBe('true');
     });
 
+    it('sends the reason filter when it is set', () => {
+      const { service, http } = setupHttpService(ReportsService);
+      service.getReport('voids', { ...range, reasonId: 4 }).subscribe();
+
+      const req = http.expectOne((r) => r.url === `${base}/voids`);
+      expect(req.request.params.get('reasonId')).toBe('4');
+      req.flush([]);
+    });
+
+    it('reads the by-reason summary of voids with the same filters', () => {
+      const { service, http } = setupHttpService(ReportsService);
+      const result = capture(service.getVoidReasonSummary({ ...range, reasonId: 4 }));
+
+      const req = http.expectOne((r) => r.url === `${base}/voids/by-reason`);
+      expect(req.request.params.get('fromDate')).toBe('2025-01-01');
+      expect(req.request.params.get('reasonId')).toBe('4');
+      req.flush([{ reasonName: 'Other', count: 2, amount: 30 }]);
+
+      expect(result.value).toEqual([{ reasonName: 'Other', count: 2, amount: 30 }]);
+    });
+
+    it('maps a failed by-reason summary to the report fetch message', () => {
+      const { service, http } = setupHttpService(ReportsService);
+      const result = capture(service.getVoidReasonSummary(range));
+      failWith(http.expectOne((r) => r.url === `${base}/voids/by-reason`), 500);
+
+      expect(result.error).toBe(msgs.FetchReportFailed);
+    });
+
     it('leaves splitAddOns out when it is false', () => {
       const { service, http } = setupHttpService(ReportsService);
       service.getReport('product-sales', { ...range, splitAddOns: false }).subscribe();

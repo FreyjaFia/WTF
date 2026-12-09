@@ -38,6 +38,7 @@ export const ROUTES = {
   auditLogs: '/management/audit-logs',
   schemaScripts: '/management/schema-scripts',
   wasteReasons: '/management/setup/waste-reasons',
+  refundReasons: '/management/setup/refund-reasons',
   expenses: '/management/expenses',
   shop: (token: string): string => `/shop/${token}`,
   shopOrders: (token: string): string => `/shop/${token}/orders`,

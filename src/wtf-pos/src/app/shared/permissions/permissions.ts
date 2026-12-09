@@ -31,6 +31,8 @@ export const Permissions = {
   StockWasteReview: 'stock.waste.review',
   WasteReasonsRead: 'wastereasons.read',
   WasteReasonsManage: 'wastereasons.manage',
+  RefundReasonsRead: 'refundreasons.read',
+  RefundReasonsManage: 'refundreasons.manage',
   BranchesRead: 'branches.read',
   BranchesManage: 'branches.manage',
   ExpensesRead: 'expenses.read',
@@ -72,6 +74,7 @@ export const PolicyPermissions: Readonly<Record<string, readonly PermissionKey[]
 export const SetupPermissions: readonly PermissionKey[] = [
   Permissions.ProductsRead,
   Permissions.WasteReasonsManage,
+  Permissions.RefundReasonsManage,
   Permissions.SuppliersRead,
 ];
 

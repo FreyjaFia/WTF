@@ -26,9 +26,9 @@ import {
   OrderReceiptComponent,
   PullToRefreshComponent,
   ReceiptData,
+  RefundOrderDialogComponent,
   RejectOrderDialogComponent,
 } from '@shared/components';
-import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
 import { SeniorPwdSummaryComponent } from '@shared/components/senior-pwd-summary/senior-pwd-summary';
 import {
   CartAddOnDto,
@@ -40,12 +40,14 @@ import {
   HeldRejectStockOutcome,
   KitchenStateEnum,
   OrderDto,
+  OrderRefundDto,
   OrderStockMovementDto,
   OrderSourceEnum,
   OrderStatusEnum,
   PaymentMethodEnum,
   PromotionTypeEnum,
   SYSTEM_CATALOG_IDS,
+  VoidOrderRequest,
 } from '@shared/models';
 import {
   addOnsTotal,
@@ -78,7 +80,7 @@ import { AddOnLabelsPipe } from '@shared/pipes';
     AvatarComponent,
     PullToRefreshComponent,
     OrderReceiptComponent,
-    ConfirmDialogComponent,
+    RefundOrderDialogComponent,
     RejectOrderDialogComponent,
     OrderChatDrawerComponent,
   ],
@@ -115,9 +117,7 @@ export class OrderDetails implements OnInit {
   protected readonly isDownloadingReceipt = signal(false);
   protected readonly isRefunding = signal(false);
   protected readonly showRefundModal = signal(false);
-  protected readonly refundNote = signal('');
-  protected readonly showRefundNoteError = signal(false);
-  protected readonly notReturnedLineIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly defaultNotReturnedLineIds = signal<string[]>([]);
   protected readonly stockMovements = signal<OrderStockMovementDto[]>([]);
 
   protected readonly showStockMovements = signal(false);
@@ -129,6 +129,11 @@ export class OrderDetails implements OnInit {
       quantity: item.quantity,
     })),
   );
+
+  protected readonly refundPaymentLabel = computed(() => {
+    const method = this.order()?.paymentMethod;
+    return method ? PaymentMethodEnum[method] : null;
+  });
 
   protected readonly itemCount = computed(() => {
     const current = this.order();
@@ -239,6 +244,10 @@ export class OrderDetails implements OnInit {
   protected readonly paymentTotalDiscount = computed(() =>
     sumAmounts(this.detailItems().map((item) => item.promoDiscount ?? 0)),
   );
+
+  protected refundGivenBack(refund: OrderRefundDto): number {
+    return addMoney(refund.amount ?? 0, refund.tipsAmount ?? 0);
+  }
 
   protected orderNumberText(order: OrderDto): string {
     return orderNumberLabel(order.orderNumber, order.branchCode, this.branchService.isMultiBranch());
@@ -364,63 +373,29 @@ export class OrderDetails implements OnInit {
       return;
     }
 
-    this.refundNote.set(this.order()?.note ?? '');
-    this.notReturnedLineIds.set(this.defaultNotReturnedLines());
-    this.showRefundNoteError.set(false);
+    this.defaultNotReturnedLineIds.set([...this.defaultNotReturnedLines()]);
     this.showRefundModal.set(true);
   }
 
   protected dismissRefundModal(): void {
     this.showRefundModal.set(false);
-    this.showRefundNoteError.set(false);
   }
 
   protected toggleStockMovements(): void {
     this.showStockMovements.update((open) => !open);
   }
 
-  protected isLineReturned(lineId: string): boolean {
-    return !this.notReturnedLineIds().has(lineId);
-  }
-
-  protected setLineReturned(lineId: string, returned: boolean): void {
-    const next = new Set(this.notReturnedLineIds());
-    if (returned) {
-      next.delete(lineId);
-    } else {
-      next.add(lineId);
-    }
-
-    this.notReturnedLineIds.set(next);
-  }
-
-  protected onRefundNoteInput(event: Event): void {
-    const value = event.target instanceof HTMLTextAreaElement ? event.target.value : '';
-    this.refundNote.set(value);
-    if (this.showRefundNoteError() && value.trim()) {
-      this.showRefundNoteError.set(false);
-    }
-  }
-
-  protected confirmRefund(): void {
+  protected confirmRefund(request: VoidOrderRequest): void {
     const current = this.order();
     if (!current || !this.canRefund()) {
       return;
     }
 
-    const note = this.refundNote().trim();
-    if (!note) {
-      this.showRefundNoteError.set(true);
-      this.alertService.error('Refund note is required.');
-      return;
-    }
-
     this.isRefunding.set(true);
-    this.orderService.voidOrder(current.id, note, [...this.notReturnedLineIds()]).subscribe({
+    this.orderService.voidOrder(current.id, request).subscribe({
       next: (updated) => {
         this.isRefunding.set(false);
         this.showRefundModal.set(false);
-        this.showRefundNoteError.set(false);
         this.order.set(updated);
         this.loadStockMovements(updated.id);
         this.alertService.success('Order has been refunded');

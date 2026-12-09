@@ -104,8 +104,25 @@ export class OrdersApi {
     return this.api.call(role, 'POST', `orders/${id}/review/approve`);
   }
 
-  public async voidOrder(id: string, note: string, notReturnedLineIds: readonly string[] = [], role: Role = 'admin'): Promise<APIResponse> {
-    return this.api.call(role, 'PATCH', `orders/${id}/void`, { body: { note, notReturnedLineIds } });
+  public async voidOrder(
+    id: string,
+    note: string,
+    notReturnedLineIds: readonly string[] = [],
+    role: Role = 'admin',
+    reason: string | null = 'Wrong order made',
+  ): Promise<APIResponse> {
+    const reasonId = reason === null ? null : await this.reasonId(reason);
+    return this.api.call(role, 'PATCH', `orders/${id}/void`, { body: { note, notReturnedLineIds, reasonId } });
+  }
+
+  public async reasonId(name: string): Promise<number> {
+    const reasons = await this.api.json<readonly { id: number; name: string }[]>('owner', 'GET', 'refund-reasons');
+    const reason = reasons.find((candidate) => candidate.name === name);
+    if (!reason) {
+      throw new Error(`No refund reason named "${name}"`);
+    }
+
+    return reason.id;
   }
 
   public async approve(id: string): Promise<void> {

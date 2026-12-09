@@ -74,6 +74,7 @@ import {
   OrderChatDrawerComponent,
   OrderReceiptComponent,
   PullToRefreshComponent,
+  RefundOrderDialogComponent,
   SearchInputComponent,
 } from '@shared/components';
 import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
@@ -99,6 +100,7 @@ import {
   PromotionListItemDto,
   PromotionTypeEnum,
   UpdateOrderCommand,
+  VoidOrderRequest,
   formatSubCategoryName,
   SYSTEM_CATALOG_IDS,
 } from '@shared/models';
@@ -157,6 +159,7 @@ const PICK_BRANCH_MESSAGE = 'Pick a branch to sell from.';
     OrderReceiptComponent,
     SearchInputComponent,
     ConfirmDialogComponent,
+    RefundOrderDialogComponent,
     SeniorPwdDialogComponent,
   ],
   templateUrl: './order-editor.html',
@@ -195,12 +198,10 @@ export class OrderEditor implements OnInit, OnDestroy {
 
   // Cancel order
   protected readonly showCancelOrderModal = signal(false);
-  protected readonly cancelOrderNote = signal('');
   protected readonly isOverrideMode = signal(false);
   protected readonly showOverrideModal = signal(false);
   protected readonly overrideReason = signal('');
   protected readonly showOverrideReasonError = signal(false);
-  protected readonly showCancelOrderNoteError = signal(false);
   protected readonly showCustomerModal = signal(false);
   protected readonly customerModalMode = signal<'existing' | 'new'>('existing');
   protected readonly draftCustomerId = signal<string | null>(null);
@@ -2127,21 +2128,11 @@ export class OrderEditor implements OnInit, OnDestroy {
       return;
     }
 
-    this.cancelOrderNote.set(this.currentOrder()?.note ?? '');
-    this.showCancelOrderNoteError.set(false);
     this.showCancelOrderModal.set(true);
     this.cancelOrderModalStackId = this.modalStack.push(() => this.dismissCancelOrder());
   }
 
-  protected onCancelOrderNoteInput(event: Event): void {
-    const value = event.target instanceof HTMLTextAreaElement ? event.target.value : '';
-    this.cancelOrderNote.set(value);
-    if (this.showCancelOrderNoteError() && value.trim()) {
-      this.showCancelOrderNoteError.set(false);
-    }
-  }
-
-  protected confirmCancelOrder(): void {
+  protected confirmCancelOrder(request: VoidOrderRequest): void {
     if (!this.canManageOrderActions()) {
       this.alertService.errorUnauthorized();
       return;
@@ -2152,20 +2143,13 @@ export class OrderEditor implements OnInit, OnDestroy {
       return;
     }
 
-    const note = this.cancelOrderNote().trim();
-    if (this.isCompleted() && !note) {
-      this.showCancelOrderNoteError.set(true);
-      this.alertService.error('Refund note is required.');
-      return;
-    }
-
     if (this.isOrderRequestBusy()) {
       return;
     }
 
     this.isCancellingOrder.set(true);
 
-    this.orderService.voidOrder(order.id, note || null).subscribe({
+    this.orderService.voidOrder(order.id, request).subscribe({
       next: () => {
         this.isCancellingOrder.set(false);
         this.showCancelOrderModal.set(false);
@@ -2193,7 +2177,6 @@ export class OrderEditor implements OnInit, OnDestroy {
     }
 
     this.showCancelOrderModal.set(false);
-    this.showCancelOrderNoteError.set(false);
     this.removeStackId('cancelOrder');
   }
 

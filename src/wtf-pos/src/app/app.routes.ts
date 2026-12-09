@@ -584,7 +584,7 @@ export const routes: Routes = [
             path: 'setup/:kind',
             component: SetupComponent,
             canActivate: [roleGuard],
-            data: { permission: Permissions.ProductsRead },
+            data: { anyPermission: [Permissions.ProductsRead, Permissions.RefundReasonsManage] },
           },
           {
             path: 'shop',

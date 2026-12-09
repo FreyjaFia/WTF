@@ -1,0 +1,111 @@
+<app-confirm-dialog
+  icon="icon-cart"
+  [heading]="heading()"
+  [confirmLabel]="confirmLabel()"
+  [busyLabel]="busyLabel()"
+  cancelLabel="Keep Order"
+  [isBusy]="isBusy()"
+  [confirmDisabled]="!isOnline()"
+  (confirmed)="submit()"
+  (cancelled)="cancelled.emit()"
+>
+  Are you sure you want to {{ isRefund() ? 'refund' : 'cancel' }} order
+  <span class="font-medium whitespace-nowrap text-gray-700">{{ orderNumberText() }}</span
+  >? This action cannot be undone.
+
+  <div dialogExtra class="mt-4 space-y-4 text-left" [formGroup]="form" data-testid="refund-dialog">
+    @if (isRefund() && lines().length > 0) {
+      <div data-testid="refund-stock">
+        <p class="mb-1 text-xs font-semibold tracking-wide text-gray-600 uppercase">
+          What happens to the stock?
+        </p>
+        <p class="mb-2 text-xs text-gray-500">
+          Only matters for items linked to stock. A drink that was already made cannot go back on
+          the shelf.
+        </p>
+        @for (line of lines(); track line.id) {
+          <div class="flex flex-col gap-1 py-2 text-left text-sm">
+            <span class="min-w-0 font-medium wrap-break-word">{{ line.quantity }}x {{ line.name }}</span>
+            <select
+              class="select select-bordered select-sm w-full outline-transparent"
+              [attr.aria-label]="'Stock for ' + line.name"
+              [value]="isLineReturned(line.id) ? 'returned' : 'made'"
+              (change)="setLineReturned(line.id, $any($event.target).value === 'returned')"
+            >
+              <option value="returned">Returned to stock</option>
+              <option value="made">Not returned / was made</option>
+            </select>
+          </div>
+        }
+      </div>
+    }
+
+    <div>
+      <label
+        for="refund-reason"
+        class="mb-1 block text-xs font-semibold tracking-wide text-gray-600 uppercase"
+      >
+        Reason {{ isRefund() ? '' : '(optional)' }}
+      </label>
+      <select
+        id="refund-reason"
+        class="select select-bordered w-full outline-transparent"
+        formControlName="reasonId"
+        data-testid="refund-reason"
+        [attr.aria-busy]="isLoadingReasons()"
+        [attr.aria-invalid]="reasonError() ? 'true' : null"
+      >
+        <option value="" [disabled]="isRefund()">
+          {{ isLoadingReasons() ? 'Loading reasons...' : isRefund() ? 'Choose a reason' : 'No reason' }}
+        </option>
+        @for (reason of reasons(); track reason.id) {
+          <option [value]="'' + reason.id">{{ reason.name }}</option>
+        }
+      </select>
+      @if (reasonError(); as message) {
+        <p class="mt-1 text-xs text-red-600" role="alert" data-testid="refund-reason-error">
+          {{ message }}
+        </p>
+      }
+    </div>
+
+    <div>
+      <label
+        for="refund-note"
+        class="mb-1 block text-xs font-semibold tracking-wide text-gray-600 uppercase"
+      >
+        Note {{ selectedReason()?.requiresNote ? '(required)' : '(optional)' }}
+      </label>
+      <textarea
+        id="refund-note"
+        class="textarea textarea-bordered min-h-24 w-full text-sm outline-transparent"
+        formControlName="note"
+        data-testid="refund-note"
+        placeholder="Anything the shop should know"
+        [attr.maxlength]="maxNoteLength"
+        [attr.aria-invalid]="noteError() ? 'true' : null"
+      ></textarea>
+      @if (noteError(); as message) {
+        <p class="mt-1 text-xs text-red-600" role="alert" data-testid="refund-note-error">
+          {{ message }}
+        </p>
+      }
+    </div>
+
+    @if (isRefund()) {
+      <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-700" data-testid="refund-amount-line">
+        Give back
+        <span class="font-semibold text-gray-900">₱{{ giveBack() | number: '1.2-2' }}</span>
+        @if (paymentMethodLabel(); as method) {
+          by {{ method }}
+        }
+      </p>
+    }
+
+    @if (!isOnline()) {
+      <p class="text-xs text-amber-700" data-testid="refund-offline">
+        {{ isRefund() ? 'Refunds need' : 'Cancelling needs' }} an internet connection.
+      </p>
+    }
+  </div>
+</app-confirm-dialog>

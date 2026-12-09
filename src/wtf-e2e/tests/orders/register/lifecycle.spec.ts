@@ -59,14 +59,14 @@ test.describe('order lifecycle: pending, completed, voided @orders', () => {
     expect(await api.orders.stockMovements(pending.id)).toHaveLength(0);
   });
 
-  test('voiding a completed order needs a note', async ({ api }) => {
+  test('voiding a completed order needs a reason', async ({ api }) => {
     const { drink, item } = await trackedDrink(api);
     const order = await api.orders.create({ items: [{ productId: drink.id, quantity: 1 }] });
 
     for (const note of ['', '   ']) {
-      const response = await api.orders.voidOrder(order.id, note);
+      const response = await api.orders.voidOrder(order.id, note, [], 'admin', null);
       expect(response.status()).toBe(400);
-      expect(await response.text()).toContain('Refund note is required');
+      expect(await response.text()).toContain('Choose a reason');
     }
     expect((await api.orders.get(order.id)).status).toBe(OrderStatus.Completed);
     expect(await api.items.balance(item.id)).toBe(19);

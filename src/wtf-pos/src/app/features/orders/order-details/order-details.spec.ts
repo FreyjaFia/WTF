@@ -7,10 +7,12 @@ import {
   AuthService,
   CatalogCacheService,
   ConversationInboxService,
+  ConnectivityService,
   ConversationService,
   InventoryService,
   OrderService,
   PromotionService,
+  RefundReasonService,
   SignalRService,
 } from '@core/services';
 import { AppRoutes } from '@shared/constants/app-routes';
@@ -26,10 +28,7 @@ interface Internals {
   isDownloadingReceipt: () => boolean;
   isRefunding: () => boolean;
   showRefundModal: () => boolean;
-  refundNote: { (): string; set: (value: string) => void };
-  isLineReturned: (lineId: string) => boolean;
-  setLineReturned: (lineId: string, returned: boolean) => void;
-  showRefundNoteError: () => boolean;
+  defaultNotReturnedLineIds: () => string[];
   itemCount: () => number;
   canRefund: () => boolean;
   canOverride: () => boolean;
@@ -56,8 +55,7 @@ interface Internals {
   openOverrideEditor: () => void;
   openRefundModal: () => void;
   dismissRefundModal: () => void;
-  onRefundNoteInput: (e: Event) => void;
-  confirmRefund: () => void;
+  confirmRefund: (request: { reasonId?: number | null; note?: string | null; notReturnedLineIds?: string[] }) => void;
   getStatusVariant: (s?: OrderStatusEnum | null) => string;
   getStatusLabel: (s?: OrderStatusEnum | null) => string;
   getPaymentMethodLabel: (m?: PaymentMethodEnum | null) => string;
@@ -92,6 +90,10 @@ const makeOrder = (o: Partial<OrderDto> = {}): OrderDto => ({
   ...o,
 });
 
+const REFUND_REASONS = [
+  { id: 1, name: 'Wrong order made', requiresNote: false, appliesTo: 3, sortOrder: 10, isActive: true, isSystem: false },
+];
+
 describe('OrderDetails', () => {
   let fixture: ComponentFixture<OrderDetails>;
   let t: Internals;
@@ -112,6 +114,7 @@ describe('OrderDetails', () => {
     products: ReturnType<typeof signal<unknown[]>>;
     bundlePromotions: ReturnType<typeof signal<unknown[]>>;
     getAddOnsForProduct: ReturnType<typeof vi.fn>;
+    refundReasons: ReturnType<typeof signal<unknown[]>>;
   };
   let promotions: { getActiveDiscountedProductPromotions: ReturnType<typeof vi.fn> };
   let paramId: string | null;
@@ -169,6 +172,7 @@ describe('OrderDetails', () => {
       products: signal<unknown[]>([{ id: 'p1', imageUrl: 'img.png' }, { id: 'p2' }]),
       bundlePromotions: signal<unknown[]>([]),
       getAddOnsForProduct: vi.fn().mockReturnValue([]),
+      refundReasons: signal<unknown[]>([]),
     };
     promotions = { getActiveDiscountedProductPromotions: vi.fn().mockReturnValue(of([])) };
     queryParams$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
@@ -222,6 +226,8 @@ describe('OrderDetails', () => {
           },
         },
         { provide: CatalogCacheService, useValue: catalog },
+        { provide: RefundReasonService, useValue: { getReasons: () => of(REFUND_REASONS) } },
+        { provide: ConnectivityService, useValue: { isOnline: signal(true).asReadonly() } },
         { provide: InventoryService, useValue: inventory },
         { provide: PromotionService, useValue: promotions },
       ],
@@ -773,11 +779,10 @@ describe('OrderDetails', () => {
       expect(nav).not.toHaveBeenCalled();
     });
 
-    it('opens refund modal prefilled with the order note', async () => {
+    it('opens the refund dialog and closes it again', async () => {
       await create(makeOrder({ note: 'prev' }));
       t.openRefundModal();
       expect(t.showRefundModal()).toBe(true);
-      expect(t.refundNote()).toBe('prev');
       t.dismissRefundModal();
       expect(t.showRefundModal()).toBe(false);
     });
@@ -788,47 +793,34 @@ describe('OrderDetails', () => {
       expect(t.showRefundModal()).toBe(false);
     });
 
-    it('refund note input updates value and clears error when non-empty', async () => {
-      await create();
+    it('renders the shared refund dialog with the amount to give back', async () => {
+      await create(makeOrder({ totalAmount: 120.5, tips: 5, paymentMethod: PaymentMethodEnum.GCash }));
       t.openRefundModal();
-      t.confirmRefund();
-      expect(t.showRefundNoteError()).toBe(true);
-      const ta = document.createElement('textarea');
-      ta.value = '  ';
-      t.onRefundNoteInput({ target: ta } as unknown as Event);
-      expect(t.showRefundNoteError()).toBe(true);
-      ta.value = 'reason';
-      const ev = new Event('input');
-      Object.defineProperty(ev, 'target', { value: ta });
-      t.onRefundNoteInput(ev);
-      expect(t.refundNote()).toBe('reason');
-      expect(t.showRefundNoteError()).toBe(false);
-      t.onRefundNoteInput(new Event('input'));
-      expect(t.refundNote()).toBe('');
+      fixture.detectChanges();
+
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector('app-refund-order-dialog');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.textContent?.replace(/\s+/g, ' ')).toContain('Give back ₱125.50 by GCash');
     });
 
-    it('requires a note to refund', async () => {
-      await create(makeOrder({ note: '' }));
-      t.openRefundModal();
-      t.confirmRefund();
-      expect(alert['error']).toHaveBeenCalledWith('Refund note is required.');
-      expect(orderService.voidOrder).not.toHaveBeenCalled();
-    });
-
-    it('refunds order successfully', async () => {
-      await create(makeOrder({ note: ' damaged ' }));
+    it('refunds order successfully with the reason the dialog sends', async () => {
+      await create(makeOrder());
       const updated = makeOrder({ status: OrderStatusEnum.Refunded });
       orderService.voidOrder.mockReturnValue(of(updated));
       t.openRefundModal();
-      t.confirmRefund();
-      expect(orderService.voidOrder).toHaveBeenCalledWith('o1', 'damaged', expect.any(Array));
+      t.confirmRefund({ reasonId: 1, note: 'damaged', notReturnedLineIds: [] });
+      expect(orderService.voidOrder).toHaveBeenCalledWith('o1', {
+        reasonId: 1,
+        note: 'damaged',
+        notReturnedLineIds: [],
+      });
       expect(t.order()).toBe(updated);
       expect(t.showRefundModal()).toBe(false);
       expect(t.isRefunding()).toBe(false);
       expect(alert['success']).toHaveBeenCalledWith('Order has been refunded');
     });
 
-    it('offers the stock choice per line: made drinks are not returned, retail goods are', async () => {
+    it('offers made drinks as not returned and retail goods as returned by default', async () => {
       catalog.products.set([
         { id: 'p1', subCategory: ProductSubCategoryEnum.Coffee },
         { id: 'p2', subCategory: ProductSubCategoryEnum.Retail },
@@ -844,16 +836,7 @@ describe('OrderDetails', () => {
       );
       t.openRefundModal();
 
-      expect(t.isLineReturned('l1')).toBe(false);
-      expect(t.isLineReturned('l2')).toBe(true);
-
-      t.setLineReturned('l1', true);
-      t.setLineReturned('l2', false);
-      orderService.voidOrder.mockReturnValue(of(makeOrder({ status: OrderStatusEnum.Refunded })));
-      t.refundNote.set('wrong');
-      t.confirmRefund();
-
-      expect(orderService.voidOrder).toHaveBeenCalledWith('o1', 'wrong', ['l2']);
+      expect(t.defaultNotReturnedLineIds()).toEqual(['l1']);
     });
 
     it('only asks about the lines whose product took stock', async () => {
@@ -872,11 +855,6 @@ describe('OrderDetails', () => {
       const section = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="refund-stock"]');
       expect(section?.textContent).toContain('Latte');
       expect(section?.textContent).not.toContain('Water');
-
-      orderService.voidOrder.mockReturnValue(of(makeOrder({ status: OrderStatusEnum.Refunded })));
-      t.refundNote.set('wrong');
-      t.confirmRefund();
-      expect(orderService.voidOrder).toHaveBeenCalledWith('o1', 'wrong', ['l1']);
     });
 
     it('skips the stock question when no line took stock', async () => {
@@ -885,11 +863,63 @@ describe('OrderDetails', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="refund-stock"]')).toBeNull();
+    });
 
-      orderService.voidOrder.mockReturnValue(of(makeOrder({ status: OrderStatusEnum.Refunded })));
-      t.refundNote.set('wrong');
-      t.confirmRefund();
-      expect(orderService.voidOrder).toHaveBeenCalledWith('o1', 'wrong', []);
+    it('shows the refund box with the reason, who and how much', async () => {
+      await create(
+        makeOrder({
+          status: OrderStatusEnum.Refunded,
+          note: 'Iced latte had whole milk',
+          refund: {
+            kind: 2,
+            reasonId: 1,
+            reasonName: 'Quality or taste complaint',
+            note: 'Iced latte had whole milk',
+            amount: 245,
+            tipsAmount: 10,
+            paymentMethod: 'Cash',
+            linesNotReturned: 1,
+            requestedByName: 'Maria Santos',
+            approvedByName: 'Joel Cruz',
+            requestedAt: '2026-12-08T09:30:00Z',
+            approvedAt: '2026-12-08T09:31:00Z',
+            approvalMode: 2,
+          },
+        }),
+      );
+
+      const box = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="refund-box"]');
+      expect(box?.textContent).toContain('Refunded');
+      expect(box?.querySelector('[data-testid="refund-box-reason"]')?.textContent).toContain('Quality or taste complaint');
+      expect(box?.querySelector('[data-testid="refund-box-note"]')?.textContent).toContain('Iced latte had whole milk');
+      expect(box?.querySelector('[data-testid="refund-box-amount"]')?.textContent?.replace(/\s+/g, ' ')).toContain('₱255.00 by Cash');
+      expect(box?.querySelector('[data-testid="refund-box-by"]')?.textContent).toContain('Maria Santos');
+      expect(box?.querySelector('[data-testid="refund-box-approved-by"]')?.textContent).toContain('Joel Cruz');
+    });
+
+    it('shows a cancelled box without an amount, and falls back to the plain note without a record', async () => {
+      await create(
+        makeOrder({
+          status: OrderStatusEnum.Cancelled,
+          refund: {
+            kind: 1,
+            reasonName: 'Customer changed their mind',
+            linesNotReturned: 0,
+            requestedByName: 'Ana Reyes',
+            requestedAt: '2026-12-08T09:30:00Z',
+            approvalMode: 0,
+          },
+        }),
+      );
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="refund-box"]')?.textContent).toContain('Cancelled');
+      expect(el.querySelector('[data-testid="refund-box-amount"]')).toBeNull();
+      expect(el.querySelector('[data-testid="refund-box-approved-by"]')).toBeNull();
+
+      t.order.set(makeOrder({ status: OrderStatusEnum.Refunded, note: 'old note', refund: null }));
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="refund-box"]')).toBeNull();
+      expect(el.textContent).toContain('old note');
     });
 
     it('lists the stock movements an order caused for roles that may read them', async () => {
@@ -931,19 +961,19 @@ describe('OrderDetails', () => {
       await create(makeOrder({ note: 'x' }));
       orderService.voidOrder.mockReturnValue(throwError(() => new Error('')));
       t.openRefundModal();
-      t.confirmRefund();
+      t.confirmRefund({ reasonId: 1 });
       expect(alert['error']).toHaveBeenCalledWith('update failed');
       expect(t.isRefunding()).toBe(false);
       expect(t.showRefundModal()).toBe(true);
 
       orderService.voidOrder.mockReturnValue(throwError(() => new Error('server')));
-      t.confirmRefund();
+      t.confirmRefund({ reasonId: 1 });
       expect(alert['error']).toHaveBeenLastCalledWith('server');
     });
 
     it('confirmRefund ignores non-refundable orders', async () => {
       await create(makeOrder({ status: OrderStatusEnum.Cancelled }));
-      t.confirmRefund();
+      t.confirmRefund({ reasonId: 1 });
       expect(orderService.voidOrder).not.toHaveBeenCalled();
     });
   });
