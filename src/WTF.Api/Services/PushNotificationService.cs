@@ -7,6 +7,7 @@ using WTF.Api.Features.Orders;
 using WTF.Api.Features.Orders.Enums;
 using WTF.Api.Hubs;
 using WTF.Calculations.Kitchen;
+using WTF.Calculations.Orders;
 using WTF.Calculations.Subscriptions;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
@@ -114,7 +115,7 @@ public sealed class PushNotificationService(
 
         await SendToAudienceAsync(
             Request(order, "orders.write", NotificationGroups.Orders, actorUserId),
-            priced => (order.StatusId == (int)OrderStatusEnum.Completed ? "Order completed" : "New order created", priced ? $"Order {label} • PHP {totalAmount:N2}" : $"Order {label}"),
+            priced => (OrderAlertRules.CreatedTitle(order.StatusId == (int)OrderStatusEnum.Completed), OrderAlertRules.OrderBody(label, totalAmount, priced)),
             data,
             $"order {order.Id}",
             cancellationToken,
@@ -139,24 +140,12 @@ public sealed class PushNotificationService(
             ["path"] = "/orders/list"
         };
 
-        var parts = new List<string> { $"Order {label}" };
-        if (!string.IsNullOrWhiteSpace(customerName))
-        {
-            parts.Add(customerName.Trim());
-        }
-
-        if (fulfillment.HasValue)
-        {
-            parts.Add(fulfillment.Value.ToString());
-        }
-
-        var plain = string.Join(" · ", parts);
-        parts.Add($"PHP {totalAmount:N2}");
-        var priced = string.Join(" · ", parts);
+        var plain = OrderAlertRules.OnlineOrderBody(label, customerName, fulfillment?.ToString(), totalAmount, false);
+        var priced = OrderAlertRules.OnlineOrderBody(label, customerName, fulfillment?.ToString(), totalAmount, true);
 
         await SendToAudienceAsync(
             Request(order, "orders.write", NotificationGroups.Orders, null),
-            seesPrices => ("New online order", seesPrices ? priced : plain),
+            seesPrices => (OrderAlertRules.OnlineOrderTitle, seesPrices ? priced : plain),
             data,
             $"order {order.Id}",
             cancellationToken,
@@ -182,10 +171,9 @@ public sealed class PushNotificationService(
             ["chat"] = "open"
         };
 
-        var who = string.IsNullOrWhiteSpace(customerName) ? "Customer" : customerName.Trim();
         await SendToAudienceAsync(
             Request(order, "chat.write", NotificationGroups.Chat, null),
-            _ => ($"New message on order {label}", $"{who}: {preview}"),
+            _ => (OrderAlertRules.MessageTitle(label), OrderAlertRules.MessageBody(customerName, preview)),
             data,
             $"order {order.Id}",
             cancellationToken,
@@ -222,7 +210,7 @@ public sealed class PushNotificationService(
 
         await SendToAudienceAsync(
             Request(order, "orders.write", NotificationGroups.Orders, actorUserId),
-            priced => ($"Order {statusLabel}", priced ? $"Order {label} • PHP {totalAmount:N2}" : $"Order {label}"),
+            priced => (OrderAlertRules.StatusTitle(statusLabel), OrderAlertRules.OrderBody(label, totalAmount, priced)),
             data,
             $"order {order.Id}",
             cancellationToken,

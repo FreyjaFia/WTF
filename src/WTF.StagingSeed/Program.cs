@@ -168,6 +168,21 @@ async Task SeedMainShopAsync()
     var cashier = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username == "cashier") ?? owner;
     var manager = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username == "manager") ?? owner;
 
+    // The label and total the app itself shows for an order, so a bell row reads like the push and the row the app writes.
+    async Task<Dictionary<Guid, (string Label, decimal Total)>> OrderAlertFactsAsync(IEnumerable<Guid> orderIds)
+    {
+        var ids = orderIds.Distinct().ToList();
+        var branchCodes = await db.Branches.IgnoreQueryFilters().AsNoTracking().Where(b => b.TenantId == shopId).ToDictionaryAsync(b => b.Id, b => b.Code);
+        var found = await db.Orders.IgnoreQueryFilters().AsNoTracking()
+            .Include(o => o.OrderItems)
+            .Include(o => o.OrderBundlePromotions)
+            .Where(o => ids.Contains(o.Id))
+            .ToListAsync();
+        return found.ToDictionary(
+            o => o.Id,
+            o => (OrderLabels.Number(o.OrderNumber, branchCodes.GetValueOrDefault(o.BranchId), branchCodes.Count > 1), OrderMetrics.ComputeOrderTotal(o, new Dictionary<(Guid, Guid), decimal>())));
+    }
+
     // Alerts page demo: the manager has muted customer chat on their own devices, so the switch shows both states.
     if (manager.Id != owner.Id && !await db.UserNotificationMutes.IgnoreQueryFilters().AnyAsync(m => m.UserId == manager.Id))
     {
@@ -923,7 +938,10 @@ async Task SeedMainShopAsync()
             .Select(o => new { o.Id, o.OrderNumber, o.KitchenStatus, o.CreatedAt })
             .ToListAsync();
         var bell = new List<Notification>();
-        foreach (var ticket in board.Where(o => o.KitchenStatus == (byte)KitchenState.New).OrderByDescending(o => o.CreatedAt).Take(2))
+        var newTickets = board.Where(o => o.KitchenStatus == (byte)KitchenState.New).OrderByDescending(o => o.CreatedAt).Take(2).ToList();
+        var readyTickets = board.Where(o => o.KitchenStatus == (byte)KitchenState.Ready).Take(2).ToList();
+        var ticketFacts = await OrderAlertFactsAsync(newTickets.Concat(readyTickets).Select(o => o.Id));
+        foreach (var ticket in newTickets)
         {
             var lines = await db.OrderItems.IgnoreQueryFilters().AsNoTracking().Include(i => i.Product)
                 .Where(i => i.OrderId == ticket.Id).OrderBy(i => i.SortOrder).Select(i => $"{i.Quantity}x {i.Product.Name}").ToListAsync();
@@ -934,7 +952,7 @@ async Task SeedMainShopAsync()
                     UserId = person!.Id,
                     Kind = "KitchenTicket",
                     Severity = 0,
-                    Title = KitchenAlertRules.TicketTitle($"#{ticket.OrderNumber}"),
+                    Title = KitchenAlertRules.TicketTitle(ticketFacts[ticket.Id].Label),
                     Body = string.Join(", ", lines),
                     Path = "/kitchen",
                     SubjectId = ticket.Id,
@@ -943,15 +961,15 @@ async Task SeedMainShopAsync()
             }
         }
 
-        foreach (var ready in board.Where(o => o.KitchenStatus == (byte)KitchenState.Ready).Take(2))
+        foreach (var ready in readyTickets)
         {
             bell.Add(new Notification
             {
                 UserId = cashier.Id,
                 Kind = "OrderReady",
                 Severity = 0,
-                Title = KitchenAlertRules.ReadyTitle($"#{ready.OrderNumber}"),
-                Body = KitchenAlertRules.ReadyBody(null, $"#{ready.OrderNumber}"),
+                Title = KitchenAlertRules.ReadyTitle(ticketFacts[ready.Id].Label),
+                Body = KitchenAlertRules.ReadyBody(null, ticketFacts[ready.Id].Label),
                 Path = $"/orders/details/{ready.Id}",
                 SubjectId = ready.Id,
                 CreatedAt = DateTime.UtcNow.AddMinutes(-3)
@@ -1102,10 +1120,14 @@ async Task SeedMainShopAsync()
             .OrderByDescending(o => o.CreatedAt)
             .Select(o => new { o.Id, o.OrderNumber, o.StatusId, o.CreatedAt })
             .ToListAsync();
+        var refundedOrCancelled = plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Refunded || o.StatusId == (int)OrderStatusEnum.Cancelled).Take(2).ToList();
+        var completedShown = plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Completed).Take(2).ToList();
+        var pendingShown = plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Pending).Take(2).ToList();
+        var shownFacts = await OrderAlertFactsAsync(refundedOrCancelled.Concat(completedShown).Concat(pendingShown).Select(o => o.Id));
         var orderBell = new List<Notification>();
         foreach (var person in new[] { manager, owner }.DistinctBy(u => u.Id))
         {
-            foreach (var order in plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Refunded || o.StatusId == (int)OrderStatusEnum.Cancelled).Take(2))
+            foreach (var order in refundedOrCancelled)
             {
                 var refunded = order.StatusId == (int)OrderStatusEnum.Refunded;
                 orderBell.Add(new Notification
@@ -1113,8 +1135,8 @@ async Task SeedMainShopAsync()
                     UserId = person.Id,
                     Kind = "OrderStatus",
                     Severity = 0,
-                    Title = refunded ? "Order refunded" : "Order cancelled",
-                    Body = $"Order #{order.OrderNumber}",
+                    Title = OrderAlertRules.StatusTitle(refunded ? "refunded" : "cancelled"),
+                    Body = OrderAlertRules.OrderBody(shownFacts[order.Id].Label, shownFacts[order.Id].Total, true),
                     Path = $"/orders/details/{order.Id}",
                     SubjectId = order.Id,
                     CreatedAt = order.CreatedAt.AddMinutes(20)
@@ -1122,30 +1144,30 @@ async Task SeedMainShopAsync()
             }
 
             // Newest rows of the bell, so they are among the ten the dropdown shows.
-            foreach (var (order, index) in plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Completed).Take(2).Select((o, i) => (o, i)))
+            foreach (var (order, index) in completedShown.Select((o, i) => (o, i)))
             {
                 orderBell.Add(new Notification
                 {
                     UserId = person.Id,
                     Kind = "OrderCreated",
                     Severity = 0,
-                    Title = "Order completed",
-                    Body = $"Order #{order.OrderNumber}",
+                    Title = OrderAlertRules.CreatedTitle(true),
+                    Body = OrderAlertRules.OrderBody(shownFacts[order.Id].Label, shownFacts[order.Id].Total, true),
                     Path = $"/orders/details/{order.Id}",
                     SubjectId = order.Id,
                     CreatedAt = DateTime.UtcNow.AddSeconds(-2 - index)
                 });
             }
 
-            foreach (var (order, index) in plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Pending).Take(2).Select((o, i) => (o, i)))
+            foreach (var (order, index) in pendingShown.Select((o, i) => (o, i)))
             {
                 orderBell.Add(new Notification
                 {
                     UserId = person.Id,
                     Kind = "OrderCreated",
                     Severity = 0,
-                    Title = "New order created",
-                    Body = $"Order #{order.OrderNumber}",
+                    Title = OrderAlertRules.CreatedTitle(false),
+                    Body = OrderAlertRules.OrderBody(shownFacts[order.Id].Label, shownFacts[order.Id].Total, true),
                     Path = $"/orders/editor/{order.Id}",
                     SubjectId = order.Id,
                     CreatedAt = DateTime.UtcNow.AddSeconds(-index)
@@ -1189,6 +1211,7 @@ async Task SeedMainShopAsync()
             .Take(4)
             .ToListAsync();
 
+        var alertFacts = await OrderAlertFactsAsync(linkOrders.Select(o => o.Id).Concat(boardOrders.Select(o => o.Id)));
         var others = new List<Notification>();
         void Row(Guid userId, string kind, byte severity, string title, string body, string path, Guid? subject, DateTime createdAt) =>
             others.Add(new Notification { UserId = userId, Kind = kind, Severity = severity, Title = title, Body = body, Path = path, SubjectId = subject, CreatedAt = createdAt });
@@ -1197,7 +1220,7 @@ async Task SeedMainShopAsync()
         {
             foreach (var person in new[] { owner, manager, cashier }.DistinctBy(u => u.Id))
             {
-                Row(person.Id, "OnlineOrder", 0, "New online order", $"Order #{order.OrderNumber} · {order.CustomerName} · Delivery", "/orders/list", order.Id, now.AddMinutes(-35 + (index * 12)));
+                Row(person.Id, "OnlineOrder", 0, OrderAlertRules.OnlineOrderTitle, OrderAlertRules.OnlineOrderBody(alertFacts[order.Id].Label, order.CustomerName, "Delivery", alertFacts[order.Id].Total, true), "/orders/list", order.Id, now.AddMinutes(-35 + (index * 12)));
             }
 
             var message = index == 0 ? "Can you add an extra shot to my latte?" : "I will be there in 10 minutes.";
@@ -1223,7 +1246,7 @@ async Task SeedMainShopAsync()
             });
             foreach (var person in new[] { owner, cashier }.DistinctBy(u => u.Id))
             {
-                Row(person.Id, "OrderMessage", 0, $"New message on order #{order.OrderNumber}", $"{order.CustomerName}: {message}", $"/orders/{screen}/{order.Id}?chat=open", order.Id, now.AddMinutes(-28 + (index * 9)));
+                Row(person.Id, "OrderMessage", 0, OrderAlertRules.MessageTitle(alertFacts[order.Id].Label), OrderAlertRules.MessageBody(order.CustomerName, message), $"/orders/{screen}/{order.Id}?chat=open", order.Id, now.AddMinutes(-28 + (index * 9)));
             }
         }
 
@@ -1237,7 +1260,7 @@ async Task SeedMainShopAsync()
         {
             foreach (var personId in kitchenPeople.Distinct())
             {
-                Row(personId, "KitchenChange", 0, index == 0 ? $"Order #{order.OrderNumber} changed" : $"Added to order #{order.OrderNumber}", index == 0 ? "+1 Croissant, -1 Chocolate Cake Slice" : "+1 Iced Americano", "/kitchen", order.Id, now.AddMinutes(-22 + (index * 6)));
+                Row(personId, "KitchenChange", 0, index == 0 ? KitchenAlertRules.ChangedTitle(alertFacts[order.Id].Label) : KitchenAlertRules.AddedTitle(alertFacts[order.Id].Label), index == 0 ? "+1 Croissant, -1 Chocolate Cake Slice" : "+1 Iced Americano", "/kitchen", order.Id, now.AddMinutes(-22 + (index * 6)));
             }
         }
 
@@ -1245,7 +1268,7 @@ async Task SeedMainShopAsync()
         {
             foreach (var personId in kitchenPeople.Distinct())
             {
-                Row(personId, "KitchenStop", 1, $"Stop making order #{order.OrderNumber}", "Rhea cancelled it at the counter.", "/kitchen", order.Id, now.AddMinutes(-16 + (index * 5)));
+                Row(personId, "KitchenStop", 1, KitchenAlertRules.StopTitle(alertFacts[order.Id].Label), KitchenAlertRules.StopBody("Rhea"), "/kitchen", order.Id, now.AddMinutes(-16 + (index * 5)));
             }
         }
 
@@ -1356,7 +1379,7 @@ async Task SeedMainShopAsync()
                     UserId = person!.Id,
                     Kind = "KitchenTicket",
                     Severity = 0,
-                    Title = KitchenAlertRules.TicketTitle($"#{bgcTicket.OrderNumber}"),
+                    Title = KitchenAlertRules.TicketTitle((await OrderAlertFactsAsync([bgcTicket.Id]))[bgcTicket.Id].Label),
                     Body = "2x Spanish Latte, 1x Croissant",
                     Path = "/kitchen",
                     SubjectId = bgcTicket.Id,
