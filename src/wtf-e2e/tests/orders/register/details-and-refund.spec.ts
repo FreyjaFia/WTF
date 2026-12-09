@@ -29,6 +29,7 @@ test.describe('order details and the refund dialog @orders @stock', () => {
     await details.open(order.id);
     await details.startRefund();
     await details.stockChoice(drink.name).selectOption('returned');
+    await details.chooseReason('Customer changed their mind');
     await details.refundNote.fill('Customer changed mind');
     await details.confirmRefund();
 
@@ -44,6 +45,7 @@ test.describe('order details and the refund dialog @orders @stock', () => {
     await details.open(order.id);
     await details.startRefund();
     await details.stockChoice(drink.name).selectOption('made');
+    await details.chooseReason('Wrong order made');
     await details.refundNote.fill('Made wrong');
     await details.confirmRefund();
 
@@ -51,13 +53,17 @@ test.describe('order details and the refund dialog @orders @stock', () => {
     expect(await api.items.balance(item.id)).toBe(8);
   });
 
-  test('a refund needs a note', async ({ api, signIn }) => {
+  test('a refund needs a reason, and a reason that asks for a note needs one', async ({ api, signIn }) => {
     const { item, order } = await soldDrink(api, 10, 1);
     const page = await signIn('admin');
     const details = new OrderDetailsPage(page);
 
     await details.open(order.id);
     await details.startRefund();
+    await details.confirmRefund();
+    await expect(details.refundReasonError).toBeVisible();
+
+    await details.chooseReason('Other');
     await details.confirmRefund();
     await expect(details.refundNoteError).toBeVisible();
     expect((await api.orders.get(order.id)).status).toBe(OrderStatus.Completed);

@@ -83,6 +83,8 @@ describe('system role permissions vs the API policies (golden)', () => {
     SubscriptionBilling: ['Owner', 'Admin'],
     BrandManage: ['Owner', 'Admin'],
     WasteReasonsRead: ['Owner', 'Admin', 'AdminViewer', 'StockManager', 'Cashier'],
+    RefundReasonsRead: ['Owner', 'Admin', 'AdminViewer', 'Cashier'],
+    RefundReasonsManage: ['Owner', 'Admin'],
   };
 
   it('has an expectation for every policy in the shared map', () => {

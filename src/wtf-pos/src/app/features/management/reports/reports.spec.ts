@@ -8,6 +8,7 @@ import {
   BranchService,
   FileDownloadService,
   PlanStore,
+  RefundReasonService,
   ReportsService,
   UserService,
 } from '@core/services';
@@ -91,6 +92,11 @@ describe('ReportsComponent', () => {
   let fileDownload: { saveBlob: ReturnType<typeof vi.fn> };
   let alert: Record<string, ReturnType<typeof vi.fn>>;
   let users: { getUsers: ReturnType<typeof vi.fn> };
+  let refundReasons: { getReasons: ReturnType<typeof vi.fn> };
+  const reasonSummary = [
+    { reasonName: 'Wrong order made', count: 3, amount: 450 },
+    { reasonName: 'Other', count: 1, amount: 120.5 },
+  ];
   let queryReport: string | null;
   let canGenerate: boolean;
   let multiBranch: ReturnType<typeof signal<boolean>>;
@@ -147,6 +153,15 @@ describe('ReportsComponent', () => {
       getMonthlyWorkbookStatus: vi.fn().mockReturnValue(of(status())),
       generateMonthlyWorkbook: vi.fn().mockReturnValue(of(status({ fileName: 'Gen.xlsx' }))),
       downloadMonthlyWorkbook: vi.fn().mockReturnValue(of(blob)),
+      getVoidReasonSummary: vi.fn().mockReturnValue(of(reasonSummary)),
+    };
+    refundReasons = {
+      getReasons: vi.fn().mockReturnValue(
+        of([
+          { id: 1, name: 'Wrong order made', requiresNote: false, appliesTo: 3, sortOrder: 10, isActive: true, isSystem: false },
+          { id: 2, name: 'Other', requiresNote: true, appliesTo: 3, sortOrder: 90, isActive: true, isSystem: true },
+        ]),
+      ),
     };
     fileDownload = { saveBlob: vi.fn().mockResolvedValue(undefined) };
     alert = { error: vi.fn(), success: vi.fn(), info: vi.fn() };
@@ -166,6 +181,7 @@ describe('ReportsComponent', () => {
         { provide: FileDownloadService, useValue: fileDownload },
         { provide: AlertService, useValue: alert },
         { provide: UserService, useValue: users },
+        { provide: RefundReasonService, useValue: refundReasons },
         { provide: AuthService, useValue: { canGenerateReports: () => canGenerate } },
         { provide: BranchService, useValue: branchStub },
         {
@@ -358,6 +374,33 @@ describe('ReportsComponent', () => {
         categoryId: 1,
         subCategoryId: 2,
       });
+    });
+
+    it('sends the reason filter and loads the by-reason strip only for the voids report', async () => {
+      field('reasonId').setValue(2);
+
+      await open('voids');
+      expect(reports['getReport']).toHaveBeenLastCalledWith('voids', expect.objectContaining({ reasonId: 2 }));
+      expect(reports['getVoidReasonSummary']).toHaveBeenCalledWith(expect.objectContaining({ reasonId: 2 }));
+      expect(refundReasons.getReasons).toHaveBeenCalledWith(true);
+      expect(t.activeFilterCount()).toBe(1);
+
+      reports['getVoidReasonSummary'].mockClear();
+      await open('payments');
+      expect(reports['getVoidReasonSummary']).not.toHaveBeenCalled();
+      expect(reports['getReport']).toHaveBeenLastCalledWith('payments', expect.not.objectContaining({ reasonId: 2 }));
+    });
+
+    it('shows the by-reason strip with a count and amount per reason', async () => {
+      reports['getReport'].mockReturnValue(of([{ orderId: 'o1', orderNumber: 1, kind: 'Refunded', amount: 100, staffVoidRate: 0 }]));
+      await open('voids');
+      fixture.detectChanges();
+
+      const cards = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="reason-summary-card"]')];
+      expect(cards).toHaveLength(2);
+      expect(cards[0].textContent).toContain('Wrong order made');
+      expect(cards[0].textContent).toContain('3 orders');
+      expect(cards[0].textContent).toContain('₱450.00');
     });
 
     it('sends the staff filter only to the staff report', async () => {

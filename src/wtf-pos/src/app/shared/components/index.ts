@@ -39,6 +39,7 @@ export * from './product-item-links-selector/product-item-links-selector';
 export * from './products-swapper/products-swapper';
 export * from './pull-to-refresh/pull-to-refresh';
 export * from './record-waste-dialog/record-waste-dialog';
+export * from './refund-order-dialog/refund-order-dialog';
 export * from './reject-order-dialog/reject-order-dialog';
 export * from './search-input/search-input';
 export * from './sidebar/sidebar';

@@ -7,6 +7,10 @@ export class OrderDetailsPage {
   public readonly stockMovements: Locator;
   public readonly refundNote: Locator;
   public readonly refundNoteError: Locator;
+  public readonly refundReason: Locator;
+  public readonly refundReasonError: Locator;
+  public readonly refundAmountLine: Locator;
+  public readonly refundBox: Locator;
   public readonly refundDialog: Locator;
   public readonly heldBox: Locator;
   public readonly stockAfterRejecting: Locator;
@@ -22,7 +26,11 @@ export class OrderDetailsPage {
     this.rejectDialog = page.locator('app-reject-order-dialog');
     this.notes = page.locator('[data-review-notes]');
     this.refundNote = page.locator('#refund-note');
-    this.refundNoteError = this.refundDialog.getByText('Refund note is required.');
+    this.refundNoteError = this.refundDialog.getByTestId('refund-note-error');
+    this.refundReason = page.locator('#refund-reason');
+    this.refundReasonError = this.refundDialog.getByTestId('refund-reason-error');
+    this.refundAmountLine = this.refundDialog.getByTestId('refund-amount-line');
+    this.refundBox = page.getByTestId('refund-box');
   }
 
   public async open(orderId: string): Promise<void> {
@@ -49,6 +57,10 @@ export class OrderDetailsPage {
   public async startRefund(): Promise<void> {
     await this.refundButton.click();
     await this.refundDialog.getByRole('heading', { name: 'Refund Order?' }).waitFor();
+  }
+
+  public async chooseReason(name: string): Promise<void> {
+    await this.refundReason.selectOption({ label: name });
   }
 
   public async confirmRefund(): Promise<void> {

@@ -13,6 +13,7 @@ import {
   ProductDto,
   PromotionListItemDto,
   PromotionTypeEnum,
+  RefundReasonDto,
 } from '@shared/models';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { AuthService } from './auth.service';
@@ -29,6 +30,7 @@ interface PosCatalogDto {
   lookups?: CatalogLookupsDto;
   seniorPwdEnabled?: boolean;
   vatRegistered?: boolean;
+  refundReasons?: RefundReasonDto[];
   syncedAt: string;
 }
 
@@ -77,6 +79,9 @@ export class CatalogCacheService {
   private readonly _shopSettings = signal<PosShopSettingsDto>(NO_SHOP_SETTINGS);
   public readonly shopSettings = this._shopSettings.asReadonly();
 
+  private readonly _refundReasons = signal<RefundReasonDto[]>([]);
+  public readonly refundReasons = this._refundReasons.asReadonly();
+
   private readonly _branchMenuMissing = signal(false);
   public readonly branchMenuMissing = this._branchMenuMissing.asReadonly();
 
@@ -114,6 +119,7 @@ export class CatalogCacheService {
     this.branchService.noteMenuBranch(undefined);
     this._branchMenuMissing.set(false);
     this._shopSettings.set(NO_SHOP_SETTINGS);
+    this._refundReasons.set([]);
     this._products.set([]);
     this._customers.set([]);
     this._addOnsByProductId.set({});
@@ -239,6 +245,7 @@ export class CatalogCacheService {
         mixMatchPromotions: bundles.mixMatch,
         lookups: catalog.lookups,
         settings: settingsOf(catalog),
+        refundReasons: catalog.refundReasons ?? [],
         branchId,
         syncedAt: catalog.syncedAt,
       });
@@ -261,6 +268,7 @@ export class CatalogCacheService {
       this._discountedPromotions.set(discountedPromotions);
       this.lookups.set(catalog.lookups);
       this._shopSettings.set(settingsOf(catalog));
+      this._refundReasons.set(catalog.refundReasons ?? []);
       // Another branch can price a product differently: that is not a price change for the cashier to be told about.
       const sameBranch = (previousCatalog?.branchId ?? null) === branchId;
       if (!sameBranch) {
@@ -317,6 +325,7 @@ export class CatalogCacheService {
       this._discountedPromotions.set(cached.discountedPromotions ?? []);
       this.lookups.set(cached.lookups);
       this._shopSettings.set(cached.settings ?? NO_SHOP_SETTINGS);
+      this._refundReasons.set(cached.refundReasons ?? []);
       return;
     }
 

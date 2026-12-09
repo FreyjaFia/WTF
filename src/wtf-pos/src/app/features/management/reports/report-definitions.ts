@@ -51,6 +51,7 @@ export type ReportFilterKind =
   | 'kitchenGroupBy'
   | 'productCategory'
   | 'staff'
+  | 'voidReason'
   | 'splitAddOns';
 
 export interface ReportContext {
@@ -946,10 +947,16 @@ const voids: ReportDefinition = {
       format: 'text',
       label: (row) => String(row['reason'] ?? '-'),
     },
+    {
+      key: 'approvedByName',
+      header: 'Approved By',
+      format: 'text',
+      label: (row) => String(row['approvedByName'] ?? '-'),
+    },
     { key: 'staffVoidRate', header: 'Staff Void Rate', format: 'percent', align: 'end' },
   ],
   defaultSort: { key: 'voidedAt', direction: 'desc' },
-  filters: [],
+  filters: ['voidReason'],
   usesDateRange: true,
   usesSource: true,
   totals: (all) => {
@@ -1348,6 +1355,7 @@ const LOW_PRIORITY_KEYS = new Set([
   'voidCancelledCount',
   'staffVoidRate',
   'voidedBy',
+  'approvedByName',
   'loyaltyPoints',
   'rejectionReasons',
   'pickupCount',

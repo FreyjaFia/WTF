@@ -9,6 +9,7 @@ import {
   ReportQuery,
   ReportSource,
   ReportType,
+  VoidReasonSummaryRowDto,
 } from '@shared/models';
 import { Observable, catchError, throwError } from 'rxjs';
 import { extractHttpErrorMessage } from './http-error-message';
@@ -38,6 +39,18 @@ export class ReportsService {
       .pipe(
         catchError((error: HttpErrorResponse) =>
           this.buildError(ReportsService.MSG_FETCH_REPORT_FAILED, error),
+        ),
+      );
+  }
+
+  public getVoidReasonSummary(query: ReportQuery): Observable<VoidReasonSummaryRowDto[]> {
+    return this.http
+      .get<VoidReasonSummaryRowDto[]>(`${this.baseUrl}/voids/by-reason`, {
+        params: this.buildParams(query),
+      })
+      .pipe(
+        catchError((error: HttpErrorResponse) =>
+          this.buildError(ServiceErrorMessages.Report.FetchReportFailed, error),
         ),
       );
   }
@@ -143,6 +156,7 @@ export class ReportsService {
       groupBy: query.wasteGroupBy ?? query.kitchenGroupBy ?? query.groupBy,
       itemId: query.itemId,
       wasteReasonId: query.wasteReasonId,
+      reasonId: query.reasonId,
       categoryId: query.categoryId,
       subCategoryId: query.subCategoryId,
       staffId: query.staffId,

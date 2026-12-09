@@ -44,6 +44,7 @@ describe('CatalogCacheService', () => {
     discounted?: unknown[];
     catalogFails?: boolean;
     shop?: { seniorPwdEnabled: boolean; vatRegistered: boolean };
+    refundReasons?: unknown[];
   } = {}): Promise<void> {
     await settle();
     const catalog = http.expectOne(`${api}/sync/pos-catalog`);
@@ -58,6 +59,7 @@ describe('CatalogCacheService', () => {
         customers: options.customers ?? [],
         addOnsByProductId: options.addOns ?? {},
         ...options.shop,
+        refundReasons: options.refundReasons,
         syncedAt: '2025-01-01T00:00:00Z',
       });
     }
@@ -224,6 +226,34 @@ describe('CatalogCacheService', () => {
 
       expect(service.shopSettings()).toEqual({ seniorPwdEnabled: true, vatRegistered: true });
       expect(stored?.settings).toEqual({ seniorPwdEnabled: true, vatRegistered: true });
+    });
+
+    it('keeps the refund reasons beside the products so the dialog opens offline', async () => {
+      const reasons = [{ id: 1, name: 'Wrong order made', appliesTo: 3, isActive: true }];
+      const service = create();
+      const done = service.load();
+
+      await answerSync({ refundReasons: reasons });
+      await done;
+
+      expect(service.refundReasons()).toEqual(reasons);
+      expect(stored?.refundReasons).toEqual(reasons);
+
+      service.reset();
+      expect(service.refundReasons()).toEqual([]);
+      online.set(false);
+      await service.load();
+      expect(service.refundReasons()).toEqual(reasons);
+    });
+
+    it('has no refund reasons from a server that does not send them', async () => {
+      const service = create();
+      const done = service.load();
+
+      await answerSync();
+      await done;
+
+      expect(service.refundReasons()).toEqual([]);
     });
 
     it('has no discounts from a catalog saved before they were kept', async () => {

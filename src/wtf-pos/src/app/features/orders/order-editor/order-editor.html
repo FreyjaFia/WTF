@@ -1380,44 +1380,17 @@
 }
 
 <!-- Cancel Order Modal -->
-@if (showCancelOrderModal()) {
-  <app-confirm-dialog
-    icon="icon-cart"
-    [heading]="isCompleted() ? 'Refund Order?' : 'Cancel Order?'"
-    [confirmLabel]="isCompleted() ? 'Refund Order' : 'Cancel Order'"
-    cancelLabel="Keep Order"
-    [busyLabel]="isCompleted() ? 'Refunding...' : 'Cancelling...'"
+@if (showCancelOrderModal() && currentOrder(); as order) {
+  <app-refund-order-dialog
+    [kind]="isCompleted() ? 'refund' : 'cancel'"
+    [orderNumberText]="'#' + order.orderNumber"
+    [totalAmount]="order.totalAmount"
+    [tips]="order.tips ?? 0"
+    [paymentMethodLabel]="order.paymentMethod ? getPaymentMethodLabel(order.paymentMethod) : null"
     [isBusy]="isCancellingOrder()"
-    (confirmed)="confirmCancelOrder()"
+    (confirmed)="confirmCancelOrder($event)"
     (cancelled)="dismissCancelOrder()"
-  >
-    Are you sure you want to {{ isCompleted() ? 'refund' : 'cancel' }} order
-    <span class="font-medium text-gray-700">#{{ currentOrder()!.orderNumber }}</span
-    >? This action cannot be undone.
-
-    @if (isCompleted()) {
-      <div dialogExtra class="mt-4">
-        <label
-          for="cancel-order-note"
-          class="mb-1 block text-xs font-semibold tracking-wide text-gray-600 uppercase"
-        >
-          Refund note
-        </label>
-        <textarea
-          id="cancel-order-note"
-          class="textarea textarea-bordered min-h-24 w-full text-sm"
-          [value]="cancelOrderNote()"
-          (input)="onCancelOrderNoteInput($event)"
-          [disabled]="isCancellingOrder()"
-          placeholder="Enter reason for refund"
-          maxlength="500"
-        ></textarea>
-        @if (showCancelOrderNoteError()) {
-          <p class="mt-1 text-xs text-red-600">Refund note is required.</p>
-        }
-      </div>
-    }
-  </app-confirm-dialog>
+  />
 }
 
 <!-- Override Completed Order Modal -->

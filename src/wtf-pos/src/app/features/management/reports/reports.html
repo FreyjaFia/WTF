@@ -260,6 +260,27 @@
             }
           }
 
+          @if (hasFilter('voidReason')) {
+            <label
+              class="bg-surface flex min-w-0 flex-col gap-1 rounded-lg px-3 py-2 ring-1 ring-gray-200 transition-colors focus-within:ring-2 focus-within:ring-gray-300"
+            >
+              <span class="text-[11px] font-semibold tracking-wide text-gray-500 uppercase"
+                >Reason</span
+              >
+              <select
+                class="focus:caret-brand w-full bg-transparent text-sm text-gray-700 focus:outline-none"
+                formControlName="reasonId"
+                data-testid="report-reasonId"
+                (change)="onFilterChanged()"
+              >
+                <option [ngValue]="null">All Reasons</option>
+                @for (reason of reasonOptions(); track reason.id) {
+                  <option [ngValue]="reason.id">{{ reason.name }}</option>
+                }
+              </select>
+            </label>
+          }
+
           @if (hasFilter('staff')) {
             <label
               class="bg-surface flex min-w-0 flex-col gap-1 rounded-lg px-3 py-2 ring-1 ring-gray-200 transition-colors focus-within:ring-2 focus-within:ring-gray-300"
@@ -405,6 +426,20 @@
               <p class="text-sm text-gray-500">Nothing matched your selected filters.</p>
             </div>
           } @else {
+            @if (hasFilter('voidReason') && reasonSummary().length > 0) {
+              <div class="mb-3 flex gap-3 overflow-x-auto pb-1" data-testid="reason-summary">
+                @for (row of reasonSummary(); track row.reasonName) {
+                  <div
+                    class="bg-surface min-w-40 shrink-0 rounded-lg border border-gray-100 px-4 py-3 shadow-sm"
+                    data-testid="reason-summary-card"
+                  >
+                    <p class="text-xs wrap-break-word text-gray-500">{{ row.reasonName }}</p>
+                    <p class="text-sm font-semibold text-gray-900">{{ row.count }} orders</p>
+                    <p class="text-xs text-gray-600">₱{{ row.amount | number: '1.2-2' }}</p>
+                  </div>
+                }
+              </div>
+            }
             <div class="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
               @for (total of totals(); track total.label) {
                 <div class="bg-surface rounded-lg border border-gray-100 px-4 py-3 shadow-sm">

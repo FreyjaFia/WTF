@@ -5,6 +5,8 @@
         <app-catalog [kind]="section" [backRoute]="setupRoute" />
       } @else if (kind.id === 'waste-reasons') {
         <app-waste-reasons [backRoute]="setupRoute" />
+      } @else if (kind.id === 'refund-reasons') {
+        <app-refund-reasons [backRoute]="setupRoute" />
       }
     </div>
   </div>
