@@ -353,7 +353,7 @@ test.describe('a bell row opens an order sold in another branch @notifications @
 
           await expect(page).toHaveURL(new RegExp(`/orders/editor/${target.id}`));
           await expect(page.getByText(second.name).first()).toBeVisible();
-          await expect(page.getByText(first.name)).toHaveCount(0);
+          await expect(page.getByTestId('cart-total').first(), 'the cart holds the order the row names, not the one that was open').toContainText('85.00');
           if (where === 'another branch') {
             await expect.poll(() => page.evaluate(() => localStorage.getItem('wtf_active_branch'))).toBe(branch.id);
           }
