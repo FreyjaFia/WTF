@@ -148,7 +148,9 @@ test.describe('Senior / PWD discount edge cases (API) @seniorpwd @orders', () =>
     const placed = await shop.placeOrderRaw([{ productId: drink.id, quantity: 1, personIndex: 0 }], [PERSON]);
     const order = await placed.json();
 
-    const voided = await shop.owner.call('PATCH', `orders/${order.id}/void`, { note: 'wrong order' });
+    const reasons = await shop.owner.json<{ id: number; name: string }[]>('GET', 'refund-reasons');
+    const reasonId = reasons.find((r) => r.name === 'Wrong order made')!.id;
+    const voided = await shop.owner.call('PATCH', `orders/${order.id}/void`, { note: 'wrong order', reasonId });
 
     expect(voided.ok(), await voided.text()).toBeTruthy();
     const after = await voided.json();
