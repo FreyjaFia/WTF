@@ -30,9 +30,9 @@ async function setMuted(api: Api, role: Role, key: string, muted: boolean): Prom
 
 test.describe('alerts @notifications @alerts', () => {
   const expectedGroups: ReadonlyArray<readonly [Role, string[]]> = [
-    ['owner', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders', 'security']],
-    ['admin', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders', 'security']],
-    ['cashier', ['orders', 'chat', 'kitchen']],
+    ['owner', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders', 'security', 'approvals']],
+    ['admin', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders', 'security', 'approvals']],
+    ['cashier', ['orders', 'chat', 'kitchen', 'approvals']],
     ['kitchen', ['kitchen']],
     ['stockmgr', ['stock']],
     ['viewer', ['stock']],
@@ -70,7 +70,7 @@ test.describe('alerts @notifications @alerts', () => {
           await page.goto(ALERTS);
 
           await expect(page.getByRole('heading', { name: 'Alerts', exact: true })).toBeVisible();
-          await expect(page.getByTestId('alerts-list').getByRole('listitem')).toHaveCount(3);
+          await expect(page.getByTestId('alerts-list').getByRole('listitem')).toHaveCount(4);
           await expect(page.getByTestId('alert-toggle-orders')).toBeChecked();
           await expect(page.getByTestId('alert-toggle-stock')).toHaveCount(0);
           await expect(page.getByTestId('device-alerts-status')).toBeVisible();
@@ -100,10 +100,11 @@ test.describe('alerts @notifications @alerts', () => {
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(ALERTS);
-      await expect(page.getByTestId('alerts-list').getByRole('listitem')).toHaveCount(7);
+      await expect(page.getByTestId('alerts-list').getByRole('listitem')).toHaveCount(8);
       await expect(page.getByTestId('alert-group-subscription').getByTestId('alert-always-on')).toBeVisible();
       await expect(page.getByTestId('alert-group-held-orders').getByTestId('alert-always-on')).toBeVisible();
       await expect(page.getByTestId('alert-group-security').getByTestId('alert-always-on')).toBeVisible();
+      await expect(page.getByTestId('alert-group-approvals').getByTestId('alert-always-on')).toBeVisible();
       await expect(page.getByTestId('alert-toggle-subscription')).toHaveCount(0);
       expect(overflowProblem(await measureOverflow(page))).toBeNull();
       await page.screenshot({ path: `${SHOTS}/alerts-owner-${viewport.width}.png`, fullPage: true });
