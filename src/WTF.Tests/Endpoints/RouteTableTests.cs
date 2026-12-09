@@ -295,6 +295,7 @@ public class RouteTableTests : IDisposable
         "DELETE /api/users/{id:guid}/images => UsersWrite",
         "POST /api/users/{id:guid}/images => UsersWrite",
         "POST /api/users/{id:guid}/restore => UsersWrite",
+        "POST /api/users/{id:guid}/unlock => UsersWrite",
         "GET /api/roles/ => RolesRead",
         "GET /api/roles/permissions => RolesRead",
         "GET /api/roles/{id:int} => RolesRead",

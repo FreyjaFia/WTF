@@ -85,7 +85,7 @@ public class TenantPhase2Tests
         await SeedUsersAsync();
         var db = Anonymous(out var tenant);
         var config = JwtConfig();
-        var handler = new LoginHandler(db, new JwtService(config, TestRequest.None()), new UserRoleService(db), config, TestFakes.Audit());
+        var handler = new LoginHandler(db, new JwtService(config, TestRequest.None()), new UserRoleService(db), config, TestFakes.Audit(), TestFakes.Throttle(db));
 
         var result = await handler.Handle(new LoginCommand("bob", "S3cret-pass"), CancellationToken.None);
 
@@ -105,7 +105,7 @@ public class TenantPhase2Tests
         var config = JwtConfig();
 
         var loginDb = Anonymous(out _);
-        var login = await new LoginHandler(loginDb, new JwtService(config, TestRequest.None()), new UserRoleService(loginDb), config, TestFakes.Audit())
+        var login = await new LoginHandler(loginDb, new JwtService(config, TestRequest.None()), new UserRoleService(loginDb), config, TestFakes.Audit(), TestFakes.Throttle(loginDb))
             .Handle(new LoginCommand("alice", "S3cret-pass"), CancellationToken.None);
 
         var refreshDb = Anonymous(out var refreshTenant);

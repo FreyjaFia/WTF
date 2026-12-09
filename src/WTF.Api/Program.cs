@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.FileProviders;
@@ -11,6 +12,7 @@ using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Common.Validation;
 using WTF.Api.Endpoints;
+using WTF.Api.Features.Auth;
 using WTF.Api.Features.Conversations;
 using WTF.Api.Features.Images;
 using WTF.Api.Features.Inventory;
@@ -21,6 +23,7 @@ using WTF.Api.Features.Reports;
 using WTF.Api.Features.Subscriptions;
 using WTF.Api.Hubs;
 using WTF.Api.Services;
+using WTF.Calculations.Security;
 using WTF.Domain.Data;
 using WTF.Domain.Tenancy;
 
@@ -83,6 +86,8 @@ builder.Services.AddScoped<IPlatformAuditService, PlatformAuditService>();
 builder.Services.AddSingleton<IJwtService, JwtService>();
 builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<ILoginThrottle, LoginThrottle>();
+builder.Services.AddHostedService<LoginAttemptCleanup>();
 builder.Services.AddScoped<IOrderStockService, OrderStockService>();
 builder.Services.AddScoped<IHeldOrderApprover, HeldOrderApprover>();
 builder.Services.AddScoped<IStockAlertService, StockAlertService>();
@@ -237,10 +242,39 @@ builder.Services.AddCors(options =>
 
 // Multiplies the public-link limits below. Always 1 in production; the browser test suite raises it because all its
 // workers share one caller address.
+// Behind a host proxy the caller address is in X-Forwarded-For. Off until the host is checked; see ForwardedHeaders in appsettings.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    var section = builder.Configuration.GetSection("ForwardedHeaders");
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+    foreach (var proxy in section.GetSection("KnownProxies").Get<string[]>() ?? [])
+    {
+        options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+    }
+
+    foreach (var network in section.GetSection("KnownNetworks").Get<string[]>() ?? [])
+    {
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    }
+});
+
 var rateLimitMultiplier = Math.Max(1, builder.Configuration.GetValue("RateLimiting:Multiplier", 1));
 
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = LoginLockoutRules.AddressLimitPerMinute * rateLimitMultiplier,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
     options.AddPolicy(PlatformEndpoints.LoginRateLimitPolicy, context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
@@ -329,9 +363,24 @@ builder.Services.AddRateLimiter(options =>
     });
 
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = (context, _) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return ValueTask.CompletedTask;
+    };
 });
 
 var app = builder.Build();
+
+if (builder.Configuration.GetValue("ForwardedHeaders:Enabled", false))
+{
+    app.UseForwardedHeaders();
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

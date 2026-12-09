@@ -49,7 +49,8 @@ public class GetPagedUsersHandlerTests
         var accessor = TestRequest.As(Guid.NewGuid());
         accessor.HttpContext!.Request.Scheme = "https";
         accessor.HttpContext.Request.Host = new HostString("api.test");
-        return new GetPagedUsersHandler(TestDb.Create(_dbName), accessor);
+        var db = TestDb.Create(_dbName);
+        return new GetPagedUsersHandler(db, accessor, TestFakes.Throttle(db));
     }
 
     [Fact]

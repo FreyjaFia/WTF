@@ -2,7 +2,9 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.DTOs;
 using WTF.Api.Common.Extensions;
+using WTF.Api.Features.Auth;
 using WTF.Api.Features.Users.DTOs;
+using WTF.Calculations.Security;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 
@@ -15,9 +17,10 @@ public sealed record GetPagedUsersQuery(
     string? SortBy = null,
     string? SortDirection = null,
     int Page = 1,
-    int PageSize = 25) : IRequest<PagedResultDto<UserDto>>;
+    int PageSize = 25,
+    bool? IsLocked = null) : IRequest<PagedResultDto<UserDto>>;
 
-public sealed class GetPagedUsersHandler(WTFDbContext db, IHttpContextAccessor httpContextAccessor)
+public sealed class GetPagedUsersHandler(WTFDbContext db, IHttpContextAccessor httpContextAccessor, ILoginThrottle throttle)
     : IRequestHandler<GetPagedUsersQuery, PagedResultDto<UserDto>>
 {
     public async Task<PagedResultDto<UserDto>> Handle(GetPagedUsersQuery request, CancellationToken cancellationToken)
@@ -27,7 +30,11 @@ public sealed class GetPagedUsersHandler(WTFDbContext db, IHttpContextAccessor h
         var roleIds = request.RoleIds is { Length: > 0 } ? request.RoleIds : null;
 
         var withRoles = roleIds is null ? searched : searched.Where(u => roleIds.Contains(u.RoleId));
+        var locks = await throttle.LockedAsync(cancellationToken);
+        var lockedNames = locks.Keys.ToList();
+
         var withStatus = request.IsActive.HasValue ? searched.Where(u => u.IsActive == request.IsActive.Value) : searched;
+        withStatus = request.IsLocked == true ? withStatus.Where(u => lockedNames.Contains(u.Username.ToLower())) : withStatus;
 
         // Each group of chips counts with every filter except its own.
         var statusCounts = await withRoles
@@ -43,6 +50,7 @@ public sealed class GetPagedUsersHandler(WTFDbContext db, IHttpContextAccessor h
         {
             ["active"] = statusCounts.Where(c => c.IsActive).Sum(c => c.Count),
             ["inactive"] = statusCounts.Where(c => !c.IsActive).Sum(c => c.Count),
+            ["locked"] = lockedNames.Count == 0 ? 0 : await withRoles.CountAsync(u => lockedNames.Contains(u.Username.ToLower()), cancellationToken),
         };
         foreach (var count in roleCounts)
         {
@@ -77,7 +85,7 @@ public sealed class GetPagedUsersHandler(WTFDbContext db, IHttpContextAccessor h
                 ? UrlExtensions.ToAbsoluteUrl(httpContextAccessor, u.UserImage.Image.ImageUrl)
                 : null;
 
-            return UserMapping.ToDto(u, imageUrl);
+            return UserMapping.ToDto(u, imageUrl, lockedUntil: locks.TryGetValue(LoginLockoutRules.KeyFor(u.Username), out var until) ? until : null);
         }).ToList();
 
         return new PagedResultDto<UserDto>(items, paging.Page, paging.PageSize, totalCount, facets);

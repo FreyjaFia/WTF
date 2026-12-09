@@ -97,5 +97,8 @@ public enum AuditAction
     BranchReopened,
     BranchMainChanged,
     BranchScopeChanged,
-    StockTransferred
+    StockTransferred,
+    UserLoginFailed,
+    UserLocked,
+    UserUnlocked
 }

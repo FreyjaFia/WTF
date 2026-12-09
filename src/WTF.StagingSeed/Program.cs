@@ -16,6 +16,7 @@ using WTF.Api.Features.Users.Enums;
 using WTF.Calculations.Kitchen;
 using WTF.Calculations.Orders;
 using WTF.Calculations.Sales;
+using WTF.Calculations.Security;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 using WTF.Domain.Tenancy;
@@ -1596,6 +1597,7 @@ async Task SeedBulkMainShopAsync(WTFDbContext db, User owner, User manager, User
         ("jericho.pineda", "Jericho", "Pineda", UserRoleEnum.Cashier),
         ("monica.cabrera", "Monica", "Cabrera", UserRoleEnum.Cashier),
         ("vince.lacson", "Vince", "Lacson", UserRoleEnum.Cashier),
+        ("ana.reyes", "Ana", "Reyes", UserRoleEnum.Cashier),
         ("pia.magno", "Pia", "Magno", UserRoleEnum.Cashier),
         ("noel.estrada", "Noel", "Estrada", UserRoleEnum.Cashier),
         ("diane.tolentino", "Diane", "Tolentino", UserRoleEnum.Cashier),
@@ -1624,6 +1626,8 @@ async Task SeedBulkMainShopAsync(WTFDbContext db, User owner, User manager, User
     await AssignBranchesAsync(db, shopId);
     var cashiers = staffUsers.Where(u => u.RoleId == (int)UserRoleEnum.Cashier && u.IsActive).Append(cashier).ToList();
     var stockStaff = staffUsers.Where(u => u.RoleId == (int)UserRoleEnum.StockManager).Append(manager).ToList();
+
+    await SeedSignInHistoryAsync(db, shopId, owner, manager, cashier, staffUsers, now);
 
     // Customers
     var firstNames = new[] { "Carlo", "Bianca", "Migo", "Trina", "Paolo", "Kristine", "Enzo", "Patricia", "Jerome", "Camille", "Nathan", "Isabel", "Rommel", "Aileen", "Gino", "Dessa", "Franco", "Marites", "Clarence", "Joanna", "Rey", "Shiela", "Albert", "Cherry", "Lance", "Maricar", "Oscar", "Rhea", "Vicente", "Liza", "Dante", "Jasmine", "Ferdie", "Michelle", "Allan" };
@@ -2688,6 +2692,107 @@ static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Produc
     }
 
     return order;
+}
+
+// Sign-in protection demo: a few days of ordinary sign-ins for the team, and one cashier (Ana Reyes) who mistyped her password
+// five times and is locked, with the audit rows and bell rows the app writes for that. Her tries are dated a few hours ahead,
+// so the Locked badge, the filter and the Unlock button are still there when the shop is demonstrated later in the day.
+async Task SeedSignInHistoryAsync(WTFDbContext db, Guid shopId, User owner, User manager, User cashier, List<User> staffUsers, DateTime now)
+{
+    var ana = staffUsers.FirstOrDefault(u => u.Username == "ana.reyes");
+    if (ana is null || await db.LoginAttempts.AnyAsync(a => a.UserId == ana.Id))
+    {
+        return;
+    }
+
+    var addresses = new[] { "112.200.45.18", "120.28.71.203", "49.145.12.77", "124.105.88.9" };
+    var team = new[] { owner, manager, cashier }.Concat(staffUsers.Where(u => u.IsActive && u.Username != "ana.reyes").Take(6)).DistinctBy(u => u.Id).ToList();
+    var attempts = new List<LoginAttempt>();
+    for (var person = 0; person < team.Count; person++)
+    {
+        for (var day = 1; day <= 3; day++)
+        {
+            attempts.Add(new LoginAttempt
+            {
+                UsernameKey = LoginLockoutRules.KeyFor(team[person].Username),
+                IpAddress = addresses[person % addresses.Length],
+                AttemptedAt = now.AddDays(-day).AddHours(-(person % 3)).AddMinutes(-(person * 7)),
+                Succeeded = true,
+                UserId = team[person].Id,
+            });
+        }
+    }
+
+    var lastSuccess = now.AddDays(-1).AddHours(-2);
+    attempts.Add(new LoginAttempt { UsernameKey = ana.Username, IpAddress = addresses[1], AttemptedAt = lastSuccess, Succeeded = true, UserId = ana.Id });
+
+    var firstFailure = now.AddHours(5);
+    for (var i = 0; i < LoginLockoutRules.MaxFailures; i++)
+    {
+        attempts.Add(new LoginAttempt { UsernameKey = ana.Username, IpAddress = addresses[1], AttemptedAt = firstFailure.AddMinutes(i), Succeeded = false, UserId = ana.Id });
+    }
+
+    db.LoginAttempts.AddRange(attempts);
+
+    var lockedAt = now.AddMinutes(-12);
+    for (var i = 0; i < LoginLockoutRules.MaxFailures; i++)
+    {
+        db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = ana.Id,
+            Action = "UserLoginFailed",
+            EntityType = "User",
+            EntityId = ana.Id.ToString(),
+            NewValues = $"{{\"username\":\"{ana.Username}\",\"reason\":\"Wrong password\"}}",
+            IpAddress = addresses[1],
+            Timestamp = lockedAt.AddMinutes(i - LoginLockoutRules.MaxFailures + 1),
+            TenantId = shopId,
+        });
+    }
+
+    db.AuditLogs.Add(new AuditLog
+    {
+        Id = Guid.NewGuid(),
+        UserId = ana.Id,
+        Action = "UserLocked",
+        EntityType = "User",
+        EntityId = ana.Id.ToString(),
+        NewValues = $"{{\"username\":\"{ana.Username}\",\"failures\":{LoginLockoutRules.MaxFailures}}}",
+        IpAddress = addresses[1],
+        Timestamp = lockedAt,
+        TenantId = shopId,
+    });
+
+    var earlier = staffUsers.First(u => u.Username == "noel.estrada");
+    foreach (var person in new[] { owner, manager }.DistinctBy(u => u.Id))
+    {
+        db.Notifications.Add(new Notification
+        {
+            UserId = person.Id,
+            Kind = "UserLocked",
+            Severity = 1,
+            Title = SecurityAlertRules.LockedTitle,
+            Body = SecurityAlertRules.LockedBody($"{ana.FirstName} {ana.LastName}"),
+            Path = $"/management/users/edit/{ana.Id}",
+            SubjectId = ana.Id,
+            CreatedAt = lockedAt,
+        });
+        db.Notifications.Add(new Notification
+        {
+            UserId = person.Id,
+            Kind = "UserLocked",
+            Severity = 1,
+            Title = SecurityAlertRules.LockedTitle,
+            Body = SecurityAlertRules.LockedBody($"{earlier.FirstName} {earlier.LastName}"),
+            Path = $"/management/users/edit/{earlier.Id}",
+            SubjectId = earlier.Id,
+            ReadAt = now.AddDays(-1).AddHours(-3),
+            CreatedAt = now.AddDays(-1).AddHours(-4),
+        });
+    }
+
+    await db.SaveChangesAsync();
 }
 
 internal sealed record BranchPricing(Dictionary<string, Guid> BranchIds, Dictionary<Guid, Dictionary<Guid, decimal>> Prices);

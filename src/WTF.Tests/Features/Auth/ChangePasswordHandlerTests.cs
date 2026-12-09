@@ -32,8 +32,11 @@ public class ChangePasswordHandlerTests
         await db.SaveChangesAsync();
     }
 
-    private ChangePasswordHandler Handler(Guid? asUser = null) =>
-        new(TestDb.Create(_dbName), TestRequest.As(asUser ?? _userId, AppRoles.Admin), _audit);
+    private ChangePasswordHandler Handler(Guid? asUser = null)
+    {
+        var db = TestDb.Create(_dbName);
+        return new(db, TestRequest.As(asUser ?? _userId, AppRoles.Admin), _audit, TestFakes.Throttle(db, audit: _audit));
+    }
 
     [Fact]
     public async Task Handle_CorrectCurrentPassword_StoresNewHashAndAudits()
@@ -66,7 +69,8 @@ public class ChangePasswordHandlerTests
         ok.ShouldBeFalse();
         await using var db2 = TestDb.Create(_dbName);
         (await db2.Users.SingleAsync()).PasswordHash.ShouldBe(before);
-        await _audit.DidNotReceiveWithAnyArgs().LogAsync(default, default, default!);
+        await _audit.DidNotReceive().LogAsync(AuditAction.UserPasswordChanged, Arg.Any<AuditEntityType>(), Arg.Any<string>(), Arg.Any<object?>(), Arg.Any<object?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _audit.Received(1).LogAsync(AuditAction.UserLoginFailed, AuditEntityType.User, _userId.ToString(), Arg.Any<object?>(), Arg.Any<object?>(), _userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]

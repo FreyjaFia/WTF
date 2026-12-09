@@ -37,8 +37,8 @@ public class AlertPreferenceHandlerTests
 
         var owner = await Get(AppRoles.Owner).Handle(new GetAlertGroupsQuery(), CancellationToken.None);
         owner.Select(g => g.Key).ShouldBe(
-            [NotificationGroups.Orders, NotificationGroups.Chat, NotificationGroups.Kitchen, NotificationGroups.Stock, NotificationGroups.Subscription, NotificationGroups.HeldOrders]);
-        owner.Where(g => !g.CanMute).Select(g => g.Key).ShouldBe([NotificationGroups.Subscription, NotificationGroups.HeldOrders]);
+            [NotificationGroups.Orders, NotificationGroups.Chat, NotificationGroups.Kitchen, NotificationGroups.Stock, NotificationGroups.Subscription, NotificationGroups.HeldOrders, NotificationGroups.Security]);
+        owner.Where(g => !g.CanMute).Select(g => g.Key).ShouldBe([NotificationGroups.Subscription, NotificationGroups.HeldOrders, NotificationGroups.Security]);
     }
 
     [Fact]

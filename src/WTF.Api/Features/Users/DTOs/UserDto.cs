@@ -12,5 +12,7 @@ public record UserDto(
     Guid? UpdatedBy,
     string? ImageUrl,
     int RoleId,
-    string? RoleName = null
+    string? RoleName = null,
+    bool IsLocked = false,
+    DateTime? LockedUntil = null
 );

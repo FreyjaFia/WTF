@@ -60,6 +60,8 @@ public partial class WTFDbContext : DbContext
 
     public virtual DbSet<LoyaltyPoint> LoyaltyPoints { get; set; }
 
+    public virtual DbSet<LoginAttempt> LoginAttempts { get; set; }
+
     public virtual DbSet<MixMatchPromotion> MixMatchPromotions { get; set; }
 
     public virtual DbSet<MixMatchPromotionProduct> MixMatchPromotionProducts { get; set; }
@@ -820,6 +822,23 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_LoyaltyPoints_Tenants");
+        });
+
+        modelBuilder.Entity<LoginAttempt>(entity =>
+        {
+            entity.HasIndex(e => e.AttemptedAt, "IX_LoginAttempts_AttemptedAt");
+
+            entity.HasIndex(e => new { e.IpAddress, e.AttemptedAt }, "IX_LoginAttempts_IpAddress_AttemptedAt");
+
+            entity.HasIndex(e => new { e.UsernameKey, e.AttemptedAt }, "IX_LoginAttempts_UsernameKey_AttemptedAt");
+
+            entity.Property(e => e.AttemptedAt)
+                .HasPrecision(7)
+                .HasDefaultValueSql("(sysutcdatetime())", "DF_LoginAttempts_AttemptedAt");
+            entity.Property(e => e.ClearedAt).HasPrecision(7);
+            entity.Property(e => e.IpAddress).HasMaxLength(45);
+            entity.Property(e => e.Succeeded).HasDefaultValue(false, "DF_LoginAttempts_Succeeded");
+            entity.Property(e => e.UsernameKey).HasMaxLength(50);
         });
 
         modelBuilder.Entity<MixMatchPromotion>(entity =>

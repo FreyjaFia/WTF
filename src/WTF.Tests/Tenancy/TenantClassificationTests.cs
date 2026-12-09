@@ -9,6 +9,7 @@ public class TenantClassificationTests
     // Tables shared by every tenant (TenantCounter has a TenantId key but is never filtered: it is only read by the order number allocator). A new entity must be added here on purpose, or be tenant-owned.
     private static readonly HashSet<Type> GlobalEntities =
     [
+        typeof(LoginAttempt),
         typeof(PaymentMethod),
         typeof(Plan),
         typeof(PlatformAdmin),

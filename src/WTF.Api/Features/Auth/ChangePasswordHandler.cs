@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations;
 using WTF.Api.Common.Extensions;
 using WTF.Api.Features.Audit.Enums;
 using WTF.Api.Services;
+using WTF.Calculations.Security;
 using WTF.Domain.Data;
 
 namespace WTF.Api.Features.Auth;
@@ -14,7 +15,7 @@ public record ChangePasswordCommand : IRequest<bool>
     [Required][MinLength(8)] public string NewPassword { get; init; } = string.Empty;
 }
 
-public class ChangePasswordHandler(WTFDbContext db, IHttpContextAccessor httpContextAccessor, IAuditService auditService) : IRequestHandler<ChangePasswordCommand, bool>
+public class ChangePasswordHandler(WTFDbContext db, IHttpContextAccessor httpContextAccessor, IAuditService auditService, ILoginThrottle throttle) : IRequestHandler<ChangePasswordCommand, bool>
 {
     public const int MinPasswordLength = 8;
 
@@ -35,11 +36,18 @@ public class ChangePasswordHandler(WTFDbContext db, IHttpContextAccessor httpCon
             return false;
         }
 
+        // The same count as the sign in, so this cannot be used to guess a password around the lock.
+        var usernameKey = LoginLockoutRules.KeyFor(user.Username);
+        await throttle.EnsureNotLockedAsync(usernameKey, cancellationToken);
+
         // Verify current password
         if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
         {
+            await throttle.RecordFailureAsync(usernameKey, user, cancellationToken);
             return false;
         }
+
+        await throttle.RecordSuccessAsync(usernameKey, user, cancellationToken);
 
         // Hash and set new password
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);

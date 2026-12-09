@@ -371,7 +371,7 @@ public class PlatformDatabaseTests
         PasswordResetDto reset;
         await using (var db = PlatformContext(database))
         {
-            reset = await new ResetTenantUserPasswordHandler(db, Audit(db))
+            reset = await new ResetTenantUserPasswordHandler(db, Audit(db), TestFakes.Throttle(db))
                 .Handle(new ResetTenantUserPasswordCommand(created.Tenant.Id, ownerId), CancellationToken.None);
         }
 
@@ -386,7 +386,7 @@ public class PlatformDatabaseTests
 
         var systemId = await check.Users.Where(u => u.Username == "customer-link.cafe").Select(u => u.Id).SingleAsync();
         await using var db2 = PlatformContext(database);
-        await Should.ThrowAsync<InvalidOperationException>(() => new ResetTenantUserPasswordHandler(db2, Audit(db2))
+        await Should.ThrowAsync<InvalidOperationException>(() => new ResetTenantUserPasswordHandler(db2, Audit(db2), TestFakes.Throttle(db2))
             .Handle(new ResetTenantUserPasswordCommand(created.Tenant.Id, systemId), CancellationToken.None));
     }
 
@@ -475,6 +475,6 @@ public class PlatformDatabaseTests
     private sealed class LoginHandlerFactory(WTFDbContext db, IConfiguration cfg)
     {
         public WTF.Api.Features.Auth.LoginHandler Create() =>
-            new(db, new JwtService(cfg, TestRequest.None()), new UserRoleService(db), cfg, TestFakes.Audit());
+            new(db, new JwtService(cfg, TestRequest.None()), new UserRoleService(db), cfg, TestFakes.Audit(), TestFakes.Throttle(db));
     }
 }

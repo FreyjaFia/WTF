@@ -5,7 +5,7 @@ namespace WTF.Api.Features.Users;
 
 internal static class UserMapping
 {
-    public static UserDto ToDto(User user, string? imageUrl, string? roleName = null)
+    public static UserDto ToDto(User user, string? imageUrl, string? roleName = null, DateTime? lockedUntil = null)
     {
         return new UserDto(
             user.Id,
@@ -19,7 +19,9 @@ internal static class UserMapping
             user.UpdatedBy,
             imageUrl,
             user.RoleId,
-            roleName ?? user.Role?.Name
+            roleName ?? user.Role?.Name,
+            lockedUntil is not null,
+            lockedUntil
         );
     }
 }

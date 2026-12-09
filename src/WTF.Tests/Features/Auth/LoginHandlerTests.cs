@@ -52,7 +52,7 @@ public class LoginHandlerTests
     {
         var cfg = config ?? Config();
         var db = TestDb.Create(_dbName);
-        return new LoginHandler(db, new JwtService(cfg, TestRequest.None()), new UserRoleService(db), cfg, _audit);
+        return new LoginHandler(db, new JwtService(cfg, TestRequest.None()), new UserRoleService(db), cfg, _audit, TestFakes.Throttle(db, audit: _audit));
     }
 
     [Fact]
@@ -101,7 +101,8 @@ public class LoginHandlerTests
         result.ShouldBeNull();
         await using var db = TestDb.Create(_dbName);
         (await db.RefreshTokens.CountAsync()).ShouldBe(0);
-        await _audit.DidNotReceiveWithAnyArgs().LogAsync(default, default, default!);
+        await _audit.DidNotReceive().LogAsync(AuditAction.UserLogin, Arg.Any<AuditEntityType>(), Arg.Any<string>(), Arg.Any<object?>(), Arg.Any<object?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _audit.Received(1).LogAsync(AuditAction.UserLoginFailed, AuditEntityType.User, _userId.ToString(), Arg.Any<object?>(), Arg.Any<object?>(), _userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -82,7 +82,7 @@ public class UserSeatBlockDatabaseTests
             ["Jwt:Issuer"] = "wtf-tests",
             ["Jwt:Audience"] = "wtf-clients",
         }).Build();
-        return new LoginHandler(db, new JwtService(cfg, TestRequest.None()), new UserRoleService(db), cfg, TestFakes.Audit());
+        return new LoginHandler(db, new JwtService(cfg, TestRequest.None()), new UserRoleService(db), cfg, TestFakes.Audit(), TestFakes.Throttle(db));
     }
 
     private static async Task<HttpContext> RequestAsync(SqlTestDatabase database, Guid userId, string role, RolePermissionCache cache)

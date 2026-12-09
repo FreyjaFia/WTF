@@ -4,6 +4,7 @@ using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.Audit.Enums;
 using WTF.Api.Features.Auth.DTOs;
 using WTF.Api.Services;
+using WTF.Calculations.Security;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 
@@ -16,10 +17,18 @@ public class LoginHandler(
     IJwtService jwtService,
     IUserRoleService userRoleService,
     IConfiguration config,
-    IAuditService auditService) : IRequestHandler<LoginCommand, LoginDto>
+    IAuditService auditService,
+    ILoginThrottle throttle) : IRequestHandler<LoginCommand, LoginDto>
 {
+    private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword("not-a-real-password");
+
     public async Task<LoginDto> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
+        var usernameKey = LoginLockoutRules.KeyFor(request.Username);
+
+        // Even the right password is refused while the name is locked, so a lock cannot be used to find the password.
+        await throttle.EnsureNotLockedAsync(usernameKey, cancellationToken);
+
         var user = await db.Users
             .IgnoreQueryFilters()
             .Include(u => u.UserImage)
@@ -28,11 +37,16 @@ public class LoginHandler(
 
         if (user == null)
         {
+            // Spend the same time as a real check so the answer does not show whether the name exists.
+            BCrypt.Net.BCrypt.Verify(request.Password ?? string.Empty, DummyHash);
+            await throttle.RecordFailureAsync(usernameKey, null, cancellationToken);
             return null!;
         }
 
         if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
         {
+            db.UseTenant(user.TenantId);
+            await throttle.RecordFailureAsync(usernameKey, user, cancellationToken);
             return null!;
         }
 
@@ -40,6 +54,7 @@ public class LoginHandler(
         await UserSeatLookup.EnsureNotBlockedAsync(db, user.TenantId, user.Id, cancellationToken);
 
         db.UseTenant(user.TenantId);
+        await throttle.RecordSuccessAsync(usernameKey, user, cancellationToken);
 
         var role = await userRoleService.GetRoleNameAsync(user.Id, cancellationToken);
         var accessToken = jwtService.GenerateAccessToken(user, role);

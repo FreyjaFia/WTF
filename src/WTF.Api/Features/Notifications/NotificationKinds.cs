@@ -14,6 +14,7 @@ public static class NotificationKinds
     public const string KitchenTicket = "KitchenTicket";
     public const string KitchenChange = "KitchenChange";
     public const string KitchenStop = "KitchenStop";
+    public const string UserLocked = "UserLocked";
 
     public static readonly string[] Orders =
     [

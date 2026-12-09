@@ -11,6 +11,7 @@ update its file and the status in the table below.
 | Drink Recipe Guide | Nice to have, planned | [drink-recipe-guide](roadmap/drink-recipe-guide.md) |
 | Auto-Update | Completed | [auto-update](roadmap/auto-update.md) |
 | Audit Log | Completed | [audit-log](roadmap/audit-log.md) |
+| Login Rate Limit and Lockout (Release A, slice A1) | Built on branch `release-a1-login-lockout`, not merged; needs `20270106` script and dbsync | [login-lockout](roadmap/login-lockout.md) |
 | Sales Reporting (phases 1-4) | Implemented, checked | [sales-reporting](roadmap/sales-reporting.md) |
 | Multiple Branches, Branding, Multi-tenant | Planned, design decided | [multiple-branches-and-tenants](roadmap/multiple-branches-and-tenants.md) |
 | Multiple Branches per shop | Built on branch `multiple-branches`, not merged: foundation, orders carry the branch, management, switcher, plan cap, staging demo (stock by branch with transfers, Daily Close by branch and the order-number prefix built 20 Nov 2026; kitchen hub groups, branch levels and cost built 21 Nov 2026; price per branch built 21 Nov 2026; products per branch ("Sold at", branch-only products, `products.write.branch`) built 21 Nov 2026; VAT/TIN per branch left out until the accountant confirms) | [multiple-branches](roadmap/multiple-branches.md) |

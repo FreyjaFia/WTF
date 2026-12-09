@@ -40,7 +40,8 @@ public class GetUserByIdHandlerTests
         var accessor = TestRequest.As(Guid.NewGuid());
         accessor.HttpContext!.Request.Scheme = "https";
         accessor.HttpContext.Request.Host = new HostString("api.test");
-        return new GetUserByIdHandler(TestDb.Create(_dbName), accessor);
+        var db = TestDb.Create(_dbName);
+        return new GetUserByIdHandler(db, accessor, TestFakes.Throttle(db));
     }
 
     [Fact]

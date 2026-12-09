@@ -1,14 +1,16 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.Extensions;
+using WTF.Api.Features.Auth;
 using WTF.Api.Features.Users.DTOs;
+using WTF.Calculations.Security;
 using WTF.Domain.Data;
 
 namespace WTF.Api.Features.Users;
 
 public record GetUserByIdQuery(Guid Id) : IRequest<UserDto?>;
 
-public class GetUserByIdHandler(WTFDbContext db, IHttpContextAccessor httpContextAccessor) : IRequestHandler<GetUserByIdQuery, UserDto?>
+public class GetUserByIdHandler(WTFDbContext db, IHttpContextAccessor httpContextAccessor, ILoginThrottle throttle) : IRequestHandler<GetUserByIdQuery, UserDto?>
 {
     public async Task<UserDto?> Handle(GetUserByIdQuery request, CancellationToken cancellationToken)
     {
@@ -29,6 +31,8 @@ public class GetUserByIdHandler(WTFDbContext db, IHttpContextAccessor httpContex
 
         imageUrl = UrlExtensions.ToAbsoluteUrl(httpContextAccessor, imageUrl);
 
-        return UserMapping.ToDto(user, imageUrl);
+        var lockedUntil = await throttle.LockedUntilAsync(LoginLockoutRules.KeyFor(user.Username), cancellationToken);
+
+        return UserMapping.ToDto(user, imageUrl, lockedUntil: lockedUntil);
     }
 }

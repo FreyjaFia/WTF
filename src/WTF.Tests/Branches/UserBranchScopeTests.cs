@@ -68,7 +68,7 @@ public class UserBranchScopeTests
         await using var db = Limited();
 
         var list = await new GetUsersHandler(db, AsManager(_manager)).Handle(new GetUsersQuery(), CancellationToken.None);
-        var paged = await new GetPagedUsersHandler(db, AsManager(_manager)).Handle(new GetPagedUsersQuery(), CancellationToken.None);
+        var paged = await new GetPagedUsersHandler(db, AsManager(_manager), TestFakes.Throttle(db)).Handle(new GetPagedUsersQuery(), CancellationToken.None);
 
         list.Select(u => u.Username).Order().ShouldBe(["ana.manager", "ben.cebu"]);
         paged.Items.Select(u => u.Username).Order().ShouldBe(["ana.manager", "ben.cebu"]);
@@ -82,14 +82,14 @@ public class UserBranchScopeTests
 
         foreach (var hidden in new[] { _makatiCashier, _owner })
         {
-            (await new GetUserByIdHandler(db, accessor).Handle(new GetUserByIdQuery(hidden), CancellationToken.None)).ShouldBeNull();
+            (await new GetUserByIdHandler(db, accessor, TestFakes.Throttle(db)).Handle(new GetUserByIdQuery(hidden), CancellationToken.None)).ShouldBeNull();
             (await new UpdateUserHandler(db, accessor, TestFakes.Audit(), new RolePermissionCache(TimeProvider.System))
                 .Handle(new UpdateUserCommand(hidden, "X", "Y", "hacked", "Newpass-123", (int)UserRoleEnum.Cashier), CancellationToken.None)).ShouldBeNull();
             (await new DeleteUserHandler(db, accessor, TestFakes.Audit(), new RolePermissionCache(TimeProvider.System))
                 .Handle(new DeleteUserCommand(hidden), CancellationToken.None)).ShouldBeFalse();
         }
 
-        (await new GetUserByIdHandler(db, accessor).Handle(new GetUserByIdQuery(_cebuCashier), CancellationToken.None)).ShouldNotBeNull();
+        (await new GetUserByIdHandler(db, accessor, TestFakes.Throttle(db)).Handle(new GetUserByIdQuery(_cebuCashier), CancellationToken.None)).ShouldNotBeNull();
         await using var check = TestDb.Create(_dbName);
         (await check.Users.SingleAsync(u => u.Id == _makatiCashier)).IsActive.ShouldBeTrue();
     }

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using NSubstitute;
 using WTF.Api.Common.Tenancy;
+using WTF.Api.Features.Auth;
 using WTF.Api.Features.Inventory;
 using WTF.Api.Features.Notifications;
 using WTF.Api.Features.Orders;
@@ -16,6 +17,9 @@ internal static class TestFakes
     public static ITenantFeatures Features { get; } = new UncachedTenantFeatures();
 
     public static IAuditService Audit() => Substitute.For<IAuditService>();
+
+    public static ILoginThrottle Throttle(WTFDbContext db, TimeProvider? clock = null, IAuditService? audit = null, INotificationService? notifications = null) =>
+        new LoginThrottle(db, clock ?? TimeProvider.System, TestRequest.None(), audit ?? Audit(), new NotificationAudience(db), notifications ?? Notifications(db));
 
     public static IStockAlertService Alerts(WTFDbContext db) => new StockAlertService(db, Notifications(db), Features);
 

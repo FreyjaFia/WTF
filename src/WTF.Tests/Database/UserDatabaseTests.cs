@@ -23,7 +23,7 @@ public class UserDatabaseTests
     private static LoginHandler Login(WTFDbContext db)
     {
         var cfg = Config();
-        return new LoginHandler(db, new JwtService(cfg, TestRequest.None()), new UserRoleService(db), cfg, TestFakes.Audit());
+        return new LoginHandler(db, new JwtService(cfg, TestRequest.None()), new UserRoleService(db), cfg, TestFakes.Audit(), TestFakes.Throttle(db));
     }
 
     private static CreateUserHandler Create(WTFDbContext db, Guid actor) => new(db, TestRequest.As(actor), TestFakes.Audit(), new RolePermissionCache(TimeProvider.System), WTF.Domain.Tenancy.NoTenant.Instance);

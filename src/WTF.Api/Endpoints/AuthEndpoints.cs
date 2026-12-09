@@ -12,16 +12,26 @@ namespace WTF.Api.Endpoints;
 
 public static class AuthEndpoints
 {
+    public const string LoginRateLimitPolicy = "auth-login-policy";
+
     public static IEndpointRouteBuilder MapAuth(this IEndpointRouteBuilder app)
     {
         var authGroup = app.MapGroup("/api/auth");
 
         authGroup.MapPost("/login",
-            async (LoginCommand loginCommand, ISender sender) =>
+            async (LoginCommand loginCommand, ISender sender, HttpContext httpContext) =>
             {
-                var result = await sender.Send(loginCommand);
-                return result is not null ? Results.Ok(result) : Results.Unauthorized();
-            });
+                try
+                {
+                    var result = await sender.Send(loginCommand);
+                    return result is not null ? Results.Ok(result) : Results.Json(new { code = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized);
+                }
+                catch (LoginLockedException locked)
+                {
+                    return LockedResult(httpContext, locked);
+                }
+            })
+            .RequireRateLimiting(LoginRateLimitPolicy);
 
         authGroup.MapPost("/logout", async (RefreshTokenRequestDto request, IMediator mediator) =>
         {
@@ -63,9 +73,17 @@ public static class AuthEndpoints
         });
 
         // Change password (requires authentication)
-        authGroup.MapPost("/change-password", async (ChangePasswordCommand command, IMediator mediator) =>
+        authGroup.MapPost("/change-password", async (ChangePasswordCommand command, IMediator mediator, HttpContext httpContext) =>
         {
-            var success = await mediator.Send(command);
+            bool success;
+            try
+            {
+                success = await mediator.Send(command);
+            }
+            catch (LoginLockedException locked)
+            {
+                return LockedResult(httpContext, locked);
+            }
 
             if (!success)
             {
@@ -112,5 +130,11 @@ public static class AuthEndpoints
         .DisableAntiforgery();
 
         return app;
+    }
+
+    private static IResult LockedResult(HttpContext httpContext, LoginLockedException locked)
+    {
+        httpContext.Response.Headers.RetryAfter = locked.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Results.Json(new { code = "locked", retryAfterSeconds = locked.RetryAfterSeconds }, statusCode: StatusCodes.Status429TooManyRequests);
     }
 }
