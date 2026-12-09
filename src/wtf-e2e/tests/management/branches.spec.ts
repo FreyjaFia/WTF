@@ -1,3 +1,4 @@
+import { BranchScopeApi } from '@api/branch-scope';
 import { expect, test } from '@fixtures/index';
 import { VIEWPORTS, measureOverflow, overflowProblem, watch } from '@utils/layout';
 import { go } from '@utils/navigation';
@@ -27,7 +28,12 @@ test.describe('Branches @management @branches', () => {
 
       const main = await api.branches.main();
       const other = await api.client.call('owner', 'GET', `orders/${order.id}`, { headers: { 'X-Branch-Id': main.id } });
-      expect(other.status()).toBe(404);
+      expect(other.status(), 'the owner may use every branch, so an order from another one still opens').toBe(200);
+
+      const limited = new BranchScopeApi(api);
+      const manager = await limited.createUser('manager', [main.id]);
+      const hidden = await limited.callAs(manager, 'GET', `orders/${order.id}`, { headers: { 'X-Branch-Id': main.id } });
+      expect(hidden.status(), 'a person limited to the main branch never sees an order from another branch').toBe(404);
 
       const everywhere = await api.client.call('owner', 'GET', `orders/${order.id}`, { headers: { 'X-Branch-Id': 'all' } });
       expect(everywhere.status()).toBe(200);

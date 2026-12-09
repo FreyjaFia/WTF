@@ -16,6 +16,10 @@ public class GetOrderByIdHandler(WTFDbContext db, ITenantFeatures tenantFeatures
 {
     public async Task<OrderDto?> Handle(GetOrderByIdQuery request, CancellationToken cancellationToken)
     {
+        // A bell row can name an order from another branch the person may use; only branches they cannot use stay hidden.
+        var filterByBranch = db.BranchFilterEnabled;
+        var allowedBranchIds = db.AllowedBranchIds.ToList();
+
         var order = await db.Orders
             .Include(o => o.Customer)
             .Include(o => o.Branch)
@@ -29,6 +33,8 @@ public class GetOrderByIdHandler(WTFDbContext db, ITenantFeatures tenantFeatures
             .Include(o => o.OrderSeniorPwdDiscounts)
             .AsNoTrackingWithIdentityResolution()
             .AsSplitQuery()
+            .IgnoreQueryFilters([WTFDbContext.BranchFilterName])
+            .Where(o => !filterByBranch || allowedBranchIds.Contains(o.BranchId))
             .FirstOrDefaultAsync(o => o.Id == request.Id, cancellationToken);
 
         if (order is null)

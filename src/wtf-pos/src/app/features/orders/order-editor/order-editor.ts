@@ -995,6 +995,10 @@ export class OrderEditor implements OnInit, OnDestroy {
       .getOrder(orderId)
       .pipe(
         switchMap((order) => {
+          if (this.branchService.switchForRecord(order.branchId)) {
+            return of(null);
+          }
+
           this.currentOrder.set(order);
           this.selectedCustomerId.set(order.customerId ?? null);
           this.orderAddress.set(order.customerAddress ?? '', true);

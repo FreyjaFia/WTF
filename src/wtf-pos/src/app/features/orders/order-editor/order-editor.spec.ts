@@ -546,7 +546,7 @@ describe('OrderEditor', () => {
         { provide: CatalogCacheService, useValue: catalog },
         { provide: ConnectivityService, useValue: { isOnline } },
         { provide: StockLimitsService, useValue: stockLimits },
-        { provide: BranchService, useValue: { isMultiBranch: multiBranch, isAllSelected: allSelected } },
+        { provide: BranchService, useValue: { isMultiBranch: multiBranch, isAllSelected: allSelected, switchForRecord: () => false } },
       ],
     });
     router = TestBed.inject(Router);

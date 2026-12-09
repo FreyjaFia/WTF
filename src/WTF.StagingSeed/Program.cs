@@ -1121,7 +1121,8 @@ async Task SeedMainShopAsync()
                 });
             }
 
-            foreach (var order in plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Completed).Take(2))
+            // Newest rows of the bell, so they are among the ten the dropdown shows.
+            foreach (var (order, index) in plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Completed).Take(2).Select((o, i) => (o, i)))
             {
                 orderBell.Add(new Notification
                 {
@@ -1132,7 +1133,22 @@ async Task SeedMainShopAsync()
                     Body = $"Order #{order.OrderNumber}",
                     Path = $"/orders/details/{order.Id}",
                     SubjectId = order.Id,
-                    CreatedAt = order.CreatedAt.AddMinutes(1)
+                    CreatedAt = DateTime.UtcNow.AddSeconds(-2 - index)
+                });
+            }
+
+            foreach (var (order, index) in plainOrders.Where(o => o.StatusId == (int)OrderStatusEnum.Pending).Take(2).Select((o, i) => (o, i)))
+            {
+                orderBell.Add(new Notification
+                {
+                    UserId = person.Id,
+                    Kind = "OrderCreated",
+                    Severity = 0,
+                    Title = "New order created",
+                    Body = $"Order #{order.OrderNumber}",
+                    Path = $"/orders/editor/{order.Id}",
+                    SubjectId = order.Id,
+                    CreatedAt = DateTime.UtcNow.AddSeconds(-index)
                 });
             }
         }
