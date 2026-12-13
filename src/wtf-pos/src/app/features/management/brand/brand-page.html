@@ -12,7 +12,7 @@
     </a>
     <div class="flex min-w-0 flex-col gap-1">
       <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">Branding</h1>
-      <p class="text-xs text-gray-500 sm:text-sm">Your shop's name, logo, colour and receipt text</p>
+      <p class="text-xs text-gray-500 sm:text-sm">Your shop's name, logo, contact details and receipt text</p>
     </div>
   </div>
 
@@ -81,13 +81,12 @@
                 <div>
                   <label class="mb-2 block text-sm font-semibold text-gray-900" [for]="'brand-' + field.name">
                     {{ field.label }}
-                    @if (field.name === 'shopName' || field.name === 'primaryColor') {
+                    @if (field.name === 'shopName') {
                       <span class="text-error">*</span>
                     }
                   </label>
                   <label
                     class="input flex w-full items-center gap-2 border-transparent bg-gray-50 transition-all focus-within:border-brand focus-within:bg-surface focus-within:ring-1 focus-within:ring-brand/20"
-                    [class.input-error]="field.name === 'primaryColor' && form.controls.primaryColor.touched && form.controls.primaryColor.invalid"
                   >
                     <input
                       [id]="'brand-' + field.name"
@@ -98,9 +97,6 @@
                       [attr.data-testid]="'brand-' + field.name"
                     />
                   </label>
-                  @if (field.name === 'primaryColor' && form.controls.primaryColor.touched && form.controls.primaryColor.invalid) {
-                    <p class="text-error mt-2 text-sm">Use a colour like #6f4e37.</p>
-                  }
                 </div>
               }
             </div>

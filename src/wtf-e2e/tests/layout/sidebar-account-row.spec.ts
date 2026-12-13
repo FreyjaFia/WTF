@@ -34,7 +34,7 @@ test.describe('the sidebar account row and the header icons @layout', () => {
         await expect(aside).not.toContainText('POS');
         await expect(aside.locator('[data-testid="sidebar-version"]')).toHaveCount(0);
 
-        const brandBox = (await aside.locator('[data-testid="sidebar-brand"]').boundingBox())!;
+        const brandBox = (await aside.locator('[data-testid="sidebar-brand-link"]').boundingBox())!;
         const icons = await aside.locator('app-staff-envelope, app-needs-attention-button, app-notification-bell').evaluateAll((els) =>
           els.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0),
         );

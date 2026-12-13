@@ -2244,6 +2244,17 @@ public partial class WTFDbContext : DbContext
             entity.HasKey(e => e.TenantId);
 
             entity.Property(e => e.TenantId).ValueGeneratedNever();
+            entity.Property(e => e.AccentColor)
+                .HasMaxLength(9)
+                .IsUnicode(false);
+            entity.Property(e => e.BrandVersion).HasDefaultValue(1, "DF_TenantSettings_BrandVersion");
+            entity.Property(e => e.FooterText).HasMaxLength(200);
+            entity.Property(e => e.LoginHeadline).HasMaxLength(120);
+            entity.Property(e => e.ThemeBase)
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasDefaultValue("light", "DF_TenantSettings_ThemeBase");
+            entity.Property(e => e.WebsiteUrl).HasMaxLength(300);
             entity.Property(e => e.Address).HasMaxLength(300);
             entity.Property(e => e.CurrencyCode)
                 .HasMaxLength(3)
@@ -2262,8 +2273,7 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.Phone).HasMaxLength(40);
             entity.Property(e => e.PrimaryColor)
                 .HasMaxLength(9)
-                .IsUnicode(false)
-                .HasDefaultValue("#6f4e37", "DF_TenantSettings_PrimaryColor");
+                .IsUnicode(false);
             entity.Property(e => e.ReceiptFooter).HasMaxLength(300);
             entity.Property(e => e.ReceiptHeader).HasMaxLength(300);
             entity.Property(e => e.RegistrationText).HasMaxLength(150);

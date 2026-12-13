@@ -184,6 +184,8 @@ public class RouteTableTests : IDisposable
         "GET /api/subscription/invoices => SubscriptionBilling",
         "GET /api/settings/brand/ => authenticated",
         "PUT /api/settings/brand/ => BrandManage",
+        "PUT /api/settings/brand/look => BrandManage+Feature:branding",
+        "GET /api/settings/brand/white-label => BrandManage+Feature:whitelabel",
         "POST /api/settings/brand/logo => BrandManage",
         "DELETE /api/settings/brand/logo => BrandManage",
         "GET /api/public/order-links/{token}/brand => anonymous",

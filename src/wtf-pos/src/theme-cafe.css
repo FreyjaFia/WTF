@@ -21,10 +21,12 @@
   --brand-ink: #a14722;
   --brand-ink-hover: #7c3517;
   --brand-on: #ffffff;
-  --brand-lift: #c25f33;
-  --focus-ring: #a14722;
+  --brand-lift: color-mix(in srgb, var(--brand), #fff 8%);
   --awning: var(--brand);
   --awning-paper: #f7ead6;
+  --brand-tint: #f6e9e2;
+  --brand-tint-ink: #a14722;
+  --focus-ring: var(--brand-ink);
   --ink: #2a1e16;
   --on-ink: #fffdf8;
   --sidebar-active-bg: #f1e4cf;
@@ -120,7 +122,7 @@
   height: 7px;
   z-index: 30;
   pointer-events: none;
-  background: repeating-linear-gradient(90deg, var(--awning) 0 16px, var(--awning-paper) 16px 32px);
+  background: repeating-linear-gradient(90deg, var(--brand) 0 16px, #f7ead6 16px 32px);
 }
 
 [data-theme='cafe'] :is(h1, h2, h3, h4, .card-title) {
@@ -147,7 +149,7 @@
 
 [data-theme='cafe'] .app-sidebar nav a.sidebar-active {
   color: var(--brand-ink);
-  box-shadow: inset 0 0 0 1.5px rgb(180 83 42 / 0.35);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 [data-theme='cafe'] .sidebar-active::before {
@@ -158,7 +160,7 @@
 [data-theme='cafe'] nav[data-testid$='-switcher-panel'] a[aria-current='page'] {
   background-color: var(--sidebar-active-bg);
   color: var(--brand-ink);
-  box-shadow: inset 0 0 0 1.5px rgb(180 83 42 / 0.35);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 /* Cards: tickets with a stitched inner border. */
@@ -327,7 +329,7 @@
   }
 
   [data-theme='cafe'] .dock .dock-active {
-    color: var(--brand);
+    color: var(--brand-ink);
   }
 }
 
@@ -349,7 +351,7 @@
   bottom: -14vmax;
   width: 44vmax;
   height: 44vmax;
-  background: rgb(180 83 42 / 0.2);
+  background: color-mix(in srgb, var(--brand) 20%, transparent);
 }
 
 [data-theme='cafe'] .login-art__grid {
@@ -504,7 +506,7 @@
 }
 
 [data-theme='cafe'] .dock .dock-active {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 /* Login: keep everything clear of the awning, and shrink the logo on short screens so the

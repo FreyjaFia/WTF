@@ -1,0 +1,47 @@
+<span
+  class="inline-flex items-center justify-center"
+  [class.h-full]="size() === null"
+  [class.w-full]="size() === null"
+  [style.height.px]="size()"
+  [style.width.px]="size()"
+>
+  @if (logoUrl(); as url) {
+    <img
+      [src]="url"
+      [alt]="decorative() ? '' : shopName()"
+      class="app-brand-logo block h-full w-full object-contain"
+      data-testid="brand-logo"
+    />
+  } @else if (shopKnown()) {
+    <svg
+      viewBox="0 0 100 100"
+      class="app-brand-logo block h-full w-full select-none"
+      [attr.role]="decorative() ? null : 'img'"
+      [attr.aria-label]="decorative() ? null : shopName()"
+      [attr.aria-hidden]="decorative() ? 'true' : null"
+      data-testid="brand-monogram"
+    >
+      <rect width="100" height="100" rx="22" fill="var(--brand)" />
+      <text
+        x="50"
+        y="50"
+        text-anchor="middle"
+        dominant-baseline="central"
+        font-size="40"
+        font-weight="700"
+        letter-spacing="1"
+        font-family="inherit"
+        fill="var(--brand-on)"
+      >
+        {{ initials() }}
+      </text>
+    </svg>
+  } @else {
+    <img
+      src="/assets/images/logo_new.png"
+      [alt]="decorative() ? '' : 'WTF'"
+      class="app-brand-logo block h-full w-full object-contain"
+      data-testid="brand-logo-product"
+    />
+  }
+</span>

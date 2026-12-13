@@ -21,6 +21,8 @@
   --color-brand-ink-hover: var(--brand-ink-hover);
   --color-brand-on: var(--brand-on);
   --color-focus-ring: var(--focus-ring);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-tint-ink: var(--brand-tint-ink);
   --color-ink: var(--ink);
   --color-on-ink: var(--on-ink);
 }
@@ -39,7 +41,9 @@
   --brand-ink: #047857;
   --brand-ink-hover: #065f46;
   --brand-on: #ffffff;
-  --focus-ring: #047857;
+  --brand-tint: #ecfdf5;
+  --brand-tint-ink: #047857;
+  --focus-ring: var(--brand-ink);
   --color-primary: var(--brand);
   --color-primary-content: var(--brand-on);
   --ink: #000000;

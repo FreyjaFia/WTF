@@ -94,7 +94,15 @@ export interface BrandDto {
   receiptHeader: string | null;
   receiptFooter: string | null;
   registrationText: string | null;
-  primaryColor: string;
+  primaryColor: string | null;
+  accentColor?: string | null;
+  themeBase?: string | null;
+  loginHeadline?: string | null;
+  footerText?: string | null;
+  websiteUrl?: string | null;
+  brandVersion?: number | null;
+  lookEnabled?: boolean | null;
+  showPoweredBy?: boolean | null;
   seniorPwdEnabled?: boolean;
   vatRegistered?: boolean;
   kitchenBoardEnabled?: boolean;
@@ -112,7 +120,22 @@ export interface PublicBrandDto {
   logoUrl: string | null;
   address: string | null;
   phone: string | null;
-  primaryColor: string;
+  primaryColor: string | null;
+  accentColor?: string | null;
+  themeBase?: string | null;
+  loginHeadline?: string | null;
+  footerText?: string | null;
+  websiteUrl?: string | null;
+  brandVersion?: number | null;
+  showPoweredBy?: boolean | null;
+}
+
+export interface ShopBrand extends PublicBrandDto {
+  email?: string | null;
+  receiptHeader?: string | null;
+  receiptFooter?: string | null;
+  registrationText?: string | null;
+  lookEnabled?: boolean | null;
 }
 
 export interface PlanFeatureDto {

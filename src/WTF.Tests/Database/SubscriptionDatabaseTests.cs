@@ -429,24 +429,29 @@ public class SubscriptionDatabaseTests
 
         await using (var db = database.CreateContext(new FixedTenant(a.Tenant.Id)))
         {
-            var brand = BrandDefaults.For("Alpha Coffee") with { Phone = "0917", PrimaryColor = "#1A3C5E" };
+            var brand = BrandDefaults.For("Alpha Coffee") with { Phone = "0917" };
             await new UpdateBrandHandler(db, new FixedTenant(a.Tenant.Id), audit, Substitute.For<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), TestFakes.Features).Handle(new UpdateBrandCommand(brand), CancellationToken.None);
+            await new UpdateBrandLookHandler(db, new FixedTenant(a.Tenant.Id), audit, Substitute.For<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), TestFakes.Features)
+                .Handle(new UpdateBrandLookCommand("#1A3C5E", "cafe", "Kape para sa barangay", "Salamat po"), CancellationToken.None);
         }
 
         await using (var db = database.CreateContext(new FixedTenant(a.Tenant.Id)))
         {
-            var loaded = await new GetBrandHandler(db, new FixedTenant(a.Tenant.Id), Substitute.For<Microsoft.AspNetCore.Http.IHttpContextAccessor>()).Handle(new GetBrandQuery(), CancellationToken.None);
+            var loaded = await new GetBrandHandler(db, new FixedTenant(a.Tenant.Id), Substitute.For<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), TestFakes.Features).Handle(new GetBrandQuery(), CancellationToken.None);
             loaded.ShopName.ShouldBe("Alpha Coffee");
             loaded.PrimaryColor.ShouldBe("#1a3c5e");
+            loaded.ThemeBase.ShouldBe("cafe");
+            loaded.LoginHeadline.ShouldBe("Kape para sa barangay");
+            loaded.FooterText.ShouldBe("Salamat po");
         }
 
         await using (var db = database.CreateContext(new FixedTenant(b.Tenant.Id)))
         {
-            var loaded = await new GetBrandHandler(db, new FixedTenant(b.Tenant.Id), Substitute.For<Microsoft.AspNetCore.Http.IHttpContextAccessor>()).Handle(new GetBrandQuery(), CancellationToken.None);
+            var loaded = await new GetBrandHandler(db, new FixedTenant(b.Tenant.Id), Substitute.For<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), TestFakes.Features).Handle(new GetBrandQuery(), CancellationToken.None);
             loaded.ShopName.ShouldBe("Shop beta");
         }
 
-        await audit.Received(1).LogAsync(
+        await audit.Received(2).LogAsync(
             Arg.Any<WTF.Api.Features.Audit.Enums.AuditAction>(), Arg.Any<WTF.Api.Features.Audit.Enums.AuditEntityType>(), Arg.Any<string>(),
             Arg.Any<object?>(), Arg.Any<object?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
@@ -508,7 +513,7 @@ public class SubscriptionDatabaseTests
 
         await using (var db = database.CreateContext(new FixedTenant(b.Tenant.Id)))
         {
-            var other = await new GetBrandHandler(db, new FixedTenant(b.Tenant.Id), http).Handle(new GetBrandQuery(), CancellationToken.None);
+            var other = await new GetBrandHandler(db, new FixedTenant(b.Tenant.Id), http, TestFakes.Features).Handle(new GetBrandQuery(), CancellationToken.None);
             other.LogoUrl.ShouldBeNull();
         }
 

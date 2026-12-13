@@ -52,3 +52,5 @@ export * from './update-banner/update-banner';
 export * from './senior-pwd-summary/senior-pwd-summary';
 export * from './pagination/pagination';
 export * from './scroll-loader/scroll-loader';
+export * from './brand-logo/brand-logo';
+export * from './powered-by/powered-by';

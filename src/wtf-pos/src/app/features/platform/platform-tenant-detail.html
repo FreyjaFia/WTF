@@ -272,11 +272,10 @@
             </label>
             <label class="text-sm">Colour
               <span class="mt-1 flex items-center gap-2">
-                <input formControlName="primaryColor" type="color" class="h-10 w-12 rounded border border-gray-300" aria-label="Pick colour" />
-                <input formControlName="primaryColor" type="text" placeholder="#6f4e37" class="input input-bordered w-full" />
+                <input formControlName="primaryColor" type="text" placeholder="No custom colour" class="input input-bordered w-full" />
               </span>
               @if (brandForm.controls.primaryColor.invalid) {
-                <span class="text-xs text-red-600">Use a colour like #6f4e37.</span>
+                <span class="text-xs text-red-600">Use a colour like #0f766e, or leave it empty.</span>
               }
             </label>
             <div class="flex justify-end sm:col-span-2">

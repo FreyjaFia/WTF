@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpErrorMessages, ServiceErrorMessages } from '@core/messages';
 import { environment } from '@environments/environment.development';
 import { AppRole, AppRoleLabels, AppRoles } from '@shared/constants/app-roles';
+import { AppRoutes } from '@shared/constants/app-routes';
 import {
   ManagementMenuPermissions,
   PermissionKey,
@@ -469,6 +470,35 @@ export class AuthService {
 
   public canReadManagement(): boolean {
     return this.can(Permissions.DashboardRead);
+  }
+
+  public homeRoute(): string {
+    if (this.canReadManagement()) {
+      return AppRoutes.Dashboard;
+    }
+
+    if (this.canWriteOrders()) {
+      return AppRoutes.OrdersEditor;
+    }
+
+    if (this.canReadOrders()) {
+      return AppRoutes.OrdersList;
+    }
+
+    if (this.canReadKitchen()) {
+      return AppRoutes.Kitchen;
+    }
+
+    if (this.canReadStockMovements()) {
+      return AppRoutes.InventoryAttention;
+    }
+
+    if (this.canReadItems()) {
+      return AppRoutes.InventoryItems;
+    }
+
+    // A custom role can hold only Management permissions (for example expenses or customers).
+    return this.canOpenManagementMenu() ? AppRoutes.ManagementRoot : AppRoutes.OrdersList;
   }
 
   public canOpenManagementMenu(): boolean {

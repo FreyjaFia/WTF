@@ -24,6 +24,7 @@ import {
 } from '@core/services/public-order.service';
 import { EnvelopeComponent } from '@shared/components/envelope/envelope';
 import { AvatarComponent } from '@shared/components/avatar/avatar';
+import { BrandLogoComponent } from '@shared/components/brand-logo/brand-logo';
 import { CartDrawerComponent } from '@shared/components/cart-drawer/cart-drawer';
 import { IconComponent } from '@shared/components/icons/icon/icon';
 import { LineBreakdownComponent } from '@shared/components/line-breakdown/line-breakdown';
@@ -122,6 +123,7 @@ export const PROGRAMMATIC_SCROLL_MS = 700;
     DatePipe,
     DecimalPipe,
     AvatarComponent,
+    BrandLogoComponent,
     CartDrawerComponent,
     EnvelopeComponent,
     IconComponent,

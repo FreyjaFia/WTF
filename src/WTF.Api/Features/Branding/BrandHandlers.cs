@@ -25,7 +25,7 @@ public record BrandDto(
     string? ReceiptHeader,
     string? ReceiptFooter,
     string? RegistrationText,
-    string PrimaryColor,
+    string? PrimaryColor,
     bool? SeniorPwdEnabled = null,
     bool? VatRegistered = null,
     bool? KitchenBoardEnabled = null,
@@ -33,7 +33,15 @@ public record BrandDto(
     bool? KitchenPushChanges = null,
     int? KitchenTargetMinutes = null,
     int? VoidApprovalMode = null,
-    int? VoidRequestExpiryMinutes = null);
+    int? VoidRequestExpiryMinutes = null,
+    string? AccentColor = null,
+    string? ThemeBase = null,
+    string? LoginHeadline = null,
+    string? FooterText = null,
+    string? WebsiteUrl = null,
+    int? BrandVersion = null,
+    bool? LookEnabled = null,
+    bool? ShowPoweredBy = null);
 
 // What the public customer page may know: the look and the contact lines, nothing about the shop's setup.
 public record PublicBrandDto(
@@ -43,24 +51,47 @@ public record PublicBrandDto(
     string? LogoUrl,
     string? Address,
     string? Phone,
-    string PrimaryColor);
+    string? PrimaryColor,
+    string? AccentColor = null,
+    string? ThemeBase = null,
+    string? LoginHeadline = null,
+    string? FooterText = null,
+    string? WebsiteUrl = null,
+    int BrandVersion = 1,
+    bool ShowPoweredBy = true);
 
 public static class BrandDefaults
 {
-    public const string PrimaryColor = "#6f4e37";
+    public const string ProductName = "WTF";
 
-    public static BrandDto For(string shopName) => new(shopName, null, null, null, null, null, null, null, null, null, PrimaryColor);
+    public static BrandDto For(string shopName) => new(shopName, null, null, null, null, null, null, null, null, null, null);
 
     public static BrandDto ToDto(TenantSetting s) => new(
         s.ShopName, s.ShortName, s.Tagline, s.LogoUrl, s.Address, s.Phone, s.Email, s.ReceiptHeader, s.ReceiptFooter,
         s.RegistrationText, s.PrimaryColor, s.SeniorPwdEnabled, s.VatRegistered, s.KitchenBoardEnabled,
-        s.KitchenAlertsEnabled, s.KitchenPushChanges, s.KitchenTargetMinutes, s.VoidApprovalMode, s.VoidRequestExpiryMinutes);
+        s.KitchenAlertsEnabled, s.KitchenPushChanges, s.KitchenTargetMinutes, s.VoidApprovalMode, s.VoidRequestExpiryMinutes,
+        s.AccentColor, s.ThemeBase, s.LoginHeadline, s.FooterText, s.WebsiteUrl, s.BrandVersion);
+
+    public static BrandDto WithPlan(BrandDto brand, IReadOnlySet<string> planFeatures) =>
+        brand with { LookEnabled = BrandRules.HasBrandLook(planFeatures), ShowPoweredBy = BrandRules.ShowPoweredBy(planFeatures) };
 
     public static BrandDto WithAbsoluteLogo(BrandDto brand, IHttpContextAccessor http) =>
         brand with { LogoUrl = UrlExtensions.ToAbsoluteUrl(http, brand.LogoUrl) };
 
-    public static PublicBrandDto ToPublic(BrandDto b) => new(
-        b.ShopName, b.ShortName, b.Tagline, b.LogoUrl, b.Address, b.Phone, b.PrimaryColor);
+    public static PublicBrandDto ToPublic(BrandDto b)
+    {
+        var look = b.LookEnabled ?? false;
+        return new PublicBrandDto(
+            b.ShopName, b.ShortName, b.Tagline, b.LogoUrl, b.Address, b.Phone,
+            look ? b.PrimaryColor : null,
+            look ? b.AccentColor : null,
+            look ? b.ThemeBase : null,
+            look ? b.LoginHeadline : null,
+            look ? b.FooterText : null,
+            b.WebsiteUrl,
+            b.BrandVersion ?? 1,
+            b.ShowPoweredBy ?? true);
+    }
 
     public static async Task<BrandDto> LoadAsync(WTFDbContext db, Guid tenantId, CancellationToken cancellationToken)
     {
@@ -71,7 +102,7 @@ public static class BrandDefaults
         }
 
         var name = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.Name).FirstOrDefaultAsync(cancellationToken);
-        return For(name ?? "WTF");
+        return For(name ?? ProductName);
     }
 
     public static void Validate(BrandDto brand)
@@ -107,14 +138,34 @@ public static class BrandDefaults
             throw new InvalidOperationException($"Approval requests must wait between {VoidApprovalRules.MinExpiryMinutes} and {VoidApprovalRules.MaxExpiryMinutes} minutes.");
         }
 
-        if (!ColorRules.TryParseHex(brand.PrimaryColor, out _))
+        if (!string.IsNullOrWhiteSpace(brand.PrimaryColor))
         {
-            throw new InvalidOperationException("Colour must look like #6f4e37.");
+            var check = BrandPaletteRules.Check(brand.PrimaryColor);
+            if (!check.IsValid)
+            {
+                throw new InvalidOperationException(check.Suggestion is null ? check.Problem! : $"{check.Problem} Try {check.Suggestion}.");
+            }
         }
 
-        if (!ColorRules.IsReadableWithWhiteText(brand.PrimaryColor))
+        if (!string.IsNullOrWhiteSpace(brand.AccentColor))
         {
-            throw new InvalidOperationException("That colour is too light for white text. Pick a darker one.");
+            var check = BrandPaletteRules.CheckAccent(brand.AccentColor);
+            if (!check.IsValid)
+            {
+                throw new InvalidOperationException(check.Suggestion is null ? check.Problem! : $"{check.Problem} Try {check.Suggestion}.");
+            }
+        }
+
+        if (brand.ThemeBase is not null && !BrandRules.IsValidTheme(brand.ThemeBase))
+        {
+            throw new InvalidOperationException("Choose the Default or Cafe style.");
+        }
+
+        CheckLength(brand.LoginHeadline, 120, "Login headline");
+        CheckLength(brand.FooterText, 200, "Footer text");
+        if (!BrandRules.TryNormalizeWebsite(brand.WebsiteUrl, out _))
+        {
+            throw new InvalidOperationException("Website must be a web address like https://example.com.");
         }
     }
 
@@ -130,8 +181,9 @@ public static class BrandDefaults
         settings = new TenantSetting
         {
             TenantId = tenantId,
-            ShopName = name ?? "WTF",
-            PrimaryColor = PrimaryColor,
+            ShopName = name ?? ProductName,
+            ThemeBase = BrandRules.ThemeLight,
+            BrandVersion = 1,
             TimeZone = "Asia/Manila",
             CurrencySymbol = "\u20B1",
             CurrencyCode = "PHP",
@@ -146,7 +198,7 @@ public static class BrandDefaults
     }
 
     public static async Task SaveAsync(
-        WTFDbContext db, Guid tenantId, BrandDto brand, CancellationToken cancellationToken, Guid? changedBy = null)
+        WTFDbContext db, Guid tenantId, BrandDto brand, CancellationToken cancellationToken, Guid? changedBy = null, bool includeLook = true)
     {
         Validate(brand);
 
@@ -161,7 +213,14 @@ public static class BrandDefaults
         settings.ReceiptHeader = Clean(brand.ReceiptHeader);
         settings.ReceiptFooter = Clean(brand.ReceiptFooter);
         settings.RegistrationText = Clean(brand.RegistrationText);
-        settings.PrimaryColor = brand.PrimaryColor.ToLowerInvariant();
+        BrandRules.TryNormalizeWebsite(brand.WebsiteUrl, out var website);
+        settings.WebsiteUrl = website;
+        if (includeLook)
+        {
+            ApplyLook(settings, brand);
+        }
+
+        settings.BrandVersion++;
         if (brand.SeniorPwdEnabled is { } seniorPwdEnabled)
         {
             settings.SeniorPwdEnabled = seniorPwdEnabled;
@@ -208,6 +267,15 @@ public static class BrandDefaults
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public static void ApplyLook(TenantSetting settings, BrandDto brand)
+    {
+        settings.PrimaryColor = string.IsNullOrWhiteSpace(brand.PrimaryColor) ? null : brand.PrimaryColor.Trim().ToLowerInvariant();
+        settings.AccentColor = string.IsNullOrWhiteSpace(brand.AccentColor) ? null : brand.AccentColor.Trim().ToLowerInvariant();
+        settings.ThemeBase = brand.ThemeBase ?? settings.ThemeBase ?? BrandRules.ThemeLight;
+        settings.LoginHeadline = Clean(brand.LoginHeadline);
+        settings.FooterText = Clean(brand.FooterText);
+    }
+
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static void CheckLength(string? value, int max, string label)
@@ -221,13 +289,18 @@ public static class BrandDefaults
 
 public record GetBrandQuery : IRequest<BrandDto>;
 
-public class GetBrandHandler(WTFDbContext db, ICurrentTenant currentTenant, IHttpContextAccessor http) : IRequestHandler<GetBrandQuery, BrandDto>
+public class GetBrandHandler(WTFDbContext db, ICurrentTenant currentTenant, IHttpContextAccessor http, ITenantFeatures tenantFeatures) : IRequestHandler<GetBrandQuery, BrandDto>
 {
     public async Task<BrandDto> Handle(GetBrandQuery request, CancellationToken cancellationToken)
     {
-        var brand = currentTenant.StampTenantId is { } tenantId
-            ? await BrandDefaults.LoadAsync(db, tenantId, cancellationToken)
-            : BrandDefaults.For("WTF");
+        if (currentTenant.StampTenantId is not { } tenantId)
+        {
+            return BrandDefaults.WithAbsoluteLogo(BrandDefaults.For(BrandDefaults.ProductName), http);
+        }
+
+        var brand = BrandDefaults.WithPlan(
+            await BrandDefaults.LoadAsync(db, tenantId, cancellationToken),
+            (await tenantFeatures.GetAsync(db, tenantId, cancellationToken)).Features);
         return BrandDefaults.WithAbsoluteLogo(brand, http);
     }
 }
@@ -240,11 +313,12 @@ public class UpdateBrandHandler(WTFDbContext db, ICurrentTenant currentTenant, S
     {
         var tenantId = currentTenant.StampTenantId ?? throw new InvalidOperationException("Sign in to a shop first.");
         var before = await BrandDefaults.LoadAsync(db, tenantId, cancellationToken);
+        var features = (await tenantFeatures.GetAsync(db, tenantId, cancellationToken)).Features;
 
         Guid? changedBy = Guid.TryParse(http.HttpContext?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId) ? userId : null;
-        await BrandDefaults.SaveAsync(db, tenantId, request.Brand, cancellationToken, changedBy);
+        await BrandDefaults.SaveAsync(db, tenantId, request.Brand, cancellationToken, changedBy, includeLook: false);
 
-        var after = await BrandDefaults.LoadAsync(db, tenantId, cancellationToken);
+        var after = BrandDefaults.WithPlan(await BrandDefaults.LoadAsync(db, tenantId, cancellationToken), features);
         // The kitchen switch is part of the shop's feature list, which is remembered for a few seconds.
         tenantFeatures.Forget(tenantId);
         await audit.LogAsync(
@@ -256,6 +330,62 @@ public class UpdateBrandHandler(WTFDbContext db, ICurrentTenant currentTenant, S
             cancellationToken: cancellationToken);
 
         return BrandDefaults.WithAbsoluteLogo(after, http);
+    }
+}
+
+public record BrandLookBody(string? PrimaryColor, string? ThemeBase, string? LoginHeadline, string? FooterText);
+
+public record UpdateBrandLookCommand(string? PrimaryColor, string? ThemeBase, string? LoginHeadline, string? FooterText) : IRequest<BrandDto>;
+
+public class UpdateBrandLookHandler(WTFDbContext db, ICurrentTenant currentTenant, Services.IAuditService audit, IHttpContextAccessor http, ITenantFeatures tenantFeatures)
+    : IRequestHandler<UpdateBrandLookCommand, BrandDto>
+{
+    public async Task<BrandDto> Handle(UpdateBrandLookCommand request, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.StampTenantId ?? throw new InvalidOperationException("Sign in to a shop first.");
+        var features = (await tenantFeatures.GetAsync(db, tenantId, cancellationToken)).Features;
+        var before = BrandDefaults.WithPlan(await BrandDefaults.LoadAsync(db, tenantId, cancellationToken), features);
+
+        var incoming = before with
+        {
+            PrimaryColor = request.PrimaryColor,
+            ThemeBase = request.ThemeBase ?? before.ThemeBase,
+            LoginHeadline = request.LoginHeadline,
+            FooterText = request.FooterText,
+        };
+        BrandDefaults.Validate(incoming);
+
+        var settings = await BrandDefaults.EnsureSettingsAsync(db, tenantId, cancellationToken);
+        BrandDefaults.ApplyLook(settings, incoming);
+        settings.BrandVersion++;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        tenantFeatures.Forget(tenantId);
+
+        var after = BrandDefaults.WithPlan(await BrandDefaults.LoadAsync(db, tenantId, cancellationToken), features);
+        await audit.LogAsync(
+            Audit.Enums.AuditAction.ShopBrandUpdated,
+            Audit.Enums.AuditEntityType.Shop,
+            tenantId.ToString(),
+            oldValues: new { before.PrimaryColor, before.ThemeBase, before.LoginHeadline, before.FooterText },
+            newValues: new { after.PrimaryColor, after.ThemeBase, after.LoginHeadline, after.FooterText },
+            cancellationToken: cancellationToken);
+
+        return BrandDefaults.WithAbsoluteLogo(after, http);
+    }
+}
+
+public record WhiteLabelStatusDto(bool PoweredByHidden);
+
+public record GetWhiteLabelStatusQuery : IRequest<WhiteLabelStatusDto>;
+
+public class GetWhiteLabelStatusHandler(WTFDbContext db, ICurrentTenant currentTenant, ITenantFeatures tenantFeatures) : IRequestHandler<GetWhiteLabelStatusQuery, WhiteLabelStatusDto>
+{
+    public async Task<WhiteLabelStatusDto> Handle(GetWhiteLabelStatusQuery request, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.StampTenantId ?? throw new InvalidOperationException("Sign in to a shop first.");
+        var features = (await tenantFeatures.GetAsync(db, tenantId, cancellationToken)).Features;
+        return new WhiteLabelStatusDto(!BrandRules.ShowPoweredBy(features));
     }
 }
 
@@ -271,7 +401,9 @@ public class GetPublicBrandHandler(WTFDbContext db, IHttpContextAccessor http, I
             return null;
         }
 
-        return BrandDefaults.ToPublic(BrandDefaults.WithAbsoluteLogo(await BrandDefaults.LoadAsync(db, access.Link.TenantId, cancellationToken), http));
+        var features = (await tenantFeatures.GetAsync(db, access.Link.TenantId, cancellationToken)).Features;
+        var brand = BrandDefaults.WithPlan(await BrandDefaults.LoadAsync(db, access.Link.TenantId, cancellationToken), features);
+        return BrandDefaults.ToPublic(BrandDefaults.WithAbsoluteLogo(brand, http));
     }
 }
 

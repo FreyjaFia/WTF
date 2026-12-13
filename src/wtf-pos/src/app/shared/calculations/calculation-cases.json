@@ -1881,7 +1881,9 @@
     { "key": "audit", "label": "Audit log", "description": "See who changed what.", "group": "Control", "needs": [] },
     { "key": "customroles", "label": "Custom roles", "description": "Create your own roles and choose what each can do.", "group": "Control", "needs": [] },
     { "key": "kitchen", "label": "Kitchen board", "description": "A screen for the people who make the orders, with its own steps from New to Served.", "group": "Customer ordering", "needs": [] },
-    { "key": "branches", "label": "Branches", "description": "Run several locations, each with its own orders, stock and staff.", "group": "Control", "needs": [] }
+    { "key": "branches", "label": "Branches", "description": "Run several locations, each with its own orders, stock and staff.", "group": "Control", "needs": [] },
+    { "key": "branding", "label": "Brand look", "description": "Your own colours in the app, a login headline and footer text, and a branded look on receipts.", "group": "Brand", "needs": [] },
+    { "key": "whitelabel", "label": "White label", "description": "Hides every Powered by line, so the app shows only your shop.", "group": "Brand", "needs": ["branding"] }
   ],
   "planFeatures": [
     { "name": "old words are ignored", "text": "pos,orders,reports,offline", "expected": [], "unknown": ["pos", "orders", "reports", "offline"] },
@@ -1907,5 +1909,404 @@
     { "name": "does not divide evenly", "over": 1, "known": 3, "expected": 33.33 },
     { "name": "none known", "over": 0, "known": 0, "expected": 0 },
     { "name": "all over", "over": 5, "known": 5, "expected": 100 }
+  ],
+  "brandPalette": [
+    {
+      "name": "default green",
+      "primary": "#047857",
+      "accent": null,
+      "expected": {
+        "brand": "#047857",
+        "brandHover": "#03513a",
+        "brandInk": "#047857",
+        "brandInkHover": "#03513a",
+        "brandOn": "#ffffff",
+        "brandTint": "#e7f9f4",
+        "brandTintInk": "#047857",
+        "focusRing": "#047857",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "cafe terracotta",
+      "primary": "#b4532a",
+      "accent": null,
+      "expected": {
+        "brand": "#b4532a",
+        "brandHover": "#934422",
+        "brandInk": "#b05129",
+        "brandInkHover": "#8f4221",
+        "brandOn": "#ffffff",
+        "brandTint": "#f9ece7",
+        "brandTintInk": "#ac4f28",
+        "focusRing": "#b05129",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "teal",
+      "primary": "#0f766e",
+      "accent": "#f59e0b",
+      "expected": {
+        "brand": "#0f766e",
+        "brandHover": "#0a524c",
+        "brandInk": "#0f766e",
+        "brandInkHover": "#0a524c",
+        "brandOn": "#ffffff",
+        "brandTint": "#e7f9f7",
+        "brandTintInk": "#0f766e",
+        "focusRing": "#0f766e",
+        "accent": "#f59e0b",
+        "accentOn": "#000000"
+      }
+    },
+    {
+      "name": "indigo",
+      "primary": "#3730a3",
+      "accent": null,
+      "expected": {
+        "brand": "#3730a3",
+        "brandHover": "#2c2783",
+        "brandInk": "#3730a3",
+        "brandInkHover": "#2c2783",
+        "brandOn": "#ffffff",
+        "brandTint": "#e8e7f8",
+        "brandTintInk": "#3730a3",
+        "focusRing": "#3730a3",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "yellow gets dark button text",
+      "primary": "#facc15",
+      "accent": null,
+      "expected": {
+        "brand": "#facc15",
+        "brandHover": "#e1b505",
+        "brandInk": "#836903",
+        "brandInkHover": "#5b4902",
+        "brandOn": "#000000",
+        "brandTint": "#f9f5e7",
+        "brandTintInk": "#886d03",
+        "focusRing": "#836903",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "orange with a blue accent",
+      "primary": "#f97316",
+      "accent": "#0ea5e9",
+      "expected": {
+        "brand": "#f97316",
+        "brandHover": "#e05f06",
+        "brandInk": "#b44c05",
+        "brandInkHover": "#8c3b04",
+        "brandOn": "#000000",
+        "brandTint": "#f9eee7",
+        "brandTintInk": "#b44c05",
+        "focusRing": "#b44c05",
+        "accent": "#0ea5e9",
+        "accentOn": "#000000"
+      }
+    },
+    {
+      "name": "near black",
+      "primary": "#111111",
+      "accent": null,
+      "expected": {
+        "brand": "#111111",
+        "brandHover": "#252525",
+        "brandInk": "#111111",
+        "brandInkHover": "#000000",
+        "brandOn": "#ffffff",
+        "brandTint": "#f0f0f0",
+        "brandTintInk": "#111111",
+        "focusRing": "#111111",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "pure black",
+      "primary": "#000000",
+      "accent": null,
+      "expected": {
+        "brand": "#000000",
+        "brandHover": "#141414",
+        "brandInk": "#000000",
+        "brandInkHover": "#000000",
+        "brandOn": "#ffffff",
+        "brandTint": "#f0f0f0",
+        "brandTintInk": "#000000",
+        "focusRing": "#000000",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "mid blue",
+      "primary": "#2563eb",
+      "accent": null,
+      "expected": {
+        "brand": "#2563eb",
+        "brandHover": "#1350d4",
+        "brandInk": "#2563eb",
+        "brandInkHover": "#1350d4",
+        "brandOn": "#ffffff",
+        "brandTint": "#e7ecf9",
+        "brandTintInk": "#2060eb",
+        "focusRing": "#2563eb",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "red like an error",
+      "primary": "#dc2626",
+      "accent": null,
+      "expected": {
+        "brand": "#dc2626",
+        "brandHover": "#bb1e1e",
+        "brandInk": "#d12222",
+        "brandInkHover": "#ae1c1c",
+        "brandOn": "#ffffff",
+        "brandTint": "#f9e7e7",
+        "brandTintInk": "#cd2121",
+        "focusRing": "#d12222",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "grey",
+      "primary": "#6b7280",
+      "accent": null,
+      "expected": {
+        "brand": "#6b7280",
+        "brandHover": "#585e6a",
+        "brandInk": "#666d7a",
+        "brandInkHover": "#535964",
+        "brandOn": "#ffffff",
+        "brandTint": "#eeeff1",
+        "brandTintInk": "#666d7a",
+        "focusRing": "#666d7a",
+        "accent": null,
+        "accentOn": null
+      }
+    },
+    {
+      "name": "upper case input",
+      "primary": "#0F766E",
+      "accent": null,
+      "expected": {
+        "brand": "#0f766e",
+        "brandHover": "#0a524c",
+        "brandInk": "#0f766e",
+        "brandInkHover": "#0a524c",
+        "brandOn": "#ffffff",
+        "brandTint": "#e7f9f7",
+        "brandTintInk": "#0f766e",
+        "focusRing": "#0f766e",
+        "accent": null,
+        "accentOn": null
+      }
+    }
+  ],
+  "colorCheck": [
+    {
+      "name": "valid teal",
+      "value": "#0f766e",
+      "expected": {
+        "isValid": true,
+        "problem": null,
+        "suggestion": null
+      }
+    },
+    {
+      "name": "near white",
+      "value": "#fafafa",
+      "expected": {
+        "isValid": false,
+        "problem": "That colour is too light to see on a white page.",
+        "suggestion": "#757575"
+      }
+    },
+    {
+      "name": "white",
+      "value": "#ffffff",
+      "expected": {
+        "isValid": false,
+        "problem": "That colour is too light to see on a white page.",
+        "suggestion": "#757575"
+      }
+    },
+    {
+      "name": "light yellow",
+      "value": "#fde68a",
+      "expected": {
+        "isValid": false,
+        "problem": "That colour is too light to see on a white page.",
+        "suggestion": "#907302"
+      }
+    },
+    {
+      "name": "not a colour",
+      "value": "teal",
+      "expected": {
+        "isValid": false,
+        "problem": "Colour must look like #0f766e.",
+        "suggestion": null
+      }
+    },
+    {
+      "name": "short hex",
+      "value": "#fff",
+      "expected": {
+        "isValid": false,
+        "problem": "Colour must look like #0f766e.",
+        "suggestion": null
+      }
+    },
+    {
+      "name": "empty",
+      "value": "",
+      "expected": {
+        "isValid": false,
+        "problem": "Colour must look like #0f766e.",
+        "suggestion": null
+      }
+    },
+    {
+      "name": "pale grey",
+      "value": "#e5e7eb",
+      "expected": {
+        "isValid": false,
+        "problem": "That colour is too light to see on a white page.",
+        "suggestion": "#6a758a"
+      }
+    }
+  ],
+  "accentCheck": [
+    {
+      "name": "teal accent",
+      "value": "#0f766e",
+      "expected": {
+        "isValid": true,
+        "problem": null,
+        "suggestion": null
+      }
+    },
+    {
+      "name": "light accent",
+      "value": "#fcd34d",
+      "expected": {
+        "isValid": false,
+        "problem": "That accent is too light to stand out on white.",
+        "suggestion": "#b78d03"
+      }
+    },
+    {
+      "name": "near white accent",
+      "value": "#f8fafc",
+      "expected": {
+        "isValid": false,
+        "problem": "That colour is too light to see on a white page.",
+        "suggestion": "#497aac"
+      }
+    }
+  ],
+  "websiteUrl": [
+    {
+      "name": "plain",
+      "value": "https://shop.ph",
+      "expected": {
+        "ok": true,
+        "value": "https://shop.ph"
+      }
+    },
+    {
+      "name": "no scheme",
+      "value": "kapeng-tagpuan.ph",
+      "expected": {
+        "ok": true,
+        "value": "https://kapeng-tagpuan.ph"
+      }
+    },
+    {
+      "name": "trailing slash",
+      "value": "https://shop.ph/",
+      "expected": {
+        "ok": true,
+        "value": "https://shop.ph"
+      }
+    },
+    {
+      "name": "path kept",
+      "value": "https://shop.ph/menu?x=1",
+      "expected": {
+        "ok": true,
+        "value": "https://shop.ph/menu?x=1"
+      }
+    },
+    {
+      "name": "javascript",
+      "value": "javascript:alert(1)",
+      "expected": {
+        "ok": false,
+        "value": null
+      }
+    },
+    {
+      "name": "data",
+      "value": "data:text/html,x",
+      "expected": {
+        "ok": false,
+        "value": null
+      }
+    },
+    {
+      "name": "credentials",
+      "value": "https://u:p@shop.ph",
+      "expected": {
+        "ok": false,
+        "value": null
+      }
+    },
+    {
+      "name": "no dot host",
+      "value": "http://localhost",
+      "expected": {
+        "ok": false,
+        "value": null
+      }
+    },
+    {
+      "name": "empty",
+      "value": "",
+      "expected": {
+        "ok": true,
+        "value": null
+      }
+    },
+    {
+      "name": "spaces",
+      "value": "  https://shop.ph  ",
+      "expected": {
+        "ok": true,
+        "value": "https://shop.ph"
+      }
+    },
+    {
+      "name": "ftp",
+      "value": "ftp://shop.ph",
+      "expected": {
+        "ok": false,
+        "value": null
+      }
+    }
   ]
 }

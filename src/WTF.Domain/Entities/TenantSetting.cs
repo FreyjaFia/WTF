@@ -24,7 +24,7 @@ public partial class TenantSetting
 
     public string? RegistrationText { get; set; }
 
-    public string PrimaryColor { get; set; } = null!;
+    public string? PrimaryColor { get; set; }
 
     public string TimeZone { get; set; } = null!;
 
@@ -51,6 +51,18 @@ public partial class TenantSetting
     public byte VoidApprovalMode { get; set; }
 
     public int VoidRequestExpiryMinutes { get; set; }
+
+    public string? AccentColor { get; set; }
+
+    public string ThemeBase { get; set; } = null!;
+
+    public string? LoginHeadline { get; set; }
+
+    public string? FooterText { get; set; }
+
+    public string? WebsiteUrl { get; set; }
+
+    public int BrandVersion { get; set; }
 
     public virtual Tenant Tenant { get; set; } = null!;
 }

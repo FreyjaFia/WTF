@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { Observable, Subject, of } from 'rxjs';
+import { AuthService } from '@core/services/auth.service';
 import { vi } from 'vitest';
 
 export interface FakeMe {
@@ -28,6 +29,7 @@ export function createShellFakes(me: Observable<FakeMe> = of({ firstName: 'Jane'
     permissionsVersion: signal(1),
     meRefresh$: meRefresh$.asObservable(),
     getMe: vi.fn(() => me),
+    homeRoute: () => AuthService.prototype.homeRoute.call(auth),
     getCurrentRoleLabel: vi.fn(() => 'Admin'),
     logout: vi.fn(),
     canAccessAuditLogs: can('canAccessAuditLogs'),

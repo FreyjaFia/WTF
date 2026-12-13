@@ -273,7 +273,7 @@ public class CatalogChangeLogWriterTests
         [
             "UploadProductImageCommand", "RemoveProductImageCommand", "AssignProductAddOnsCommand", "AssignAddOnProductsCommand",
             "SetProductAddOnDefaultCommand", "UploadPromotionImageCommand", "RemovePromotionImageCommand",
-            "UploadBrandLogoCommand", "RemoveBrandLogoCommand", "SaveProductSoldAtCommand",
+            "UploadBrandLogoCommand", "RemoveBrandLogoCommand", "SaveProductSoldAtCommand", "UpdateBrandLookCommand",
         ];
         string[] features = ["WTF.Api.Features.Products", "WTF.Api.Features.Promotions", "WTF.Api.Features.Branding"];
 

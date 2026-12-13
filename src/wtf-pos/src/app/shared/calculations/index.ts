@@ -23,3 +23,5 @@ export * from './kitchen-board';
 export * from './branch-stock';
 export * from './product-availability';
 export * from './kitchen-speed';
+export * from './brand-colors';
+export * from './brand-rules';
