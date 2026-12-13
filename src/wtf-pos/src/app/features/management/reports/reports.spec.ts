@@ -401,6 +401,8 @@ describe('ReportsComponent', () => {
       expect(cards[0].textContent).toContain('Wrong order made');
       expect(cards[0].textContent).toContain('3 orders');
       expect(cards[0].textContent).toContain('₱450.00');
+      expect(cards[1].textContent).toContain('1 order');
+      expect(cards[1].textContent).not.toContain('1 orders');
     });
 
     it('sends the staff filter only to the staff report', async () => {

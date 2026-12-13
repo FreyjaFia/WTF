@@ -223,7 +223,7 @@
   >
     <div
       role="document"
-      class="mx-4 max-h-[90dvh] w-full max-w-md overflow-y-auto app-dialog animate-[modal-pop_0.2s_ease-out] rounded-2xl bg-surface p-6 shadow-2xl"
+      class="mx-4 max-h-[90dvh] w-full max-w-md overflow-y-auto app-dialog animate-[modal-pop_0.2s_ease-out] rounded-2xl bg-surface p-6 shadow-2xl sm:max-w-lg"
       (click)="$event.stopPropagation()"
       (keydown)="$event.stopPropagation()"
     >
@@ -310,12 +310,12 @@
         }
       </div>
 
-      <div class="mt-6 flex flex-wrap items-center justify-end gap-3">
+      <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
         @if (isRejecting()) {
-          <button type="button" class="app-btn app-btn-secondary app-btn-md" [disabled]="isDeciding()" (click)="backFromReject()">Back</button>
+          <button type="button" class="app-btn app-btn-secondary app-btn-md w-full sm:w-auto" [disabled]="isDeciding()" (click)="backFromReject()">Back</button>
           <button
             type="button"
-            class="app-btn app-btn-danger app-btn-md px-6"
+            class="app-btn app-btn-danger app-btn-md w-full sm:w-auto px-6"
             data-testid="void-reject-confirm"
             [disabled]="isDeciding() || !isOnline()"
             (click)="rejectSelected()"
@@ -326,12 +326,12 @@
             Reject request
           </button>
         } @else {
-          <button type="button" class="app-btn app-btn-secondary app-btn-md" [disabled]="isDeciding()" (click)="closeRequest()">Close</button>
-          <button type="button" class="app-btn app-btn-ghost app-btn-md" (click)="openOrder(request)">View order</button>
+          <button type="button" class="app-btn app-btn-secondary app-btn-md w-full sm:w-auto" [disabled]="isDeciding()" (click)="closeRequest()">Close</button>
+          <button type="button" class="app-btn app-btn-ghost app-btn-md w-full sm:w-auto" (click)="openOrder(request)">View order</button>
           @if (canCancel(request) && !canDecide(request)) {
             <button
               type="button"
-              class="app-btn app-btn-outline-danger app-btn-md"
+              class="app-btn app-btn-outline-danger app-btn-md w-full sm:w-auto"
               data-testid="void-cancel-request"
               [disabled]="isDeciding() || !isOnline()"
               (click)="cancelSelected()"
@@ -342,7 +342,7 @@
           @if (canDecide(request)) {
             <button
               type="button"
-              class="app-btn app-btn-outline-danger app-btn-md"
+              class="app-btn app-btn-outline-danger app-btn-md w-full sm:w-auto"
               data-testid="void-reject"
               [disabled]="isDeciding() || !isOnline()"
               (click)="startReject()"
@@ -351,7 +351,7 @@
             </button>
             <button
               type="button"
-              class="app-btn app-btn-primary app-btn-md px-6"
+              class="app-btn app-btn-primary app-btn-md w-full sm:w-auto px-6"
               data-testid="void-approve"
               [disabled]="isDeciding() || !isOnline()"
               (click)="approveSelected()"

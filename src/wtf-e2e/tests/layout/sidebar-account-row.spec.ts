@@ -35,6 +35,7 @@ test.describe('the sidebar account row and the header icons @layout', () => {
         await expect(aside.locator('[data-testid="sidebar-version"]')).toHaveCount(0);
 
         const brandBox = (await aside.locator('[data-testid="sidebar-brand"]').boundingBox())!;
+        expect(brandBox.x + brandBox.width, 'a long shop name stays inside the sidebar').toBeLessThanOrEqual(asideBox.x + asideBox.width + 0.5);
         const icons = await aside.locator('app-staff-envelope, app-needs-attention-button, app-notification-bell').evaluateAll((els) =>
           els.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0),
         );
