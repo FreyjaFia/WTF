@@ -24,6 +24,7 @@ export class PlatformShellComponent {
   protected readonly nav: PlatformNavItem[] = [
     { label: 'Overview', icon: 'icon-dashboard', link: AppRoutes.PlatformOverview },
     { label: 'Shops', icon: 'icon-coffee', link: AppRoutes.PlatformShops },
+    { label: 'Onboarding', icon: 'icon-assignment-turned-in', link: AppRoutes.PlatformOnboarding },
     { label: 'Plans', icon: 'icon-tag', link: AppRoutes.PlatformPlans },
     { label: 'Logs', icon: 'icon-audit-logs', link: AppRoutes.PlatformLog },
   ];

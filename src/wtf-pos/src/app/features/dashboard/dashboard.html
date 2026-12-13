@@ -132,6 +132,8 @@
 
   @if (!isLoading()) {
     <app-pull-to-refresh [refreshing]="isRefreshing()" (refreshTriggered)="refreshDashboard()">
+      <app-getting-started-card class="mb-2 block empty:hidden md:mb-3" mode="dashboard" />
+
       <!-- Error State -->
       @if (errorMessage()) {
         <div class="bg-surface rounded-2xl p-8 text-center shadow-md ring-1 ring-black/5">

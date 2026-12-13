@@ -16,7 +16,7 @@ import { AppRoutes } from '@shared/constants/app-routes';
 import { PLATFORM_STATUS, PlatformTenantDto } from '@shared/models/platform.models';
 import { PlanDto } from '@shared/models/subscription.models';
 import { PlatformChipComponent } from './platform-chip';
-import { statusTone, warningLabel, warningTone } from './platform-labels';
+import { inviteLink, statusTone, warningLabel, warningTone } from './platform-labels';
 import { PlatformSecret, PlatformSecretDialogComponent } from './platform-secret-dialog';
 import { PaginationComponent } from '@shared/components/pagination/pagination';
 import { ClientPager } from '@shared/utils/client-pager';
@@ -84,6 +84,7 @@ export class PlatformTenantsComponent implements OnInit {
     ownerUsername: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     planCode: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     isTrial: new FormControl(false, { nonNullable: true }),
+    sendInvite: new FormControl(true, { nonNullable: true }),
   });
 
   protected readonly statusTone = statusTone;
@@ -201,11 +202,20 @@ export class PlatformTenantsComponent implements OnInit {
       next: (result) => {
         this.busy.set(false);
         this.creating.set(false);
-        this.secret.set({
-          title: `${result.tenant.name} is ready`,
-          username: result.ownerUsername,
-          password: result.temporaryPassword,
-        });
+        this.secret.set(
+          result.inviteToken
+            ? {
+                title: `${result.tenant.name} is ready`,
+                username: result.ownerUsername,
+                link: inviteLink(result.inviteToken),
+                validUntil: result.inviteExpiresAt ?? null,
+              }
+            : {
+                title: `${result.tenant.name} is ready`,
+                username: result.ownerUsername,
+                password: result.temporaryPassword,
+              },
+        );
         this.load();
       },
       error: (err: unknown) => {

@@ -1907,5 +1907,31 @@
     { "name": "does not divide evenly", "over": 1, "known": 3, "expected": 33.33 },
     { "name": "none known", "over": 0, "known": 0, "expected": 0 },
     { "name": "all over", "over": 5, "known": 5, "expected": 100 }
+  ],
+  "onboardingProgress": [
+    { "name": "a brand new shop has only its name", "facts": { "shopDetailsFilled": false, "activeProductCount": 0, "staffCount": 0, "completedOrderCount": 0, "hasLogo": false, "planAllowsBranches": false, "branchCount": 1, "skippedSteps": [] }, "expectedPercent": 0, "expectedComplete": false, "expectedStates": { "shop-details": "todo", "menu": "todo", "staff": "todo", "first-order": "todo", "logo": "todo" } },
+    { "name": "details and a published menu are half of it", "facts": { "shopDetailsFilled": true, "activeProductCount": 12, "staffCount": 0, "completedOrderCount": 0, "hasLogo": false, "planAllowsBranches": false, "branchCount": 1, "skippedSteps": [] }, "expectedPercent": 50, "expectedComplete": false, "expectedStates": { "shop-details": "done", "menu": "done", "staff": "todo", "first-order": "todo", "logo": "todo" } },
+    { "name": "a skipped staff step counts as finished", "facts": { "shopDetailsFilled": true, "activeProductCount": 12, "staffCount": 0, "completedOrderCount": 0, "hasLogo": false, "planAllowsBranches": false, "branchCount": 1, "skippedSteps": ["staff"] }, "expectedPercent": 75, "expectedComplete": false, "expectedStates": { "shop-details": "done", "menu": "done", "staff": "skipped", "first-order": "todo", "logo": "todo" } },
+    { "name": "the first order cannot be skipped", "facts": { "shopDetailsFilled": true, "activeProductCount": 3, "staffCount": 1, "completedOrderCount": 0, "hasLogo": false, "planAllowsBranches": false, "branchCount": 1, "skippedSteps": ["first-order"] }, "expectedPercent": 75, "expectedComplete": false, "expectedStates": { "shop-details": "done", "menu": "done", "staff": "done", "first-order": "todo", "logo": "todo" } },
+    { "name": "a real step wins over a skip", "facts": { "shopDetailsFilled": true, "activeProductCount": 3, "staffCount": 2, "completedOrderCount": 1, "hasLogo": false, "planAllowsBranches": false, "branchCount": 1, "skippedSteps": ["staff"] }, "expectedPercent": 100, "expectedComplete": true, "expectedStates": { "shop-details": "done", "menu": "done", "staff": "done", "first-order": "done", "logo": "todo" } },
+    { "name": "optional rows never hold the bar below 100", "facts": { "shopDetailsFilled": true, "activeProductCount": 8, "staffCount": 1, "completedOrderCount": 5, "hasLogo": false, "planAllowsBranches": true, "branchCount": 1, "skippedSteps": [] }, "expectedPercent": 100, "expectedComplete": true, "expectedStates": { "shop-details": "done", "menu": "done", "staff": "done", "first-order": "done", "logo": "todo", "branches": "todo" } },
+    { "name": "a second branch finishes the branches row", "facts": { "shopDetailsFilled": true, "activeProductCount": 8, "staffCount": 1, "completedOrderCount": 5, "hasLogo": true, "planAllowsBranches": true, "branchCount": 2, "skippedSteps": [] }, "expectedPercent": 100, "expectedComplete": true, "expectedStates": { "shop-details": "done", "menu": "done", "staff": "done", "first-order": "done", "logo": "done", "branches": "done" } }
+  ],
+  "passwordRules": [
+    { "name": "twelve plain letters pass", "password": "bagongumaga12", "username": "ana", "shopName": "Kape Kalye", "expected": [] },
+    { "name": "exactly twelve passes", "password": "abcdef123456", "username": "ana", "shopName": "Kape Kalye", "expected": [] },
+    { "name": "eleven is too short", "password": "abcdef12345", "username": "ana", "shopName": "Kape Kalye", "expected": ["too-short"] },
+    { "name": "empty is too short", "password": "", "username": "ana", "shopName": "Kape Kalye", "expected": ["too-short"] },
+    { "name": "the username alone is refused", "password": "ana.reyes.owner", "username": "ana.reyes.owner", "shopName": "Kape Kalye", "expected": ["same-as-username"] },
+    { "name": "the shop name inside is refused, spaces ignored", "password": "My Kape Kalye 2027", "username": "ana", "shopName": "Kape Kalye", "expected": ["contains-shop-name"] },
+    { "name": "a very common password is refused", "password": "Password1234", "username": "ana", "shopName": "Kape Kalye", "expected": ["too-common"] },
+    { "name": "a short shop name is not checked", "password": "xyzxyzxyz123456", "username": "ana", "shopName": "XYZ", "expected": [] },
+    { "name": "more than a hundred characters is refused", "password": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "username": "ana", "shopName": "Kape Kalye", "expected": ["too-long"] }
+  ],
+  "onboardingStuck": [
+    { "name": "new shop, no order, two days", "createdAt": "2027-01-10T00:00:00Z", "firstOrderAt": null, "now": "2027-01-12T00:00:00Z", "expected": false },
+    { "name": "seven days with no order is stuck", "createdAt": "2027-01-01T00:00:00Z", "firstOrderAt": null, "now": "2027-01-08T00:00:00Z", "expected": true },
+    { "name": "six days with no order is not yet", "createdAt": "2027-01-01T00:00:00Z", "firstOrderAt": null, "now": "2027-01-07T00:00:00Z", "expected": false },
+    { "name": "a shop with an order is never stuck", "createdAt": "2027-01-01T00:00:00Z", "firstOrderAt": "2027-01-03T00:00:00Z", "now": "2027-03-01T00:00:00Z", "expected": false }
   ]
 }

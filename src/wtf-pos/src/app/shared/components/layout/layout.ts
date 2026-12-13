@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { BrandService, BranchService, SubscriptionService } from '@core/services';
+import { BrandService, BranchService, OnboardingService, SubscriptionService } from '@core/services';
 import { DockComponent } from '@shared/components/dock/dock';
 import { HeaderComponent } from '@shared/components/header/header';
 import { OfflineBannerComponent } from '@shared/components/offline-banner/offline-banner';
@@ -19,9 +19,11 @@ export class LayoutComponent implements AfterViewInit, OnDestroy {
   private readonly subscription = inject(SubscriptionService);
   private readonly brand = inject(BrandService);
   private readonly branches = inject(BranchService);
+  private readonly onboarding = inject(OnboardingService);
   private resizeObserver?: ResizeObserver;
   private mediaQuery?: MediaQueryList;
   private readonly onMediaChange = () => this.updateSidebarWidth();
+  private firstRunTimer: ReturnType<typeof setTimeout> | null = null;
 
   public ngAfterViewInit(): void {
     this.subscription.start();
@@ -41,9 +43,19 @@ export class LayoutComponent implements AfterViewInit, OnDestroy {
     }
 
     this.updateSidebarWidth();
+
+    // After the shell has painted, never before: the wizard check must not hold up the first screen.
+    this.firstRunTimer = setTimeout(() => {
+      this.firstRunTimer = null;
+      void this.onboarding.openWizardOnFirstRun();
+    });
   }
 
   public ngOnDestroy(): void {
+    if (this.firstRunTimer !== null) {
+      clearTimeout(this.firstRunTimer);
+    }
+
     this.resizeObserver?.disconnect();
     this.mediaQuery?.removeEventListener?.('change', this.onMediaChange);
   }

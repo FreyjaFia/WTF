@@ -6,6 +6,7 @@ import { multiBranchGuard } from '@core/guards/multi-branch.guard';
 import { roleGuard } from '@core/guards/role.guard';
 import { unsavedChangesGuard } from '@core/guards/unsaved-changes.guard';
 import { Dashboard } from '@features/dashboard/dashboard';
+import { GettingStartedComponent } from '@features/getting-started/getting-started';
 import { InventoryComponent } from '@features/inventory/inventory';
 import { InventoryHubComponent } from '@features/inventory/hub/inventory-hub';
 import { ItemDetailsComponent } from '@features/inventory/items/item-details/item-details';
@@ -75,12 +76,14 @@ import { UnsyncedOrders } from '@features/orders/unsynced-orders/unsynced-orders
 import { Orders } from '@features/orders/orders';
 import { PlatformLoginComponent } from '@features/platform/platform-login';
 import { PlatformLogComponent } from '@features/platform/platform-log';
+import { PlatformOnboardingComponent } from '@features/platform/platform-onboarding';
 import { PlatformOverviewComponent } from '@features/platform/platform-overview';
 import { PlatformPlansComponent } from '@features/platform/platform-plans';
 import { PlatformShellComponent } from '@features/platform/platform-shell';
 import { PlatformTenantDetailComponent } from '@features/platform/platform-tenant-detail';
 import { PlatformTenantsComponent } from '@features/platform/platform-tenants';
 import { PublicOrderComponent } from '@features/public-order/public-order';
+import { WelcomeComponent } from '@features/welcome/welcome';
 import { LayoutComponent } from '@shared/components';
 import {
   ManagementMenuPermissions,
@@ -113,6 +116,7 @@ export const routes: Routes = [
       { path: 'overview', component: PlatformOverviewComponent },
       { path: 'shops', component: PlatformTenantsComponent },
       { path: 'shops/:id', component: PlatformTenantDetailComponent },
+      { path: 'onboarding', component: PlatformOnboardingComponent },
       { path: 'plans', component: PlatformPlansComponent },
       { path: 'log', component: PlatformLogComponent },
     ],
@@ -127,6 +131,16 @@ export const routes: Routes = [
       { path: 'orders', children: [] },
       { path: 'orders/:id', children: [] },
     ],
+  },
+  {
+    // Public page where a new shop owner opens their invite link and picks a password. No sign-in, so no guards.
+    path: 'welcome/:token',
+    component: WelcomeComponent,
+  },
+  {
+    // Where the page lands once the token is taken out of the address bar (a refresh shows the expired-link page).
+    path: 'welcome',
+    component: WelcomeComponent,
   },
   {
     // Links sent before the page moved to /shop keep working.
@@ -212,6 +226,21 @@ export const routes: Routes = [
         data: { permission: Permissions.KitchenRead },
       },
       { path: 'not-in-plan', component: NotInPlanComponent },
+      {
+        // First-run wizard for owners. Each step has its own address; the steps share one component so the forms survive.
+        path: 'getting-started',
+        component: GettingStartedComponent,
+        canActivate: [roleGuard],
+        canDeactivate: [unsavedChangesGuard],
+        data: { permission: Permissions.BrandManage },
+        children: [
+          { path: '', redirectTo: 'shop', pathMatch: 'full' },
+          { path: 'shop', children: [] },
+          { path: 'menu', children: [] },
+          { path: 'staff', children: [] },
+          { path: '**', redirectTo: 'shop', pathMatch: 'full' },
+        ],
+      },
       {
         path: 'dashboard',
         component: Dashboard,

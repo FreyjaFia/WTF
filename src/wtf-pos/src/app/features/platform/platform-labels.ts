@@ -1,4 +1,4 @@
-import { PLATFORM_STATUS } from '@shared/models/platform.models';
+import { InviteState, PLATFORM_STATUS } from '@shared/models/platform.models';
 
 export type PlatformTone = 'green' | 'blue' | 'amber' | 'red' | 'gray';
 
@@ -56,5 +56,39 @@ export function invoiceTone(statusName: string): PlatformTone {
       return 'gray';
     default:
       return 'amber';
+  }
+}
+
+export function inviteLink(token: string): string {
+  return `${window.location.origin}/welcome/${encodeURIComponent(token)}`;
+}
+
+export function inviteStateLabel(state: InviteState, expiresAt: string | null, formatDate: (value: string) => string): string {
+  switch (state) {
+    case 'open':
+      return expiresAt ? `Open until ${formatDate(expiresAt)}` : 'Open';
+    case 'accepted':
+      return 'Accepted';
+    case 'expired':
+      return 'Expired';
+    case 'revoked':
+      return 'Revoked';
+    default:
+      return 'No invite';
+  }
+}
+
+export function inviteStateTone(state: InviteState): PlatformTone {
+  switch (state) {
+    case 'open':
+      return 'blue';
+    case 'accepted':
+      return 'green';
+    case 'expired':
+      return 'amber';
+    case 'revoked':
+      return 'red';
+    default:
+      return 'gray';
   }
 }

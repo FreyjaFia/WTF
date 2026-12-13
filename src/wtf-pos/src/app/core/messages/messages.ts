@@ -146,6 +146,14 @@ export const ServiceErrorMessages = {
     FileOpenFailed: 'File was downloaded but could not be opened automatically.',
     DownloadFileFailed: 'Failed to download file on mobile.',
   },
+  Onboarding: {
+    LoadFailed: 'Getting started could not be loaded. Try again.',
+    SaveFailed: 'That did not save. Try again.',
+    PublishFailed: 'The menu could not be published. Try again.',
+    InviteFailed: 'That did not work. Try again.',
+    AcceptFailed: 'Your password could not be saved. Try again.',
+    Offline: 'You are offline. Getting started needs a connection.',
+  },
   User: {
     UserNotFound: 'User not found.',
     UserOrImageNotFound: 'User or image not found.',

@@ -5,6 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AlertService, PlatformService } from '@core/services';
 import { PlanFeatureCatalog, isLiveShop, normalizeFeatures } from '@shared/calculations';
+import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
 import { IconComponent } from '@shared/components/icons/icon/icon';
 import { SelectDropdownComponent, SelectDropdownOption } from '@shared/components/select-dropdown/select-dropdown';
 import { AppRoutes } from '@shared/constants/app-routes';
@@ -13,13 +14,23 @@ import {
   PLATFORM_STATUS,
   PasswordResetDto,
   PlatformAuditLogDto,
+  PlatformInviteDto,
+  PlatformOnboardingRowDto,
   PlatformTenantDto,
   PlatformTenantUserDto,
 } from '@shared/models/platform.models';
 import { BrandDto, PlanChangePreviewDto, PlanDto, TenantSubscriptionDto } from '@shared/models/subscription.models';
 import { Observable, Subject, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { PlatformChipComponent } from './platform-chip';
-import { invoiceTone, statusTone, warningLabel, warningTone } from './platform-labels';
+import {
+  inviteLink,
+  inviteStateLabel,
+  inviteStateTone,
+  invoiceTone,
+  statusTone,
+  warningLabel,
+  warningTone,
+} from './platform-labels';
 import { PlatformSecret, PlatformSecretDialogComponent } from './platform-secret-dialog';
 
 type DetailTab = 'overview' | 'people' | 'billing' | 'brand' | 'log';
@@ -30,7 +41,7 @@ const INVOICE_PENDING = 1;
 
 @Component({
   selector: 'app-platform-tenant-detail',
-  imports: [ReactiveFormsModule, DatePipe, CurrencyPipe, NgTemplateOutlet, RouterLink, IconComponent, PlatformChipComponent, PlatformSecretDialogComponent, SelectDropdownComponent],
+  imports: [ReactiveFormsModule, DatePipe, CurrencyPipe, NgTemplateOutlet, RouterLink, IconComponent, PlatformChipComponent, PlatformSecretDialogComponent, SelectDropdownComponent, ConfirmDialogComponent],
   templateUrl: './platform-tenant-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -67,6 +78,27 @@ export class PlatformTenantDetailComponent implements OnInit {
   protected readonly brand = signal<BrandDto | null>(null);
   protected readonly audit = signal<PlatformAuditLogDto[] | null>(null);
   protected readonly preview = signal<DeletionPreviewDto | null>(null);
+  protected readonly onboarding = signal<PlatformOnboardingRowDto | null>(null);
+  protected readonly onboardingError = signal(false);
+  protected readonly confirmRevoke = signal(false);
+  protected readonly onboardingSteps = computed(() => {
+    const row = this.onboarding();
+
+    return row
+      ? [
+          { key: 'shop-details', label: 'Shop details', done: row.shopDetails },
+          { key: 'menu', label: 'Menu', done: row.menu },
+          { key: 'staff', label: 'Staff', done: row.staff },
+          { key: 'first-order', label: 'First order', done: row.firstOrder },
+        ]
+      : [];
+  });
+  protected readonly inviteLabel = computed(() => {
+    const row = this.onboarding();
+
+    return row ? inviteStateLabel(row.inviteState, row.inviteExpiresAt, (value) => this.shortDate(value)) : '';
+  });
+  protected readonly inviteTone = computed(() => inviteStateTone(this.onboarding()?.inviteState ?? 'none'));
 
   protected readonly live = computed(() => {
     const t = this.tenant();
@@ -154,6 +186,7 @@ export class PlatformTenantDetailComponent implements OnInit {
 
   public ngOnInit(): void {
     this.reload();
+    this.loadOnboarding();
   }
 
   protected selectTab(tab: DetailTab): void {
@@ -305,6 +338,40 @@ export class PlatformTenantDetailComponent implements OnInit {
     });
   }
 
+  protected createInvite(): void {
+    const tenant = this.tenant();
+
+    if (!tenant || this.busy()) {
+      return;
+    }
+
+    this.run(this.platform.createInvite(tenant.id), (invite: PlatformInviteDto) => {
+      this.audit.set(null);
+      this.secret.set({
+        title: `Invite link for ${tenant.name}`,
+        username: invite.username,
+        link: inviteLink(invite.token),
+        validUntil: invite.expiresAt,
+      });
+      this.loadOnboarding();
+    });
+  }
+
+  protected revokeInvite(): void {
+    const tenant = this.tenant();
+
+    if (!tenant || this.busy()) {
+      return;
+    }
+
+    this.run(this.platform.revokeInvite(tenant.id), () => {
+      this.confirmRevoke.set(false);
+      this.audit.set(null);
+      this.alerts.success('Invite revoked. The link no longer works.');
+      this.loadOnboarding();
+    });
+  }
+
   protected openSignIn(user: PlatformTenantUserDto): void {
     this.reasonForm.reset();
     this.signInUser.set(user);
@@ -444,6 +511,29 @@ export class PlatformTenantDetailComponent implements OnInit {
       this.applyBrand(saved);
       this.alerts.success('Brand saved.');
     });
+  }
+
+  private loadOnboarding(): void {
+    const id = this.route.snapshot.paramMap.get('id');
+
+    if (!id) {
+      return;
+    }
+
+    this.platform
+      .getTenantOnboarding(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (row) => {
+          this.onboarding.set(row);
+          this.onboardingError.set(false);
+        },
+        error: () => this.onboardingError.set(true),
+      });
+  }
+
+  private shortDate(value: string): string {
+    return new Date(value).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
 
   private loadUsers(): void {

@@ -36,6 +36,7 @@ import {
   isPageSizeOption,
 } from '@shared/calculations/pagination';
 import { PaginationComponent } from '@shared/components/pagination/pagination';
+import { StarterMenuBannerComponent } from '@features/management/products/starter-menu-banner/starter-menu-banner';
 import { readPageParam, writePageParam } from '@shared/utils/list-page-url';
 
 type SortColumn = 'name' | 'price';
@@ -66,6 +67,7 @@ interface ProductListState {
     SearchInputComponent,
     SideDrawerComponent,
     PaginationComponent,
+    StarterMenuBannerComponent,
   ],
   templateUrl: './product-list.html',
   host: { class: 'flex-1 min-h-0' },
@@ -430,6 +432,14 @@ export class ProductListComponent implements OnInit {
     this.selectedStatuses.set(selectedIds as string[]);
     this.saveState();
     this.reloadFromFirstPage();
+  }
+
+  protected reviewHiddenProducts(): void {
+    this.onStatusFilterChange(['inactive']);
+  }
+
+  protected showPublishedProducts(): void {
+    this.onStatusFilterChange(['active']);
   }
 
   protected onStatusFilterReset(): void {

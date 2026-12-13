@@ -20,6 +20,7 @@ import { AvatarComponent, IconComponent, PageTitleComponent } from '@shared/comp
 import { UserBranchAccessComponent } from '@shared/components/user-branch-access/user-branch-access';
 import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
 import { CreateUserDto, UpdateUserDto, UserRoleEnum } from '@shared/models';
+import { OWNER_PASSWORD_MIN_LENGTH } from '@shared/calculations/password-rules';
 import { AppRoutes } from '@shared/constants/app-routes';
 import { PermissionKey } from '@shared/permissions';
 import { userRoleLabel } from '@shared/utils/user-role-label';
@@ -72,6 +73,7 @@ export class UserEditorComponent implements OnInit {
   protected readonly showCurrentPassword = signal(false);
   protected readonly showPassword = signal(false);
   protected readonly showConfirmPassword = signal(false);
+  protected readonly recommendedPasswordLength = OWNER_PASSWORD_MIN_LENGTH;
   protected readonly userFullNameLabel = signal('');
   protected readonly lastUpdatedAt = signal<string | null>(null);
   protected currentUserRoleLabel = 'Unknown';

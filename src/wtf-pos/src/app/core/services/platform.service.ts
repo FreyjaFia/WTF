@@ -8,6 +8,8 @@ import {
   ImpersonationInfo,
   PasswordResetDto,
   PlatformAuditLogDto,
+  PlatformInviteDto,
+  PlatformOnboardingRowDto,
   PlatformTenantDto,
   PlatformTenantUserDto,
 } from '@shared/models/platform.models';
@@ -127,6 +129,22 @@ export class PlatformService {
 
   public createTenant(request: CreateTenantRequest): Observable<CreatedTenantDto> {
     return this.http.post<CreatedTenantDto>(`${this.baseUrl}/tenants`, request);
+  }
+
+  public createInvite(tenantId: string): Observable<PlatformInviteDto> {
+    return this.http.post<PlatformInviteDto>(`${this.baseUrl}/tenants/${tenantId}/invites`, {});
+  }
+
+  public revokeInvite(tenantId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/tenants/${tenantId}/invites`);
+  }
+
+  public getTenantOnboarding(tenantId: string): Observable<PlatformOnboardingRowDto> {
+    return this.http.get<PlatformOnboardingRowDto>(`${this.baseUrl}/tenants/${tenantId}/onboarding`);
+  }
+
+  public getOnboarding(): Observable<PlatformOnboardingRowDto[]> {
+    return this.http.get<PlatformOnboardingRowDto[]>(`${this.baseUrl}/onboarding`);
   }
 
   public changeStatus(

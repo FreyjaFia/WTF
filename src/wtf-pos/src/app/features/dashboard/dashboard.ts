@@ -19,6 +19,7 @@ import {
   SideDrawerComponent,
   SparklineComponent,
 } from '@shared/components';
+import { GettingStartedCardComponent } from '@shared/components/getting-started-card/getting-started-card';
 import { AppRoutes } from '@shared/constants/app-routes';
 import { type DashboardDto, type DateRangePreset, type DateRangeSelection } from '@shared/models';
 import { interval, Subscription } from 'rxjs';
@@ -50,6 +51,7 @@ const GREETINGS = [
     AnimatedCounterComponent,
     AvatarComponent,
     PullToRefreshComponent,
+    GettingStartedCardComponent,
   ],
   templateUrl: './dashboard.html',
 })

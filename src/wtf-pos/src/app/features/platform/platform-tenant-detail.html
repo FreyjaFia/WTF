@@ -80,6 +80,65 @@
             </div>
           </div>
 
+          <div class="flex flex-col gap-3 rounded-xl bg-surface p-4 shadow lg:col-span-3" data-testid="tenant-onboarding">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-gray-900">Onboarding</h2>
+              @if (onboarding()) {
+                <app-platform-chip [text]="inviteLabel()" [tone]="inviteTone()" data-testid="tenant-invite-state" />
+              }
+            </div>
+            @if (onboarding(); as row) {
+              <div class="flex items-center gap-3">
+                <div
+                  class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100"
+                  role="progressbar"
+                  aria-label="Onboarding progress"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  [attr.aria-valuenow]="row.percent"
+                  [attr.aria-valuetext]="row.percent + '% done'"
+                >
+                  <div class="bg-brand h-full rounded-full" [style.width.%]="row.percent"></div>
+                </div>
+                <span class="shrink-0 text-sm font-medium text-gray-700 tabular-nums">{{ row.percent }}%</span>
+              </div>
+              <ul class="flex flex-wrap gap-2 text-xs">
+                @for (item of onboardingSteps(); track item.key) {
+                  <li
+                    class="rounded-full px-2.5 py-1"
+                    [class]="item.done ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'"
+                    [attr.data-testid]="'tenant-onboarding-step-' + item.key"
+                  >
+                    {{ item.label }}: {{ item.done ? 'done' : 'to do' }}
+                  </li>
+                }
+              </ul>
+              <p class="text-xs text-gray-500">
+                @if (row.firstOrderAt) {
+                  First order {{ row.firstOrderAt | date: 'mediumDate' }}, {{ row.daysToFirstOrder }} days after the shop was created.
+                } @else {
+                  No order yet, {{ row.daysSinceCreated }} days since the shop was created.
+                }
+                @if (row.stuck) {
+                  <span class="font-medium text-amber-700">Needs a nudge.</span>
+                }
+              </p>
+              <div class="flex flex-wrap gap-2">
+                @if (row.inviteState === 'open') {
+                  <button type="button" class="app-btn app-btn-secondary app-btn-sm" data-testid="invite-resend" [disabled]="busy()" (click)="createInvite()">Resend invite</button>
+                  <button type="button" class="app-btn app-btn-outline-danger app-btn-sm" data-testid="invite-revoke" [disabled]="busy()" (click)="confirmRevoke.set(true)">Revoke invite</button>
+                } @else if (row.inviteState !== 'accepted') {
+                  <button type="button" class="app-btn app-btn-secondary app-btn-sm" data-testid="invite-create" [disabled]="busy()" (click)="createInvite()">Create invite</button>
+                }
+              </div>
+              <p class="text-xs text-gray-500">An invite link lets the owner pick their own password. Reset password on the People tab still works.</p>
+            } @else if (onboardingError()) {
+              <p class="text-sm text-gray-500">Onboarding could not be loaded.</p>
+            } @else {
+              <div class="flex justify-center py-2"><span class="loading loading-spinner loading-sm"></span></div>
+            }
+          </div>
+
           <div class="flex flex-col gap-2 rounded-xl border border-red-200 bg-surface p-4 shadow lg:col-span-3">
             <h2 class="text-sm font-semibold text-red-700">Export and delete</h2>
             <p class="text-xs text-gray-500">
@@ -403,6 +462,21 @@
       }
     </div>
   </div>
+}
+
+@if (confirmRevoke()) {
+  <app-confirm-dialog
+    variant="danger"
+    icon="icon-lock"
+    heading="Revoke the invite?"
+    confirmLabel="Revoke invite"
+    busyLabel="Revoking..."
+    [isBusy]="busy()"
+    (confirmed)="revokeInvite()"
+    (cancelled)="confirmRevoke.set(false)"
+  >
+    The link stops working right away. You can create a new one later.
+  </app-confirm-dialog>
 }
 
 @if (secret(); as s) {

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { AlertService, PlatformService } from '@core/services';
-import { PlatformTenantDto } from '@shared/models/platform.models';
+import { PlatformOnboardingRowDto, PlatformTenantDto } from '@shared/models/platform.models';
 import { Subject, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { PlatformTenantDetailComponent } from './platform-tenant-detail';
@@ -19,9 +19,37 @@ const shop = (over: Partial<PlatformTenantDto>): PlatformTenantDto => ({
   ...over,
 });
 
-function render(tenant: PlatformTenantDto, id = 't1') {
+const onboardingRow = (over: Partial<PlatformOnboardingRowDto> = {}): PlatformOnboardingRowDto => ({
+  tenantId: 't1',
+  name: 'Moon Brew',
+  slug: 'moonbrew',
+  planName: 'Pro',
+  status: 1,
+  statusName: 'Trial',
+  createdAt: '2026-11-01T00:00:00Z',
+  percent: 50,
+  wizardCompleted: true,
+  starterMenu: 'coffee',
+  shopDetails: true,
+  menu: true,
+  staff: false,
+  firstOrder: false,
+  firstOrderAt: null,
+  daysToFirstOrder: null,
+  daysSinceCreated: 9,
+  stuck: true,
+  inviteState: 'none',
+  inviteExpiresAt: null,
+  ownerUsername: 'moon.owner',
+  ...over,
+});
+
+function render(tenant: PlatformTenantDto, id = 't1', onboarding: PlatformOnboardingRowDto = onboardingRow()) {
   const assign = vi.fn();
   const platform = {
+    getTenantOnboarding: vi.fn().mockReturnValue(of(onboarding)),
+    createInvite: vi.fn().mockReturnValue(of({ token: 'tok-123', expiresAt: '2026-11-04T00:00:00Z', username: 'moon.owner' })),
+    revokeInvite: vi.fn().mockReturnValue(of(undefined)),
     getTenants: vi.fn().mockReturnValue(of([tenant])),
     changeStatus: vi.fn().mockReturnValue(of(tenant)),
     getUsers: vi.fn().mockReturnValue(
@@ -248,5 +276,58 @@ describe('PlatformTenantDetailComponent sign in as', () => {
     expect(platform.impersonate).toHaveBeenCalledWith('t1', 'u1', 'checking a report', false);
     expect(platform.startImpersonation).toHaveBeenCalled();
     expect(assign).toHaveBeenCalled();
+  });
+});
+
+describe('PlatformTenantDetailComponent onboarding', () => {
+  it('shows progress, the steps done and the invite state', () => {
+    const { el } = render(shop({}), 't1', onboardingRow({ inviteState: 'expired' }));
+    const section = el.querySelector('[data-testid="tenant-onboarding"]')!;
+
+    expect(section.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('50');
+    expect(section.querySelector('[data-testid="tenant-onboarding-step-menu"]')?.textContent).toContain('done');
+    expect(section.querySelector('[data-testid="tenant-onboarding-step-staff"]')?.textContent).toContain('to do');
+    expect(section.textContent).toContain('Expired');
+    expect(section.textContent).toContain('Needs a nudge');
+  });
+
+  it('creates an invite and shows the link once with a QR code and its expiry', () => {
+    const { fixture, el, platform } = render(shop({}));
+
+    el.querySelector<HTMLButtonElement>('[data-testid="invite-create"]')!.click();
+    fixture.detectChanges();
+
+    expect(platform.createInvite).toHaveBeenCalledWith('t1');
+    expect(el.querySelector('[data-testid="secret-link"]')?.textContent).toBe(`${window.location.origin}/welcome/tok-123`);
+    expect(el.querySelector('[data-testid="secret-valid-until"]')?.textContent).toContain('valid until');
+    expect(el.querySelector('app-qr-code')).not.toBeNull();
+    expect(el.querySelector('[data-testid="secret-password"]')).toBeNull();
+    expect(platform.getTenantOnboarding).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers Resend and Revoke while an invite is open, and revokes after a confirm', () => {
+    const { fixture, el, platform } = render(shop({}), 't1', onboardingRow({ inviteState: 'open', inviteExpiresAt: '2026-11-04T00:00:00Z' }));
+
+    expect(el.querySelector('[data-testid="invite-create"]')).toBeNull();
+    expect(el.querySelector('[data-testid="invite-resend"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="tenant-onboarding"]')?.textContent).toContain('Open until');
+
+    el.querySelector<HTMLButtonElement>('[data-testid="invite-revoke"]')!.click();
+    fixture.detectChanges();
+    const confirm = Array.from(el.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')).find(
+      (b) => b.textContent?.trim() === 'Revoke invite',
+    )!;
+    confirm.click();
+    fixture.detectChanges();
+
+    expect(platform.revokeInvite).toHaveBeenCalledWith('t1');
+  });
+
+  it('offers no invite buttons once the owner accepted', () => {
+    const { el } = render(shop({}), 't1', onboardingRow({ inviteState: 'accepted' }));
+
+    expect(el.querySelector('[data-testid="invite-create"]')).toBeNull();
+    expect(el.querySelector('[data-testid="invite-resend"]')).toBeNull();
+    expect(el.querySelector('[data-testid="tenant-onboarding"]')?.textContent).toContain('Accepted');
   });
 });

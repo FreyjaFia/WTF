@@ -290,14 +290,13 @@
                           <div class="mb-3 flex justify-center">
                             <app-icon name="icon-cart" [class]="'h-12 w-12 opacity-60'" />
                           </div>
-                          <p class="text-lg font-semibold text-gray-700">No products found</p>
-                          <p class="text-sm text-gray-500">
-                            @if (products().length === 0) {
-                              The menu is empty right now. Please check back soon.
-                            } @else {
-                              Nothing matches your search.
-                            }
-                          </p>
+                          @if (products().length === 0) {
+                            <p class="text-lg font-semibold text-gray-700" data-testid="public-menu-empty">This shop has no items yet</p>
+                            <p class="text-sm text-gray-500">The menu is empty right now. Please check back soon.</p>
+                          } @else {
+                            <p class="text-lg font-semibold text-gray-700">No products found</p>
+                            <p class="text-sm text-gray-500">Nothing matches your search.</p>
+                          }
                         </div>
                       } @else {
                         <div class="space-y-6 pb-4">

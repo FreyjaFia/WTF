@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services';
+import { GettingStartedCardComponent } from '@shared/components/getting-started-card/getting-started-card';
 import { AppRoutes } from '@shared/constants/app-routes';
 
 interface ShopCard {
@@ -12,7 +13,7 @@ interface ShopCard {
 
 @Component({
   selector: 'app-shop',
-  imports: [RouterLink],
+  imports: [RouterLink, GettingStartedCardComponent],
   templateUrl: './shop.html',
   host: { class: 'flex-1 min-h-0' },
 })

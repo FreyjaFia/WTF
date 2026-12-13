@@ -106,33 +106,7 @@ export class AuthService {
     }
 
     return this.http.post<LoginDto>(`${this.baseUrl}/login`, { username, password }).pipe(
-      tap((res) => {
-        if (res?.accessToken) {
-          localStorage.setItem('token', res.accessToken);
-
-          if (res?.refreshToken) {
-            localStorage.setItem('refreshToken', res.refreshToken);
-          }
-
-          this.clearLocalDataWhenTheShopChanged();
-          this.clearPermissions();
-          this._isLoggedIn.next(true);
-          this.syncRolesFromToken();
-          this.tokenRefreshedSubject.next();
-          announceSignedIn();
-        }
-      }),
-      // The landing page depends on what this person may open, and a custom role has no built-in bundle to fall back on.
-      switchMap((res) => (res?.accessToken ? this.loadPermissions().pipe(map(() => res)) : of(res))),
-      map((res) => {
-        const hasToken = !!res?.accessToken;
-
-        if (!hasToken) {
-          console.warn('Login response missing accessToken:', res);
-        }
-
-        return hasToken;
-      }),
+      switchMap((res) => this.startSession(res)),
       catchError((error: HttpErrorResponse) => {
         console.error('Login error:', error);
         console.error('Error status:', error.status);
@@ -160,6 +134,34 @@ export class AuthService {
         return throwError(() => new Error(errorMessage));
       }),
     );
+  }
+
+  // Saves a session the API handed out (a sign-in or an accepted invite) exactly the same way, then loads permissions.
+  public startSession(res: LoginDto | null | undefined): Observable<boolean> {
+    if (!res?.accessToken) {
+      console.warn('Login response missing accessToken:', res);
+      return of(false);
+    }
+
+    localStorage.setItem('token', res.accessToken);
+
+    if (res.refreshToken) {
+      localStorage.setItem('refreshToken', res.refreshToken);
+    }
+
+    this.clearLocalDataWhenTheShopChanged();
+    this.clearPermissions();
+    this._isLoggedIn.next(true);
+    this.syncRolesFromToken();
+    this.tokenRefreshedSubject.next();
+    announceSignedIn();
+
+    // The landing page depends on what this person may open, and a custom role has no built-in bundle to fall back on.
+    return this.loadPermissions().pipe(map(() => true));
+  }
+
+  public isOwnerOrAdmin(): boolean {
+    return this.hasAnyRole([AppRoles.Owner, AppRoles.Admin]);
   }
 
   private static toLockedError(error: HttpErrorResponse): LoginLockedError {

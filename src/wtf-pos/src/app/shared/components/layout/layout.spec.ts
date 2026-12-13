@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { AuthService, BrandService, SubscriptionService,
   ConversationInboxService, ConnectivityService, ImageCacheService } from '@core/services';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createShellFakes } from '../../../testing/shell-components-testing';
 import { LayoutComponent } from './layout';
@@ -60,7 +60,7 @@ describe('LayoutComponent', () => {
 
   function setup() {
     const fakes = createShellFakes();
-    const auth = { ...fakes.auth, isLoggedIn$: new BehaviorSubject(true) };
+    const auth = { ...fakes.auth, isLoggedIn$: new BehaviorSubject(true), roles$: of([]), isOwnerOrAdmin: () => false };
     TestBed.configureTestingModule({
       providers: [
         { provide: NeedsAttentionService, useValue: { total: () => 0, awaiting: () => 0, held: () => 0, unsynced: () => 0, start: () => undefined, stop: () => undefined, refresh: () => undefined } },

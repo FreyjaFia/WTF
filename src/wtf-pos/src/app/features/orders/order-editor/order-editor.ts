@@ -79,6 +79,7 @@ import {
   SearchInputComponent,
 } from '@shared/components';
 import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
+import { EmptyMenuStateComponent } from '@shared/components/empty-menu-state/empty-menu-state';
 import { SeniorPwdSummaryComponent } from '@shared/components/senior-pwd-summary/senior-pwd-summary';
 import {
   CartAddOnDto,
@@ -165,6 +166,7 @@ const PICK_BRANCH_MESSAGE = 'Pick a branch to sell from.';
     ConfirmDialogComponent,
     RefundOrderDialogComponent,
     SeniorPwdDialogComponent,
+    EmptyMenuStateComponent,
   ],
   templateUrl: './order-editor.html',
 })
@@ -443,6 +445,16 @@ export class OrderEditor implements OnInit, OnDestroy {
   protected readonly canManageOrderActions = computed(() => this.authService.canWriteOrders());
 
   protected readonly branchMenuMissing = computed(() => this.catalogCache.branchMenuMissing());
+
+  // The shop has no products at all (not just none matching a search): say how to fill the menu.
+  protected readonly isMenuEmpty = computed(
+    () =>
+      !this.isEditMode() &&
+      !this.branchMenuMissing() &&
+      this.connectivity.isOnline() &&
+      this.productsCache().length === 0 &&
+      this.catalogCache.products().length === 0,
+  );
 
   protected readonly mustPickBranch = computed(
     () => this.branchService.isMultiBranch() && this.branchService.isAllSelected(),

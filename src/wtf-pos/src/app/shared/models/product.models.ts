@@ -49,6 +49,8 @@ export interface ProductDto {
   isSeniorPwdEligible?: boolean;
   /** Branches that sell the product. Missing or empty means every branch. */
   soldAtBranchIds?: string[] | null;
+  // True while a starter-menu product waits for Publish menu; the list shows "Hidden" rather than "Inactive".
+  isStarterHidden?: boolean;
 }
 
 export interface ProductListDto {
