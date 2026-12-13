@@ -38,6 +38,7 @@ export class InventoryService {
     searchTerm?: string | null;
     isActive?: boolean | null;
     includeInactive?: boolean | null;
+    includeNotStocked?: boolean | null;
   }): Observable<ItemDto[]> {
     let params = new HttpParams();
 
@@ -53,6 +54,10 @@ export class InventoryService {
       params = params.set('includeInactive', String(query.includeInactive));
     }
 
+    if (query?.includeNotStocked) {
+      params = params.set('includeNotStocked', 'true');
+    }
+
     return this.http
       .get<ItemDto[]>(this.baseUrl, { params })
       .pipe(catchError((error) => this.handleError(error, 'Unable to fetch items.')));
@@ -65,6 +70,9 @@ export class InventoryService {
     sortDirection?: string | null;
     page?: number;
     pageSize?: number;
+    notStockedHere?: boolean | null;
+    stockedAtBranchIds?: string[] | null;
+    notEverywhere?: boolean | null;
   }): Observable<PagedResultDto<ItemDto>> {
     let params = new HttpParams();
 
@@ -79,6 +87,18 @@ export class InventoryService {
     if (query.sortBy) {
       params = params.set('sortBy', query.sortBy);
       params = params.set('sortDirection', query.sortDirection ?? 'asc');
+    }
+
+    if (query.notStockedHere) {
+      params = params.set('notStockedHere', 'true');
+    }
+
+    if (query.stockedAtBranchIds?.length) {
+      params = params.set('stockedAtBranchIds', query.stockedAtBranchIds.join(','));
+    }
+
+    if (query.notEverywhere) {
+      params = params.set('notEverywhere', 'true');
     }
 
     params = params.set('page', String(query.page ?? 1)).set('pageSize', String(query.pageSize ?? 25));
@@ -110,6 +130,12 @@ export class InventoryService {
     return this.http
       .put<ItemBranchStockDto[]>(`${this.baseUrl}/${itemId}/branch-settings`, rows)
       .pipe(catchError((error) => this.handleError(error, 'Unable to save the branch settings.')));
+  }
+
+  public setItemStockedAt(itemId: string, branchIds: string[]): Observable<ItemBranchStockDto[]> {
+    return this.http
+      .put<ItemBranchStockDto[]>(`${this.baseUrl}/${itemId}/stocked-at`, { branchIds })
+      .pipe(catchError((error) => this.handleError(error, 'Unable to save where the item is stocked.')));
   }
 
   public updateInventoryItem(payload: UpdateItemDto): Observable<ItemDto> {

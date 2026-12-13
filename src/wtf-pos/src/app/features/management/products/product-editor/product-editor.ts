@@ -24,6 +24,7 @@ import {
 import {
   AddonsSwapperComponent,
   AvatarComponent,
+  BranchPickerComponent,
   IconComponent,
   PageTitleComponent,
   PriceHistoryDrawerComponent,
@@ -85,6 +86,7 @@ export interface BranchPriceRow {
     PageTitleComponent,
     PriceHistoryDrawerComponent,
     AvatarComponent,
+    BranchPickerComponent,
     ConfirmDialogComponent,
   ],
   templateUrl: './product-editor.html',

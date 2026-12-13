@@ -13,7 +13,8 @@ import {
   StockTransferService,
 } from '@core/services';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, isPageSizeOption } from '@shared/calculations/pagination';
-import { ConnectionErrorComponent, IconComponent, PullToRefreshComponent } from '@shared/components';
+import { ConnectionErrorComponent, IconComponent, PullToRefreshComponent, SideDrawerComponent } from '@shared/components';
+import { FilterButtonComponent } from '@shared/components/filter-button/filter-button';
 import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
 import { PaginationComponent } from '@shared/components/pagination/pagination';
 import { SortDirection, SortHeaderComponent } from '@shared/components/sort-header/sort-header';
@@ -22,6 +23,8 @@ import { readPageParam, writePageParam } from '@shared/utils/list-page-url';
 import { Subscription } from 'rxjs';
 
 type TransferSortColumn = 'from' | 'to' | 'items' | 'created';
+
+const STOCK_IT_THERE_QUESTION = 'Stock it there?';
 
 @Component({
   selector: 'app-stock-transfers',
@@ -32,8 +35,10 @@ type TransferSortColumn = 'from' | 'to' | 'items' | 'created';
     DecimalPipe,
     IconComponent,
     PaginationComponent,
+    FilterButtonComponent,
     PullToRefreshComponent,
     ReactiveFormsModule,
+    SideDrawerComponent,
     SortHeaderComponent,
   ],
   templateUrl: './stock-transfers.html',
@@ -79,12 +84,69 @@ export class StockTransfersComponent implements OnInit {
     lines: new FormArray<FormGroup<{ itemId: FormControl<string>; quantity: FormControl<number | null> }>>([]),
   });
 
+  protected readonly isFiltersOpen = signal(false);
+  protected readonly fromFilter = signal<string[]>([]);
+  protected readonly toFilter = signal<string[]>([]);
+  protected readonly focusedId = signal<string | null>(null);
+  protected readonly pendingStockAtMessage = signal<string | null>(null);
+  protected readonly branchOptions = computed(() => this.branchService.branches().filter((branch) => branch.isActive));
+  protected readonly activeFilterCount = computed(
+    () => (this.fromFilter().length > 0 ? 1 : 0) + (this.toFilter().length > 0 ? 1 : 0),
+  );
+  private focusedRow: StockTransferSummaryDto | null = null;
+  protected readonly visibleRows = computed(() => {
+    const focus = this.focusedId();
+    const rows = this.rows();
+    return focus && this.focusedRow && !rows.some((row) => row.id === focus) ? [this.focusedRow, ...rows] : rows;
+  });
   private loadRequest: Subscription | null = null;
 
   public ngOnInit(): void {
     const saved = this.listState.load<{ pageSize?: number }>('inventory:stock-transfers', {});
     this.pageSize.set(isPageSizeOption(saved.pageSize) ? (saved.pageSize as number) : DEFAULT_PAGE_SIZE);
+    const focus = this.activatedRoute.snapshot.queryParamMap.get('focus');
+    if (focus) {
+      this.openFocused(focus);
+    }
+
     this.load();
+  }
+
+  protected openFilters(): void {
+    this.isFiltersOpen.set(true);
+  }
+
+  protected closeFilters(): void {
+    this.isFiltersOpen.set(false);
+  }
+
+  protected isFilterOn(side: 'from' | 'to', branchId: string): boolean {
+    return (side === 'from' ? this.fromFilter() : this.toFilter()).includes(branchId);
+  }
+
+  protected toggleFilter(side: 'from' | 'to', branchId: string): void {
+    const target = side === 'from' ? this.fromFilter : this.toFilter;
+    const current = target();
+    target.set(current.includes(branchId) ? current.filter((id) => id !== branchId) : [...current, branchId]);
+    this.reloadFromFirstPage();
+  }
+
+  protected clearFilter(side: 'from' | 'to'): void {
+    (side === 'from' ? this.fromFilter : this.toFilter).set([]);
+    this.reloadFromFirstPage();
+  }
+
+  protected confirmStockAtDestination(): void {
+    this.pendingStockAtMessage.set(null);
+    this.submit(true);
+  }
+
+  protected cancelStockAtDestination(): void {
+    this.pendingStockAtMessage.set(null);
+  }
+
+  protected destinationName(): string {
+    return this.branchService.branches().find((branch) => branch.id === this.form.controls.toBranchId.value)?.name ?? 'that branch';
   }
 
   protected get lines(): FormArray<FormGroup<{ itemId: FormControl<string>; quantity: FormControl<number | null> }>> {
@@ -185,7 +247,7 @@ export class StockTransfersComponent implements OnInit {
     this.reloadFromFirstPage();
   }
 
-  protected submit(): void {
+  protected submit(stockAtDestination = false): void {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.isSaving() || !this.isOnline()) {
       return;
@@ -198,6 +260,7 @@ export class StockTransfersComponent implements OnInit {
         toBranchId: value.toBranchId,
         notes: value.notes.trim() || null,
         lines: value.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity ?? 0 })),
+        stockAtDestination: stockAtDestination || undefined,
       })
       .subscribe({
         next: () => {
@@ -208,9 +271,37 @@ export class StockTransfersComponent implements OnInit {
         },
         error: (err: Error) => {
           this.isSaving.set(false);
+          // The server asks first when the receiving branch does not carry an item yet; saying yes sends the same move again.
+          if (err.message.endsWith(STOCK_IT_THERE_QUESTION)) {
+            this.pendingStockAtMessage.set(err.message);
+            return;
+          }
+
           this.alertService.error(err.message);
         },
       });
+  }
+
+  // A link or a bell row to one transfer: found in any branch the person may use, the app moves to that branch first, and the row is
+  // highlighted and focused once the list is shown.
+  private openFocused(id: string): void {
+    this.transfers.getTransfer(id).subscribe({
+      next: (detail) => {
+        const { fromBranchId, toBranchId } = detail.summary;
+        const active = this.branchService.activeId();
+        if (active !== fromBranchId && active !== toBranchId && !this.branchService.isAllSelected()) {
+          const target = [toBranchId, fromBranchId].find((branch) => this.branchService.branches().some((mine) => mine.id === branch && mine.isActive));
+          if (this.branchService.switchForRecord(target)) {
+            return;
+          }
+        }
+
+        this.focusedRow = detail.summary;
+        this.focusedId.set(id);
+        setTimeout(() => document.querySelector<HTMLElement>(`[data-transfer-id="${id}"]`)?.focus());
+      },
+      error: () => this.alertService.error('We could not find that record in your branches.'),
+    });
   }
 
   private exceedsAvailable(itemId: string, quantity: number | null): ValidationErrors | null {
@@ -236,6 +327,8 @@ export class StockTransfersComponent implements OnInit {
       .getTransfersPaged({
         sortBy: this.sortColumn(),
         sortDirection: this.sortColumn() ? this.sortDirection() : null,
+        fromBranchIds: this.fromFilter(),
+        toBranchIds: this.toFilter(),
         page: this.page(),
         pageSize: this.pageSize(),
       })

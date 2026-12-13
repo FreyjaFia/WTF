@@ -19,6 +19,9 @@ export interface PurchaseOrderSummaryDto {
   sentAt: string | null;
   lineCount: number;
   total: number | null;
+  branchId?: string;
+  branchCode?: string | null;
+  branchName?: string | null;
 }
 
 export interface PurchaseOrderLineDto {

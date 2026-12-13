@@ -21,6 +21,7 @@ import {
   SearchInputComponent,
   SideDrawerComponent,
 } from '@shared/components';
+import { BranchService } from '@core/services/branch.service';
 import { BadgeComponent } from '@shared/components/badge/badge';
 import { FilterButtonComponent } from '@shared/components/filter-button/filter-button';
 import { SortDirection, SortHeaderComponent } from '@shared/components/sort-header/sort-header';
@@ -83,7 +84,7 @@ const statusBars: Record<number, string> = {
 };
 
 type OrderAction = 'send' | 'cancel' | 'close';
-type OrderSortColumn = 'order' | 'expected' | 'status' | 'total';
+type OrderSortColumn = 'order' | 'branch' | 'expected' | 'status' | 'total';
 
 @Component({
   selector: 'app-purchase-orders',
@@ -112,6 +113,7 @@ export class PurchaseOrdersComponent implements OnInit {
   private readonly alertService = inject(AlertService);
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
+  private readonly branchService = inject(BranchService);
 
   protected readonly isAndroidPlatform = Capacitor.getPlatform() === 'android';
   protected readonly statuses = PurchaseOrderStatus;
@@ -123,7 +125,14 @@ export class PurchaseOrdersComponent implements OnInit {
   protected readonly isActing = signal(false);
   protected readonly statusFilter = signal<number | null>(null);
   protected readonly isFiltersOpen = signal(false);
-  protected readonly activeFilterCount = computed(() => (this.statusFilter() === null ? 0 : 1));
+  protected readonly isMultiBranch = computed(() => this.branchService.isMultiBranch());
+  protected readonly branchFilter = signal<string[]>([]);
+  protected readonly showBranchColumn = computed(() => this.branchService.isMultiBranch() && this.branchService.isAllSelected());
+  protected readonly branchOptions = computed(() => this.branchService.branches().filter((branch) => branch.isActive));
+  protected readonly activeFilterCount = computed(
+    () => (this.statusFilter() === null ? 0 : 1) + (this.showBranchColumn() && this.branchFilter().length > 0 ? 1 : 0),
+  );
+  private focusId: string | null = null;
   protected readonly orders = signal<PurchaseOrderSummaryDto[]>([]);
   protected readonly totalCount = signal(0);
   protected readonly page = signal(readPageParam(inject(ActivatedRoute)));
@@ -177,6 +186,11 @@ export class PurchaseOrdersComponent implements OnInit {
     const saved = this.listState.load<{ pageSize?: number }>('inventory:purchase-orders', {});
     this.pageSize.set(isPageSizeOption(saved.pageSize) ? (saved.pageSize as number) : DEFAULT_PAGE_SIZE);
     this.searchControl.valueChanges.pipe(debounceTime(300)).subscribe(() => this.reloadFromFirstPage());
+    this.focusId = this.activatedRoute.snapshot.queryParamMap.get('focus');
+    if (this.focusId) {
+      this.openFocused(this.focusId);
+    }
+
     this.load();
     this.lines.valueChanges.subscribe(() => this.formTick.update((tick) => tick + 1));
   }
@@ -231,6 +245,21 @@ export class PurchaseOrdersComponent implements OnInit {
 
   protected closeFilters(): void {
     this.isFiltersOpen.set(false);
+  }
+
+  protected isBranchFilterOn(branchId: string): boolean {
+    return this.branchFilter().includes(branchId);
+  }
+
+  protected toggleBranchFilter(branchId: string): void {
+    const current = this.branchFilter();
+    this.branchFilter.set(current.includes(branchId) ? current.filter((id) => id !== branchId) : [...current, branchId]);
+    this.reloadFromFirstPage();
+  }
+
+  protected clearBranchFilter(): void {
+    this.branchFilter.set([]);
+    this.reloadFromFirstPage();
   }
 
   protected setFilter(status: number | null): void {
@@ -335,6 +364,23 @@ export class PurchaseOrdersComponent implements OnInit {
     });
   }
 
+  // A link or a bell row to one order: find it in any branch the person may use, move to its branch when it is another one, then
+  // open it in the list. An order that is missing or in a branch they cannot use looks the same.
+  private openFocused(id: string): void {
+    this.ordersApi.getOrder(id).subscribe({
+      next: (detail) => {
+        if (this.branchService.switchForRecord(detail.summary.branchId)) {
+          return;
+        }
+
+        this.searchControl.setValue(`PO-${detail.summary.poNumber}`);
+        this.expandedId.set(id);
+        this.expanded.set(detail);
+      },
+      error: () => this.alertService.error('We could not find that record in your branches.'),
+    });
+  }
+
   protected refresh(): void {
     this.isRefreshing.set(true);
     this.load();
@@ -350,6 +396,7 @@ export class PurchaseOrdersComponent implements OnInit {
     this.loadRequest = this.ordersApi
       .getOrdersPaged({
         status: this.statusFilter(),
+        branchIds: this.showBranchColumn() ? this.branchFilter() : null,
         search: this.searchControl.value?.trim() || null,
         sortBy: this.sortColumn(),
         sortDirection: this.sortColumn() ? this.sortDirection() : null,

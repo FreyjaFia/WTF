@@ -13,7 +13,9 @@ import {
   ListStateService,
   ModalStackService,
 } from '@core/services';
+import { BranchService } from '@core/services/branch.service';
 import type { FilterOption } from '@shared/components';
+import { stockedAtSummary } from '@shared/calculations';
 import {
   AvatarComponent,
   BadgeComponent,
@@ -39,6 +41,8 @@ interface ItemListState {
   searchTerm: string;
   selectedStatuses: StockStatus[];
   pageSize?: number;
+  stockedAtBranchIds?: string[];
+  notStockedHere?: boolean;
 }
 
 type ItemSortColumn = 'name' | 'stock' | 'status' | 'cost';
@@ -73,6 +77,7 @@ export class ItemListComponent implements OnInit {
   private readonly modalStack = inject(ModalStackService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly branchService = inject(BranchService);
   protected readonly routes = AppRoutes;
 
   protected readonly items = signal<ItemDto[]>([]);
@@ -89,6 +94,14 @@ export class ItemListComponent implements OnInit {
   protected readonly isAndroidPlatform = Capacitor.getPlatform() === 'android';
   protected readonly isFiltersOpen = signal(false);
   protected readonly selectedStatuses = signal<StockStatus[]>(['ok', 'warning', 'critical']);
+  protected readonly stockedAtBranchIds = signal<string[]>([]);
+  protected readonly notStockedHere = signal(false);
+  protected readonly isMultiBranch = computed(() => this.branchService.isMultiBranch());
+  protected readonly branchOptions = computed(() => this.branchService.branches().filter((branch) => branch.isActive));
+  protected readonly canShowNotStockedHere = computed(
+    () => this.isMultiBranch() && this.branchService.activeBranch() !== null && !this.branchService.isAllSelected(),
+  );
+  protected readonly showStockedAtChip = computed(() => this.isMultiBranch() && this.branchService.isAllSelected());
   protected readonly showDeleteModal = signal(false);
   protected readonly itemToDelete = signal<ItemDto | null>(null);
   protected readonly isDeleting = signal(false);
@@ -146,6 +159,8 @@ export class ItemListComponent implements OnInit {
         sortDirection: this.sortDirection(),
         page: this.page(),
         pageSize: this.pageSize(),
+        notStockedHere: this.canShowNotStockedHere() && this.notStockedHere(),
+        stockedAtBranchIds: this.isMultiBranch() ? this.stockedAtBranchIds() : null,
       })
       .subscribe({
         next: (result) => {
@@ -321,9 +336,47 @@ export class ItemListComponent implements OnInit {
   }
 
   /** How many filters are applied, shown on the Filters button. */
-  protected readonly activeFilterCount = computed(() =>
-    selectedFilterCount(this.selectedStatuses().length, this.statusOptions().length),
+  protected readonly activeFilterCount = computed(
+    () =>
+      selectedFilterCount(this.selectedStatuses().length, this.statusOptions().length) +
+      (this.isMultiBranch() && this.stockedAtBranchIds().length > 0 ? 1 : 0) +
+      (this.canShowNotStockedHere() && this.notStockedHere() ? 1 : 0),
   );
+
+  protected stockedAtChip(item: ItemDto): string {
+    const stocks = item.branchStocks ?? [];
+    const codes = stocks.filter((stock) => stock.isStocked !== false).map((stock) => stock.branchCode);
+    return stockedAtSummary(codes, stocks.length);
+  }
+
+  protected isNotEverywhere(item: ItemDto): boolean {
+    return (item.branchStocks ?? []).some((stock) => stock.isStocked === false);
+  }
+
+  protected isStockedAtFilterOn(branchId: string): boolean {
+    return this.stockedAtBranchIds().includes(branchId);
+  }
+
+  protected toggleStockedAtFilter(branchId: string): void {
+    const current = this.stockedAtBranchIds();
+    this.stockedAtBranchIds.set(
+      current.includes(branchId) ? current.filter((id) => id !== branchId) : [...current, branchId],
+    );
+    this.saveState();
+    this.reloadFromFirstPage();
+  }
+
+  protected clearStockedAtFilter(): void {
+    this.stockedAtBranchIds.set([]);
+    this.saveState();
+    this.reloadFromFirstPage();
+  }
+
+  protected toggleNotStockedHere(): void {
+    this.notStockedHere.update((value) => !value);
+    this.saveState();
+    this.reloadFromFirstPage();
+  }
 
   protected openFilters(): void {
     this.isFiltersOpen.set(true);
@@ -416,6 +469,8 @@ export class ItemListComponent implements OnInit {
       { emitEvent: false },
     );
     this.selectedStatuses.set(state.selectedStatuses);
+    this.stockedAtBranchIds.set(state.stockedAtBranchIds ?? []);
+    this.notStockedHere.set(state.notStockedHere ?? false);
     this.pageSize.set(isPageSizeOption(state.pageSize) ? (state.pageSize as number) : DEFAULT_PAGE_SIZE);
   }
 
@@ -424,6 +479,8 @@ export class ItemListComponent implements OnInit {
       searchTerm: this.filterForm.controls.searchTerm.value ?? '',
       selectedStatuses: this.selectedStatuses(),
       pageSize: this.pageSize(),
+      stockedAtBranchIds: this.stockedAtBranchIds(),
+      notStockedHere: this.notStockedHere(),
     });
   }
 

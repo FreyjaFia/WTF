@@ -147,6 +147,7 @@ describe('PurchaseOrdersComponent', () => {
       expect(lastQuery(api)).toEqual({
         status: null,
         search: null,
+        branchIds: null,
         sortBy: null,
         sortDirection: null,
         page: 1,

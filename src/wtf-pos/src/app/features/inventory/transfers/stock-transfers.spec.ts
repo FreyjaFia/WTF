@@ -61,6 +61,8 @@ describe('StockTransfersComponent', () => {
       activeId: signal(options.active ?? 'b1'),
       isAllSelected: () => (options.active ?? 'b1') === 'all',
       activeLabel: signal('Makati'),
+      isMultiBranch: () => true,
+      switchForRecord: vi.fn(),
     };
     TestBed.configureTestingModule({
       providers: [

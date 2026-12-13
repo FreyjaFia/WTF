@@ -97,6 +97,28 @@
 
   @if (!isLoading() && item()) {
     <div class="flex-1 overflow-y-auto pr-2">
+      @if (notStockedAt(); as branch) {
+        <div
+          class="mb-4 flex flex-col gap-3 rounded-lg bg-gray-100 px-4 py-3 text-sm text-gray-700 sm:flex-row sm:items-center sm:justify-between"
+          role="status"
+          data-testid="not-stocked-banner"
+        >
+          <p>
+            Not stocked at {{ branch.name }}. Its stock here is not counted and it sends no alerts.
+          </p>
+          @if (canWriteItems()) {
+            <button
+              type="button"
+              class="app-btn app-btn-primary app-btn-sm shrink-0"
+              [disabled]="isStockingHere()"
+              (click)="stockItHere()"
+              data-testid="stock-it-here"
+            >
+              {{ isStockingHere() ? 'Saving...' : 'Stock it here' }}
+            </button>
+          }
+        </div>
+      }
       <div class="card rounded-xl bg-surface shadow-lg">
         <div class="card-body p-0">
           <div class="grid grid-cols-1 lg:grid-cols-5">
@@ -124,7 +146,11 @@
                     @for (row of item()!.branchStocks!; track row.branchId) {
                       <li class="flex items-center justify-between gap-3 text-sm" data-testid="branch-stock-row">
                         <span class="min-w-0 truncate text-gray-700">{{ row.branchName }}</span>
-                        <span class="shrink-0 font-semibold text-gray-900" [class.text-red-600]="row.status === 'critical' || row.status === 'out'" [class.text-amber-600]="row.status === 'warning'">{{ row.quantity | number: '1.0-3' }}</span>
+                        @if (row.isStocked === false) {
+                          <span class="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600" data-testid="branch-not-stocked">Not stocked</span>
+                        } @else {
+                          <span class="shrink-0 font-semibold text-gray-900" [class.text-red-600]="row.status === 'critical' || row.status === 'out'" [class.text-amber-600]="row.status === 'warning'">{{ row.quantity | number: '1.0-3' }}</span>
+                        }
                       </li>
                     }
                   </ul>

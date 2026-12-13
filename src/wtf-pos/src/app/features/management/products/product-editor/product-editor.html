@@ -265,78 +265,21 @@
                     </p>
                   }
 
-                  <div class="space-y-2 text-sm" role="radiogroup" aria-label="Where the product is sold">
-                    @if (canSellEverywhere()) {
-                      <label class="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          class="radio radio-sm"
-                          name="sold-at-mode"
-                          [checked]="soldAtMode() === 'all'"
-                          [disabled]="soldAtLocked()"
-                          (change)="setSoldAtMode('all')"
-                          data-testid="sold-at-all"
-                        />
-                        Every branch
-                      </label>
-                    }
-                    <label class="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        class="radio radio-sm"
-                        name="sold-at-mode"
-                        [checked]="soldAtMode() === 'some'"
-                        [disabled]="soldAtLocked()"
-                        (change)="setSoldAtMode('some')"
-                        data-testid="sold-at-some"
-                      />
-                      Only the branches I pick
-                    </label>
-                  </div>
-
-                  @if (soldAtMode() === 'some') {
-                    <div class="divide-y divide-gray-100 rounded-xl bg-gray-50 px-4">
-                      @for (row of soldAtRows(); track row.branchId) {
-                        <label
-                          class="flex cursor-pointer items-center justify-between gap-3 py-3"
-                          [class.opacity-50]="row.locked"
-                          [attr.data-testid]="'sold-at-row-' + row.code"
-                        >
-                          <span class="min-w-0">
-                            <span class="block text-sm font-medium wrap-break-word text-gray-900">
-                              {{ row.name }}
-                            </span>
-                            <span class="font-mono text-[10px] text-gray-400">{{ row.code }}</span>
-                            @if (row.isMain) {
-                              <span class="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-gray-600 uppercase">
-                                Main
-                              </span>
-                            }
-                            @if (row.locked) {
-                              <span class="ml-2 text-[10px] text-gray-400">Not your branch</span>
-                            }
-                          </span>
-                          <input
-                            type="checkbox"
-                            class="checkbox checkbox-sm"
-                            [checked]="soldAtSelected().has(row.branchId)"
-                            [disabled]="row.locked || soldAtLocked()"
-                            (change)="toggleSoldAtBranch(row.branchId)"
-                            [attr.aria-label]="'Sold at ' + row.name"
-                            [attr.data-testid]="'sold-at-check-' + row.code"
-                          />
-                        </label>
-                      }
-                    </div>
-                  }
-
-                  @if (soldAtEmpty()) {
-                    <p class="text-error text-xs" data-testid="sold-at-empty">
-                      Pick at least one branch{{ canSellEverywhere() ? ', or sell it at every branch' : '' }}.
-                    </p>
-                  } @else {
-                    <p class="text-[11px] text-gray-500" data-testid="sold-at-summary">{{ soldAtSummary() }}</p>
-                  }
+                  <app-branch-picker
+                    [rows]="soldAtRows()"
+                    [mode]="soldAtMode()"
+                    [selected]="soldAtSelected()"
+                    [disabled]="soldAtLocked()"
+                    [canPickAll]="canSellEverywhere()"
+                    legend="Where the product is sold"
+                    checkLabel="Sold at"
+                    testIdPrefix="sold-at"
+                    [summary]="soldAtSummary()"
+                    [showEmpty]="soldAtEmpty()"
+                    [emptyMessage]="'Pick at least one branch' + (canSellEverywhere() ? ', or sell it at every branch' : '') + '.'"
+                    (modeChange)="setSoldAtMode($event)"
+                    (toggled)="toggleSoldAtBranch($event)"
+                  />
                 </div>
               </div>
             }

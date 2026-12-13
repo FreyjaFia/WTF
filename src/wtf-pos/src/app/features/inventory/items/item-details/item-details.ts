@@ -110,6 +110,16 @@ export class ItemDetailsComponent implements OnInit {
   protected readonly activeProductLinks = computed(() =>
     (this.item()?.productLinks ?? []).filter((link) => link.isActive),
   );
+  protected readonly notStockedAt = computed(() => {
+    const active = this.branchService.activeBranch();
+    if (!active || this.branchService.isAllSelected()) {
+      return null;
+    }
+
+    const row = this.item()?.branchStocks?.find((stock) => stock.branchId === active.id);
+    return row && row.isStocked === false ? active : null;
+  });
+  protected readonly isStockingHere = signal(false);
   private modalStackId: number | null = null;
 
   public ngOnInit(): void {
@@ -265,6 +275,37 @@ export class ItemDetailsComponent implements OnInit {
         this.alertService.error(
           err.message || this.alertService.getDeleteErrorMessage('item'),
         );
+      },
+    });
+  }
+
+  protected stockItHere(): void {
+    const active = this.notStockedAt();
+    const item = this.item();
+    if (!active || !item || this.isStockingHere()) {
+      return;
+    }
+
+    this.isStockingHere.set(true);
+    this.inventoryService.getItemBranchSettings(item.id).subscribe({
+      next: (rows) => {
+        const ids = new Set(rows.filter((row) => row.isStocked !== false).map((row) => row.branchId));
+        ids.add(active.id);
+        this.inventoryService.setItemStockedAt(item.id, [...ids]).subscribe({
+          next: () => {
+            this.isStockingHere.set(false);
+            this.alertService.success(`Now stocked at ${active.name}.`);
+            this.loadItem(item.id);
+          },
+          error: (err) => {
+            this.isStockingHere.set(false);
+            this.alertService.error(err.message);
+          },
+        });
+      },
+      error: (err) => {
+        this.isStockingHere.set(false);
+        this.alertService.error(err.message);
       },
     });
   }
