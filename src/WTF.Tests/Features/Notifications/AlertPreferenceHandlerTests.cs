@@ -33,11 +33,11 @@ public class AlertPreferenceHandlerTests
     public async Task AStockManager_SeesStock_AndAnOwner_SeesEverythingWithBillingAndHeldOrdersAlwaysOn()
     {
         (await Get(AppRoles.StockManager).Handle(new GetAlertGroupsQuery(), CancellationToken.None))
-            .Select(g => g.Key).ShouldBe([NotificationGroups.Stock]);
+            .Select(g => g.Key).ShouldBe([NotificationGroups.Stock, NotificationGroups.Transfers]);
 
         var owner = await Get(AppRoles.Owner).Handle(new GetAlertGroupsQuery(), CancellationToken.None);
         owner.Select(g => g.Key).ShouldBe(
-            [NotificationGroups.Orders, NotificationGroups.Chat, NotificationGroups.Kitchen, NotificationGroups.Stock, NotificationGroups.Subscription, NotificationGroups.HeldOrders, NotificationGroups.Security, NotificationGroups.Approvals]);
+            [NotificationGroups.Orders, NotificationGroups.Chat, NotificationGroups.Kitchen, NotificationGroups.Stock, NotificationGroups.Transfers, NotificationGroups.Subscription, NotificationGroups.HeldOrders, NotificationGroups.Security, NotificationGroups.Approvals]);
         owner.Where(g => !g.CanMute).Select(g => g.Key).ShouldBe([NotificationGroups.Subscription, NotificationGroups.HeldOrders, NotificationGroups.Security, NotificationGroups.Approvals]);
     }
 
@@ -45,7 +45,7 @@ public class AlertPreferenceHandlerTests
     public async Task AViewer_SeesOnlyTheStockGroup_AndAnItemManagerNone()
     {
         (await Get(AppRoles.AdminViewer).Handle(new GetAlertGroupsQuery(), CancellationToken.None))
-            .Select(g => g.Key).ShouldBe([NotificationGroups.Stock]);
+            .Select(g => g.Key).ShouldBe([NotificationGroups.Stock, NotificationGroups.Transfers]);
         (await Get(AppRoles.ItemManager).Handle(new GetAlertGroupsQuery(), CancellationToken.None)).ShouldBeEmpty();
     }
 

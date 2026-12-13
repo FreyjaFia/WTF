@@ -5,7 +5,9 @@ using WTF.Api.Common.Auth;
 using WTF.Api.Common.Extensions;
 using WTF.Api.Features.Audit.Enums;
 using WTF.Api.Features.Items;
+using WTF.Api.Features.Notifications;
 using WTF.Api.Services;
+using WTF.Calculations.Inventory;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 
@@ -17,6 +19,8 @@ public record CreateStockTransferCommand : IRequest<StockTransferDto>
 
     [StringLength(500)]
     public string? Notes { get; init; }
+
+    public bool StockAtDestination { get; init; }
 
     [Required]
     [MinLength(1)]
@@ -30,7 +34,8 @@ public class CreateStockTransferHandler(
     WTFDbContext db,
     IHttpContextAccessor httpContextAccessor,
     IAuditService auditService,
-    IStockAlertService stockAlerts) : IRequestHandler<CreateStockTransferCommand, StockTransferDto>
+    IStockAlertService stockAlerts,
+    INotificationService notifications) : IRequestHandler<CreateStockTransferCommand, StockTransferDto>
 {
     public async Task<StockTransferDto> Handle(CreateStockTransferCommand request, CancellationToken cancellationToken)
     {
@@ -84,6 +89,20 @@ public class CreateStockTransferHandler(
             }
         }
 
+        var notStockedAtFrom = await StockedAt.NotStockedItemIdsAsync(db, from.Id, itemIds, cancellationToken);
+        if (notStockedAtFrom.Count > 0)
+        {
+            throw new InvalidOperationException($"{items[notStockedAtFrom.First()].Name} is not stocked at {from.Name}, so it cannot be sent from there.");
+        }
+
+        // A branch that does not carry an item starts carrying it when stock is sent there, but only after the person said so.
+        var notStockedAtTo = await StockedAt.NotStockedItemIdsAsync(db, to.Id, itemIds, cancellationToken);
+        if (notStockedAtTo.Count > 0 && !request.StockAtDestination)
+        {
+            var names = string.Join(", ", notStockedAtTo.Select(id => items[id].Name).Order());
+            throw new InvalidOperationException($"{to.Name} does not stock {names} yet. Stock it there?");
+        }
+
         var userId = httpContextAccessor.HttpContext!.User.GetUserId();
         var now = DateTime.UtcNow;
 
@@ -101,6 +120,19 @@ public class CreateStockTransferHandler(
             CreatedBy = userId
         };
         db.StockTransfers.Add(transfer);
+
+        if (notStockedAtTo.Count > 0)
+        {
+            var rowsToTick = await db.ItemBranchStocks
+                .IgnoreQueryFilters([WTFDbContext.BranchFilterName])
+                .Where(s => s.BranchId == to.Id && notStockedAtTo.Contains(s.ItemId))
+                .ToListAsync(cancellationToken);
+            foreach (var row in rowsToTick)
+            {
+                row.IsStocked = true;
+                row.UpdatedAt = now;
+            }
+        }
 
         var tick = 0;
         foreach (var line in lines.OrderBy(l => items[l.ItemId].Name))
@@ -171,12 +203,41 @@ public class CreateStockTransferHandler(
                 From = from.Name,
                 To = to.Name,
                 notes,
+                StockedAtDestination = notStockedAtTo.Select(id => items[id].Name).Order().ToList(),
                 Lines = lines.Select(l => new { items[l.ItemId].Name, l.Quantity })
             },
             userId: userId,
             cancellationToken: cancellationToken);
 
+        await NotifyReceivingBranchAsync(transfer, from, to, lines, items, userId, cancellationToken);
+
         return (await new GetStockTransferHandler(db).Handle(new GetStockTransferQuery(transfer.Id), cancellationToken))!;
+    }
+
+    // The people of the receiving branch who can see stock hear that goods arrived (not the person who sent them).
+    private async Task NotifyReceivingBranchAsync(
+        StockTransfer transfer, Branch from, Branch to, List<StockTransferLineRequest> lines, Dictionary<Guid, Item> items, Guid senderId, CancellationToken cancellationToken)
+    {
+        var recipients = await new NotificationAudience(db)
+            .UserIdsAsync(new AudienceRequest("stock.read", to.Id, senderId), cancellationToken);
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        var alertLines = lines
+            .OrderBy(l => items[l.ItemId].Name)
+            .Select(l => new TransferAlertLine(items[l.ItemId].Name, l.Quantity, InventoryUnitLabels.Abbreviate(items[l.ItemId].UnitName)))
+            .ToList();
+        var message = new NotificationMessage(
+            NotificationKinds.StockTransferred,
+            NotificationSeverity.Info,
+            TransferAlertRules.ArrivedTitle(to.Name),
+            TransferAlertRules.ArrivedBody(from.Name, alertLines),
+            $"/inventory/transfers?focus={transfer.Id}",
+            transfer.Id,
+            BranchId: to.Id);
+        await notifications.NotifyAsync(recipients, message, cancellationToken);
     }
 
     private async Task<string> ShortMessageAsync(Item item, Branch from, decimal needed, CancellationToken cancellationToken)

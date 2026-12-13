@@ -1,7 +1,6 @@
 using MediatR;
 using System.Security.Claims;
 using WTF.Api.Common.Auth;
-using WTF.Api.Common.DTOs;
 using WTF.Api.Features.Inventory;
 using WTF.Api.Features.Inventory.Waste;
 using WTF.Api.Features.Items;
@@ -10,6 +9,8 @@ using WTF.Api.Features.Items.DTOs;
 namespace WTF.Api.Endpoints;
 
 public record SetItemAlertRecipientsRequest(List<Guid>? UserIds);
+
+public record SetItemStockedAtRequest(List<Guid>? BranchIds);
 
 public static class ItemEndpoints
 {
@@ -81,6 +82,19 @@ public static class ItemEndpoints
             async (Guid id, List<ItemBranchSettingInputDto> body, ISender sender, ClaimsPrincipal user) =>
             {
                 var result = await sender.Send(new SaveItemBranchSettingsCommand(id, body, !CostAccess.CanReadCosts(user)));
+                if (result is null)
+                {
+                    return Results.NotFound();
+                }
+
+                return Results.Ok(CostAccess.CanReadCosts(user) ? result : [.. result.Select(s => s with { CostPrice = null })]);
+            })
+            .RequireAuthorization(AppPolicies.ItemsWrite);
+
+        itemGroup.MapPut("/{id:guid}/stocked-at",
+            async (Guid id, SetItemStockedAtRequest body, ISender sender, ClaimsPrincipal user) =>
+            {
+                var result = await sender.Send(new SetItemStockedAtCommand(id, body.BranchIds ?? []));
                 if (result is null)
                 {
                     return Results.NotFound();

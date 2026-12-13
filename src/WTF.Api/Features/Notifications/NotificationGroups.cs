@@ -14,6 +14,7 @@ public static class NotificationGroups
     public const string HeldOrders = "held-orders";
     public const string Security = "security";
     public const string Approvals = "approvals";
+    public const string Transfers = "transfers";
 
     public static readonly IReadOnlyList<NotificationGroupInfo> All =
     [
@@ -21,6 +22,7 @@ public static class NotificationGroups
         new(Chat, "Customer chat", "Messages customers send on their orders.", ["chat.write"], true),
         new(Kitchen, "Kitchen", "New tickets for the kitchen board.", ["kitchen.update"], true),
         new(Stock, "Stock and waste", "Low stock, stock reminders and waste waiting for review.", ["stock.read", "stock.waste.review"], true),
+        new(Transfers, "Stock transfers", "Stock arrived at your branch from another branch.", ["stock.read"], true),
         new(Subscription, "Subscription", "When the subscription is about to end. Always on.", ["subscription.billing"], false),
         new(HeldOrders, "Offline orders to review", "Offline sales waiting for a decision. Always on.", ["orders.override"], false),
         new(Security, "Security", "When someone is locked out after wrong passwords. Always on.", ["users.write"], false),
@@ -37,6 +39,7 @@ public static class NotificationGroups
     {
         NotificationKinds.StockAlert or NotificationKinds.WasteReview => Stock,
         NotificationKinds.OrderCreated or NotificationKinds.OnlineOrder or NotificationKinds.OrderStatus or NotificationKinds.OrderReady => Orders,
+        NotificationKinds.StockTransferred => Transfers,
         NotificationKinds.OrderMessage => Chat,
         NotificationKinds.KitchenTicket or NotificationKinds.KitchenChange or NotificationKinds.KitchenStop => Kitchen,
         _ => null

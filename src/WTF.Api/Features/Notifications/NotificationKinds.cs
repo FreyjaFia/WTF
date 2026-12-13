@@ -17,6 +17,7 @@ public static class NotificationKinds
     public const string UserLocked = "UserLocked";
     public const string VoidRequested = "VoidRequested";
     public const string VoidDecided = "VoidDecided";
+    public const string StockTransferred = "StockTransferred";
 
     public static readonly string[] Orders =
     [

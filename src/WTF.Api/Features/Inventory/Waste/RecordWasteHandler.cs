@@ -254,7 +254,8 @@ public class RecordWasteHandler(
             $"Waste to review: {item.Name}",
             $"{quantityText} recorded as {waste.ReasonName}, above the {limitText} limit.",
             "/inventory/waste?status=PendingReview",
-            waste.Id);
+            waste.Id,
+            BranchId: waste.BranchId);
 
         await notifications.NotifyAsync(recipients, message, cancellationToken);
     }

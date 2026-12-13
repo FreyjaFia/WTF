@@ -37,7 +37,8 @@ public record ItemBranchStockDto(
     decimal? WarningQuantity = null,
     decimal? CriticalQuantity = null,
     decimal? ParLevel = null,
-    decimal? CostPrice = null);
+    decimal? CostPrice = null,
+    bool IsStocked = true);
 
 public record ItemBranchSettingInputDto(Guid BranchId, decimal? WarningQuantity, decimal? CriticalQuantity, decimal? ParLevel, decimal? CostPrice);
 

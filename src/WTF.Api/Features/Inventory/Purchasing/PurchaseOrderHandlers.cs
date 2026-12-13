@@ -82,7 +82,8 @@ public class GetPurchaseOrdersHandler(WTFDbContext db) : IRequestHandler<GetPurc
             .Include(o => o.PurchaseOrderLines)
             .ToListAsync(cancellationToken);
 
-        return [.. orders.Select(o => PurchaseOrderMapping.ToSummary(o, o.PurchaseOrderLines.ToList()))];
+        var branches = await PurchaseOrderMapping.BranchesAsync(db, cancellationToken);
+        return [.. orders.Select(o => PurchaseOrderMapping.ToSummary(o, o.PurchaseOrderLines.ToList(), branches))];
     }
 }
 

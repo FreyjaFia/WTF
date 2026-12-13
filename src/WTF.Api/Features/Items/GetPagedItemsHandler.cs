@@ -13,7 +13,10 @@ public sealed record GetPagedItemsQuery(
     string? SortBy = null,
     string? SortDirection = null,
     int Page = 1,
-    int PageSize = 25) : IRequest<PagedResultDto<ItemDto>>;
+    int PageSize = 25,
+    bool NotStockedHere = false,
+    string? StockedAtBranchIds = null,
+    bool NotEverywhere = false) : IRequest<PagedResultDto<ItemDto>>;
 
 public sealed class GetPagedItemsHandler(WTFDbContext db)
     : IRequestHandler<GetPagedItemsQuery, PagedResultDto<ItemDto>>
@@ -26,6 +29,7 @@ public sealed class GetPagedItemsHandler(WTFDbContext db)
     {
         var paging = PagingRequest.From(request.Page, request.PageSize, 25);
         var searched = ApplySearch(db.Items.AsNoTracking(), request.SearchTerm);
+        searched = ApplyStockedAt(searched, request);
 
         // Counts for the stock chips follow the search but not the chips themselves.
         var criticalCount = await searched.CountAsync(IsCritical, cancellationToken);
@@ -62,11 +66,11 @@ public sealed class GetPagedItemsHandler(WTFDbContext db)
     }
 
     private static readonly System.Linq.Expressions.Expression<Func<Item, bool>> IsCritical =
-        i => i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity));
+        i => i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity));
 
     private static readonly System.Linq.Expressions.Expression<Func<Item, bool>> IsWarning =
-        i => !(i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)))
-            && i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.WarningQuantity ?? i.WarningQuantity) != null && s.CurrentQuantity <= (s.WarningQuantity ?? i.WarningQuantity));
+        i => !(i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)))
+            && i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.WarningQuantity ?? i.WarningQuantity) != null && s.CurrentQuantity <= (s.WarningQuantity ?? i.WarningQuantity));
 
     private static IQueryable<Item> ApplySearch(IQueryable<Item> query, string? searchTerm)
     {
@@ -103,14 +107,42 @@ public sealed class GetPagedItemsHandler(WTFDbContext db)
         var critical = chosen.Contains(Critical);
 
         return query.Where(i =>
-            (critical && i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)))
+            (critical && i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)))
             || (warning
-                && !(i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)))
-                && i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.WarningQuantity ?? i.WarningQuantity) != null && s.CurrentQuantity <= (s.WarningQuantity ?? i.WarningQuantity)))
+                && !(i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)))
+                && i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.WarningQuantity ?? i.WarningQuantity) != null && s.CurrentQuantity <= (s.WarningQuantity ?? i.WarningQuantity)))
             || (ok
-                && !(i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)))
-                && !(i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.WarningQuantity ?? i.WarningQuantity) != null && s.CurrentQuantity <= (s.WarningQuantity ?? i.WarningQuantity)))));
+                && !(i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)))
+                && !(i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.WarningQuantity ?? i.WarningQuantity) != null && s.CurrentQuantity <= (s.WarningQuantity ?? i.WarningQuantity)))));
     }
+
+    // Working in one branch, an item that branch does not carry is hidden unless asked for. The branch facets keep the items one of the
+    // chosen branches carries.
+    private IQueryable<Item> ApplyStockedAt(IQueryable<Item> query, GetPagedItemsQuery request)
+    {
+        if (db.ActiveBranchId is { } active && !request.NotStockedHere)
+        {
+            query = query.Where(i => !i.ItemBranchStocks.Any(s => s.BranchId == active && !s.IsStocked));
+        }
+
+        var chosen = ParseIds(request.StockedAtBranchIds);
+        if (chosen.Count > 0)
+        {
+            query = query.Where(i => i.ItemBranchStocks.Any(s => s.IsStocked && chosen.Contains(s.BranchId)));
+        }
+
+        if (request.NotEverywhere)
+        {
+            query = query.Where(i => i.ItemBranchStocks.Any(s => !s.IsStocked && s.Branch.IsActive));
+        }
+
+        return query;
+    }
+
+    private static List<Guid> ParseIds(string? csv) =>
+        string.IsNullOrWhiteSpace(csv)
+            ? []
+            : [.. csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(v => Guid.TryParse(v, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct()];
 
     private static IQueryable<Item> ApplySort(IQueryable<Item> query, GetPagedItemsQuery request)
     {
@@ -132,7 +164,7 @@ public sealed class GetPagedItemsHandler(WTFDbContext db)
 
     // Critical first, then warning, then ok, as the status column has always sorted.
     private static readonly System.Linq.Expressions.Expression<Func<Item, int>> StatusRank =
-        i => i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)) ? 0
-            : i.ItemBranchStocks.Any(s => s.Branch.IsActive && (s.WarningQuantity ?? i.WarningQuantity) != null && s.CurrentQuantity <= (s.WarningQuantity ?? i.WarningQuantity)) ? 1
+        i => i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.CriticalQuantity ?? i.CriticalQuantity) != null && s.CurrentQuantity <= (s.CriticalQuantity ?? i.CriticalQuantity)) ? 0
+            : i.ItemBranchStocks.Any(s => s.IsStocked && s.Branch.IsActive && (s.WarningQuantity ?? i.WarningQuantity) != null && s.CurrentQuantity <= (s.WarningQuantity ?? i.WarningQuantity)) ? 1
             : 2;
 }

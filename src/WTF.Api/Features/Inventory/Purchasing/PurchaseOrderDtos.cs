@@ -23,7 +23,10 @@ public record PurchaseOrderSummaryDto(
     string CreatedByName,
     DateTime? SentAt,
     int LineCount,
-    decimal? Total);
+    decimal? Total,
+    Guid BranchId = default,
+    string? BranchCode = null,
+    string? BranchName = null);
 
 public record PurchaseOrderLineDto(
     Guid ItemId,

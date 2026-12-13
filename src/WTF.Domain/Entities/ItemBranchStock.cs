@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace WTF.Domain.Entities;
+﻿namespace WTF.Domain.Entities;
 
 public partial class ItemBranchStock
 {
@@ -26,6 +23,8 @@ public partial class ItemBranchStock
     public decimal? ParLevel { get; set; }
 
     public decimal? CostPrice { get; set; }
+
+    public bool IsStocked { get; set; }
 
     public virtual Branch Branch { get; set; } = null!;
 

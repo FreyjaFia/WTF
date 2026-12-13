@@ -77,7 +77,7 @@ public class BranchStockDatabaseTests
         shop.Database.CreateContext(new FixedTenant(Tenant), new FixedBranch([shop.Makati, shop.Cebu], active, false));
 
     private static CreateStockTransferHandler Transfer(WTFDbContext db, Guid userId) =>
-        new(db, TestRequest.As(userId, AppRoles.Admin, "UTC"), TestFakes.Audit(), TestFakes.Alerts(db));
+        new(db, TestRequest.As(userId, AppRoles.Admin, "UTC"), TestFakes.Audit(), TestFakes.Alerts(db), TestFakes.Notifications(db));
 
     private static CreateStockTransferCommand Send(Guid toBranch, Guid itemId, decimal quantity) => new()
     {
@@ -435,11 +435,14 @@ public class BranchStockDatabaseTests
         await RunScriptAsync(shop.Database, "20261231_allow_transfer_movements.sql");
         await RunScriptAsync(shop.Database, "20270102_add_item_branch_levels_and_cost.sql");
         await RunScriptAsync(shop.Database, "20270102_add_item_branch_levels_and_cost.sql");
+        await RunScriptAsync(shop.Database, "20270109_add_item_branch_stocked.sql");
+        await RunScriptAsync(shop.Database, "20270109_add_item_branch_stocked.sql");
 
         (await QuantityAsync(shop, shop.Makati)).ShouldBe(750.5m);
         (await QuantityAsync(shop, shop.Cebu)).ShouldBe(0m);
         await using var check = shop.Database.CreateContext();
         (await check.ItemBranchStocks.CountAsync()).ShouldBe(2);
+        (await check.ItemBranchStocks.AllAsync(s => s.IsStocked)).ShouldBeTrue();
         (await check.ItemBranchStocks.SingleAsync(s => s.BranchId == shop.Makati)).LastAlertStatus.ShouldBe((byte)1);
         (await check.Database.SqlQueryRaw<decimal>("SELECT CurrentQuantity AS [Value] FROM dbo.Items").SingleAsync()).ShouldBe(750.5m);
 

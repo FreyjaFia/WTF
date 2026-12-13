@@ -63,20 +63,29 @@ public class GetNotificationsHandler(WTFDbContext db, IHttpContextAccessor httpC
                 n.SubjectId,
                 n.CreatedAt,
                 IsRead = n.ReadAt != null,
-                n.ReminderCount
+                n.ReminderCount,
+                n.BranchId
             })
             .ToListAsync(cancellationToken);
 
-        var branchByOrder = await BranchesOfOrdersAsync(rows.Where(n => NotificationKinds.OrderSubjects.Contains(n.Kind) && n.SubjectId != null).Select(n => n.SubjectId!.Value).Distinct().ToList(), cancellationToken);
+        var branchByOrder = await BranchesOfOrdersAsync(rows.Where(n => n.BranchId == null && NotificationKinds.OrderSubjects.Contains(n.Kind) && n.SubjectId != null).Select(n => n.SubjectId!.Value).Distinct().ToList(), cancellationToken);
 
         var counts = await NotificationCounts.ForAsync(db, userId, cancellationToken);
         return new NotificationListDto(
             rows.Select(n => new NotificationDto(
                 n.Id, n.Kind, SeverityName(n.Severity), n.Title, n.Body, n.Path, n.SubjectId, n.CreatedAt, n.IsRead, n.ReminderCount,
-                n.SubjectId is { } subject && branchByOrder.TryGetValue(subject, out var branchId) ? branchId : null)).ToList(),
+                BranchFor(n.BranchId, n.SubjectId, branchByOrder))).ToList(),
             total,
             counts.UnreadCount,
             counts.UnreadByKind);
+    }
+
+    // The branch of a row is its own column; older order rows fall back to the order. A branch the person may not use is never returned, so a
+    // row cannot be used to learn that a branch exists.
+    private Guid? BranchFor(Guid? branchId, Guid? subjectId, Dictionary<Guid, Guid> branchByOrder)
+    {
+        var candidate = branchId ?? (subjectId is { } subject && branchByOrder.TryGetValue(subject, out var orderBranch) ? orderBranch : (Guid?)null);
+        return candidate is { } id && (!db.BranchFilterEnabled || db.AllowedBranchIds.Contains(id)) ? id : null;
     }
 
     // A row about an order says which branch the order is in, so the app can switch there before opening it. Only branches the person may use are named.

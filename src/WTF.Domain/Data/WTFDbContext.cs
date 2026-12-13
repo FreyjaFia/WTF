@@ -676,12 +676,15 @@ public partial class WTFDbContext : DbContext
 
             entity.HasIndex(e => e.BranchId, "IX_ItemBranchStock_BranchId");
 
+            entity.HasIndex(e => new { e.TenantId, e.BranchId, e.IsStocked }, "IX_ItemBranchStocks_Tenant_Branch_Stocked");
+
             entity.HasIndex(e => new { e.ItemId, e.BranchId }, "UQ_ItemBranchStock_ItemBranch").IsUnique();
 
             entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_ItemBranchStock_Id");
             entity.Property(e => e.CostPrice).HasColumnType("decimal(18, 6)");
             entity.Property(e => e.CriticalQuantity).HasColumnType("decimal(18, 3)");
             entity.Property(e => e.CurrentQuantity).HasColumnType("decimal(18, 3)");
+            entity.Property(e => e.IsStocked).HasDefaultValue(true, "DF_ItemBranchStock_IsStocked");
             entity.Property(e => e.ParLevel).HasColumnType("decimal(18, 3)");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ItemBranchStock_UpdatedAt");
             entity.Property(e => e.WarningQuantity).HasColumnType("decimal(18, 3)");
@@ -929,6 +932,11 @@ public partial class WTFDbContext : DbContext
             entity.Property(e => e.Path).HasMaxLength(200);
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_Notifications_TenantId");
             entity.Property(e => e.Title).HasMaxLength(150);
+
+            entity.HasOne(d => d.Branch).WithMany(p => p.Notifications)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Notifications_Branches");
 
             entity.HasOne(d => d.Tenant).WithMany(p => p.Notifications)
                 .HasForeignKey(d => d.TenantId)
@@ -1665,6 +1673,8 @@ public partial class WTFDbContext : DbContext
             entity.HasIndex(e => e.BranchId, "IX_PurchaseOrders_BranchId");
 
             entity.HasIndex(e => new { e.Status, e.CreatedAt }, "IX_PurchaseOrders_Status_CreatedAt").IsDescending(false, true);
+
+            entity.HasIndex(e => new { e.TenantId, e.BranchId, e.Status, e.CreatedAt }, "IX_PurchaseOrders_Tenant_Branch_Status_Created").IsDescending(false, false, false, true);
 
             entity.HasIndex(e => e.SupplierId, "IX_PurchaseOrders_SupplierId");
 

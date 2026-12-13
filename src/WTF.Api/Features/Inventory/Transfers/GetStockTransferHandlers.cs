@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using WTF.Api.Common.DTOs;
+using WTF.Api.Common.Tenancy;
 using WTF.Domain.Data;
 using WTF.Domain.Entities;
 
@@ -13,13 +14,15 @@ public sealed record GetPagedStockTransfersQuery(
     string? SortBy = null,
     string? SortDirection = null,
     int Page = 1,
-    int PageSize = 25) : IRequest<PagedResultDto<StockTransferSummaryDto>>;
+    int PageSize = 25,
+    string? FromBranchIds = null,
+    string? ToBranchIds = null) : IRequest<PagedResultDto<StockTransferSummaryDto>>;
 
 public class GetStockTransferHandler(WTFDbContext db) : IRequestHandler<GetStockTransferQuery, StockTransferDto?>
 {
     public async Task<StockTransferDto?> Handle(GetStockTransferQuery request, CancellationToken cancellationToken)
     {
-        var summary = (await StockTransferQueries.SummariesAsync(db, db.StockTransfers.AsNoTracking().Where(t => t.Id == request.Id), cancellationToken))
+        var summary = (await StockTransferQueries.SummariesAsync(db, AllowedBranchLookup.Transfers(db).AsNoTracking().Where(t => t.Id == request.Id), cancellationToken))
             .FirstOrDefault();
         if (summary is null)
         {
@@ -28,6 +31,7 @@ public class GetStockTransferHandler(WTFDbContext db) : IRequestHandler<GetStock
 
         var lines = await db.StockTransferLines
             .AsNoTracking()
+            .IgnoreQueryFilters([WTFDbContext.BranchFilterName])
             .Where(l => l.TransferId == request.Id)
             .OrderBy(l => l.Item.Name)
             .Select(l => new StockTransferLineDto(l.ItemId, l.Item.Name, l.Item.UnitName, l.Quantity, l.UnitCost))
@@ -57,6 +61,18 @@ public sealed class GetPagedStockTransfersHandler(WTFDbContext db)
             };
         }
 
+        var fromIds = StockTransferQueries.ParseIds(request.FromBranchIds);
+        if (fromIds.Count > 0)
+        {
+            query = query.Where(t => fromIds.Contains(t.FromBranchId));
+        }
+
+        var toIds = StockTransferQueries.ParseIds(request.ToBranchIds);
+        if (toIds.Count > 0)
+        {
+            query = query.Where(t => toIds.Contains(t.ToBranchId));
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
         if (totalCount == 0)
         {
@@ -84,6 +100,11 @@ public sealed class GetPagedStockTransfersHandler(WTFDbContext db)
 
 internal static class StockTransferQueries
 {
+    public static List<Guid> ParseIds(string? csv) =>
+        string.IsNullOrWhiteSpace(csv)
+            ? []
+            : [.. csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(v => Guid.TryParse(v, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct()];
+
     // The branch names come from the shop's own branches, not the person's, so a limited person still sees where goods went.
     public static async Task<List<StockTransferSummaryDto>> SummariesAsync(
         WTFDbContext db, IQueryable<StockTransfer> transfers, CancellationToken cancellationToken)

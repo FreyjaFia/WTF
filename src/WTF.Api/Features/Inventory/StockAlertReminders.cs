@@ -71,7 +71,7 @@ public sealed class StockReminderService(
 
         var rows = await db.ItemBranchStocks
             .AsNoTracking()
-            .Where(s => s.LastAlertStatus > 0 && s.Item.IsActive && s.Branch.IsActive)
+            .Where(s => s.IsStocked && s.LastAlertStatus > 0 && s.Item.IsActive && s.Branch.IsActive)
             .Select(s => new { s.Item, s.BranchId, s.CurrentQuantity, Stock = s })
             .ToListAsync(cancellationToken);
 
@@ -161,6 +161,7 @@ public sealed class StockReminderService(
                     Path = message.Path,
                     SubjectId = subjectId,
                     Data = message.Data,
+                    BranchId = branchId,
                     CreatedAt = now,
                     LastRemindedAt = now
                 });
@@ -204,6 +205,7 @@ public sealed class StockReminderService(
             row.Title = message.Title;
             row.Body = message.Body;
             row.Data = message.Data;
+            row.BranchId ??= message.BranchId;
             row.CreatedAt = now;
             row.ReadAt = null;
             row.ReminderCount++;
@@ -214,7 +216,7 @@ public sealed class StockReminderService(
 
         var rows = await db.Database.ExecuteSqlInterpolatedAsync(
             $@"UPDATE dbo.Notifications
-               SET Severity = {message.Severity}, Title = {message.Title}, Body = {message.Body}, Data = {message.Data},
+               SET Severity = {message.Severity}, Title = {message.Title}, Body = {message.Body}, Data = {message.Data}, BranchId = COALESCE(BranchId, {message.BranchId}),
                    CreatedAt = {now}, ReadAt = NULL, ReminderCount = ReminderCount + 1, LastRemindedAt = {now}
                WHERE Id = {row.Id} AND CreatedAt < {dayStartUtc}
                  AND ({db.TenantFilterEnabled} = 0 OR TenantId = {db.StampTenantId})",
