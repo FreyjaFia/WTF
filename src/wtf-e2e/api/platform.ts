@@ -19,6 +19,19 @@ export interface CreatedShop {
   readonly tenant: PlatformTenant;
   readonly ownerUsername: string;
   readonly temporaryPassword: string;
+  readonly inviteToken?: string | null;
+  readonly inviteExpiresAt?: string | null;
+}
+
+export interface PlatformOnboardingRow {
+  readonly tenantId: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly percent: number;
+  readonly stuck: boolean;
+  readonly inviteState: 'none' | 'open' | 'accepted' | 'expired' | 'revoked';
+  readonly ownerUsername: string | null;
+  readonly firstOrder: boolean;
 }
 
 export interface PlatformUser {
@@ -73,6 +86,7 @@ export interface ShopInput {
   readonly ownerUsername?: string;
   readonly isTrial?: boolean;
   readonly planCode?: string;
+  readonly sendInvite?: boolean;
 }
 
 export interface Impersonation {
@@ -86,7 +100,7 @@ function asUtc(value: string): Date {
   return new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : `${value}Z`);
 }
 
-type Verb = 'GET' | 'POST' | 'PUT';
+type Verb = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 // A valid shop address (3 to 50 lowercase letters, numbers and dashes) that is never one of the reserved words.
 export function uniqueSlug(prefix: string = 'e2e-shop'): string {
@@ -142,6 +156,7 @@ export class PlatformApi {
       ownerUsername: input.ownerUsername ?? `owner-${slug}`.slice(0, 50),
       isTrial: input.isTrial ?? false,
       planCode: input.planCode ?? 'business',
+      sendInvite: input.sendInvite ?? false,
     });
   }
 
@@ -160,6 +175,19 @@ export class PlatformApi {
       expect(response.ok(), `POST platform/tenants -> ${response.status()} ${text.slice(0, 400)}`).toBeTruthy();
       return JSON.parse(text) as CreatedShop;
     }
+  }
+
+  public async createInvite(id: string): Promise<{ token: string; expiresAt: string; username: string }> {
+    return this.json('POST', `tenants/${id}/invites`);
+  }
+
+  public async revokeInvite(id: string): Promise<void> {
+    const response = await this.call('DELETE', `tenants/${id}/invites`);
+    expect(response.status(), 'revoke invite').toBe(204);
+  }
+
+  public async onboarding(): Promise<readonly PlatformOnboardingRow[]> {
+    return this.json<readonly PlatformOnboardingRow[]>('GET', 'onboarding');
   }
 
   public async tenants(): Promise<readonly PlatformTenant[]> {

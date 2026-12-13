@@ -39,6 +39,7 @@ update its file and the status in the table below.
 | Image Storage CORS | Completed | [image-storage-cors](roadmap/image-storage-cors.md) |
 | Stale Image Cleanup | Completed | [stale-image-cleanup](roadmap/stale-image-cleanup.md) |
 | Chat Images and Message Expiry | Completed | [chat-images-and-expiry](roadmap/chat-images-and-expiry.md) |
+| Pilot and shop onboarding (Release B) | Built on branch release-b-onboarding 13 Dec 2026 (invite link, starter menu, first-run wizard, platform onboarding view); not deployed, O5 later | [onboarding](roadmap/onboarding.md) |
 
 Keywords to find the right file: stock, waste, costing, recipes, counts, variance, profit, expenses, notifications, bell,
 roles, permissions -> role-based-access; not-in-plan redirect, discard dialog, server logs -> graceful-plan-gating; branches -> inventory or multiple-branches-and-tenants; promotions, coupons, bundles -> promotions; offline sync, review
