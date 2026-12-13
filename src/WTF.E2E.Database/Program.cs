@@ -118,7 +118,7 @@ static async Task SeedDefaultShopAsync(WTFDbContext db)
     // active here so the gating specs can assign it, and holds every feature so the suite can reach every screen. The gating
     // specs open their own Starter and Pro shops.
     var now = DateTime.UtcNow;
-    string[] proFeatures = [PlanFeatures.Inventory, PlanFeatures.Promotions, PlanFeatures.OrderLinks, PlanFeatures.Chat, PlanFeatures.Workbook, PlanFeatures.Expenses, PlanFeatures.CustomRoles];
+    string[] proFeatures = [PlanFeatures.Inventory, PlanFeatures.Promotions, PlanFeatures.OrderLinks, PlanFeatures.Chat, PlanFeatures.Workbook, PlanFeatures.Expenses, PlanFeatures.CustomRoles, PlanFeatures.Branding];
     var pro = new Plan { Code = "pro", Name = "Pro", MonthlyPrice = 2500, Features = PlanFeatures.Serialize(proFeatures), SortOrder = 2, IsActive = true };
     var business = new Plan { Code = "business", Name = "Business", MonthlyPrice = 3500, Features = PlanFeatures.Serialize(PlanFeatures.Gateable), SortOrder = 3, IsActive = true };
     db.Plans.Add(new Plan { Code = "starter", Name = "Starter", MonthlyPrice = 1500, Features = string.Empty, SortOrder = 1, IsActive = true });
