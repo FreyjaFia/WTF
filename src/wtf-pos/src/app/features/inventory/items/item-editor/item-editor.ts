@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal, untracked, ViewChild } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertService, AuthService, InventoryService, ModalStackService } from '@core/services';
@@ -88,6 +88,15 @@ export class ItemEditorComponent implements OnInit {
   protected readonly stockedSelected = signal<ReadonlySet<string>>(new Set());
   protected readonly stockedHolding = signal<Record<string, number>>({});
   private readonly stockedOriginal = signal<ReadonlySet<string>>(new Set());
+  private readonly stockedItemId = signal<string | null>(null);
+  private stockedLoadedFor: string | null = null;
+  // The shop's branches can arrive after the item does, so the rows load as soon as both are known.
+  private readonly loadStockedWhenBranchesKnown = effect(() => {
+    const itemId = this.stockedItemId();
+    if (itemId && this.branchService.isMultiBranch()) {
+      untracked(() => this.fetchStockedAt(itemId));
+    }
+  });
   protected readonly showStockedAt = computed(
     () => this.isEditMode() && this.branchService.isMultiBranch() && this.stockedRows().length > 1,
   );
@@ -397,10 +406,15 @@ export class ItemEditorComponent implements OnInit {
   }
 
   private loadStockedAt(itemId: string): void {
-    if (!this.branchService.isMultiBranch()) {
+    this.stockedItemId.set(itemId);
+  }
+
+  private fetchStockedAt(itemId: string): void {
+    if (this.stockedLoadedFor === itemId) {
       return;
     }
 
+    this.stockedLoadedFor = itemId;
     this.inventoryService.getItemBranchSettings(itemId).subscribe({
       next: (stocks) => {
         const rows = stocks.map((stock) => ({
