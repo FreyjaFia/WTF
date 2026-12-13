@@ -36,6 +36,8 @@ internal sealed class SqlTestDatabase : IAsyncDisposable
 
     public string Name { get; }
 
+    public string ConnectionString => _connectionString;
+
     public static async Task<SqlTestDatabase> CreateAsync(bool seedLookups = true)
     {
         await DropStaleDatabasesOnceAsync();
