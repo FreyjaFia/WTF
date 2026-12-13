@@ -26,7 +26,8 @@ internal static class ProductMapping
             addOnCount,
             overridePrice,
             product.IsSeniorPwdEligible,
-            soldAtBranchIds is { Count: > 0 } ? soldAtBranchIds : null
+            soldAtBranchIds is { Count: > 0 } ? soldAtBranchIds : null,
+            product.TemplateKey is not null && !product.IsActive
         );
     }
 

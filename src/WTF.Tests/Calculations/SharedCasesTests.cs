@@ -1,11 +1,13 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
+using System.Text;
 using WTF.Api.Features.Subscriptions;
 using WTF.Calculations.Inventory;
 using WTF.Calculations.Kitchen;
+using WTF.Calculations.Onboarding;
 using WTF.Calculations.Orders;
 using WTF.Calculations.Sales;
+using WTF.Calculations.Security;
 using WTF.Calculations.Subscriptions;
 using WTF.Domain.Entities;
 
@@ -44,6 +46,17 @@ public class SharedCasesTests
     private sealed record KitchenPartCase(double? Average, int Count);
 
     private sealed record KitchenCombineCase(string Name, List<KitchenPartCase> Parts, double? Expected);
+
+    private sealed record OnboardingFactsCase(
+        bool ShopDetailsFilled, int ActiveProductCount, int StaffCount, int CompletedOrderCount, bool HasLogo, bool PlanAllowsBranches,
+        int BranchCount, List<string> SkippedSteps);
+
+    private sealed record OnboardingProgressCase(
+        string Name, OnboardingFactsCase Facts, int ExpectedPercent, bool ExpectedComplete, Dictionary<string, string> ExpectedStates);
+
+    private sealed record PasswordRulesCase(string Name, string Password, string Username, string ShopName, List<string> Expected);
+
+    private sealed record OnboardingStuckCase(string Name, DateTime CreatedAt, DateTime? FirstOrderAt, DateTime Now, bool Expected);
 
     private sealed record KitchenOverTargetCase(string Name, int Over, int Known, decimal Expected);
 
@@ -128,7 +141,10 @@ public class SharedCasesTests
         List<PlanFeatureCase> PlanFeatures,
         List<PlansContainingCase> PlansContaining,
         List<KitchenCombineCase> KitchenCombine,
-        List<KitchenOverTargetCase> KitchenOverTarget);
+        List<KitchenOverTargetCase> KitchenOverTarget,
+        List<OnboardingProgressCase> OnboardingProgress,
+        List<PasswordRulesCase> PasswordRules,
+        List<OnboardingStuckCase> OnboardingStuck);
 
     private sealed record RecipePreviewSizeAmountCase(string SizeProductId, decimal Quantity);
 
@@ -247,6 +263,12 @@ public class SharedCasesTests
     public static IEnumerable<object[]> ScheduleCaseNames() => Loaded.Value.ScheduleOpen.Select(c => new object[] { c.Name });
 
     public static IEnumerable<object[]> KitchenCombineCaseNames() => Loaded.Value.KitchenCombine.Select(c => new object[] { c.Name });
+
+    public static IEnumerable<object[]> OnboardingProgressCaseNames() => Loaded.Value.OnboardingProgress.Select(c => new object[] { c.Name });
+
+    public static IEnumerable<object[]> PasswordRulesCaseNames() => Loaded.Value.PasswordRules.Select(c => new object[] { c.Name });
+
+    public static IEnumerable<object[]> OnboardingStuckCaseNames() => Loaded.Value.OnboardingStuck.Select(c => new object[] { c.Name });
 
     public static IEnumerable<object[]> KitchenOverTargetCaseNames() => Loaded.Value.KitchenOverTarget.Select(c => new object[] { c.Name });
 
@@ -871,5 +893,38 @@ public class SharedCasesTests
         var c = Loaded.Value.SeniorPwdEligibility.Single(x => x.Name == name);
 
         SeniorPwdRules.IsEligibleLine(c.ProductEligible, c.HasPromotion, c.IsBundle).ShouldBe(c.Expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(OnboardingProgressCaseNames))]
+    public void OnboardingProgress_MatchesTheSharedCase(string name)
+    {
+        var c = Loaded.Value.OnboardingProgress.Single(x => x.Name == name);
+        var f = c.Facts;
+
+        var progress = OnboardingRules.Evaluate(new OnboardingFacts(
+            f.ShopDetailsFilled, f.ActiveProductCount, f.StaffCount, f.CompletedOrderCount, f.HasLogo, f.PlanAllowsBranches, f.BranchCount, f.SkippedSteps));
+
+        progress.Percent.ShouldBe(c.ExpectedPercent);
+        progress.IsComplete.ShouldBe(c.ExpectedComplete);
+        progress.Steps.ToDictionary(s => s.Key, s => s.State.ToString().ToLowerInvariant()).ShouldBe(c.ExpectedStates);
+    }
+
+    [Theory]
+    [MemberData(nameof(PasswordRulesCaseNames))]
+    public void PasswordRules_MatchesTheSharedCase(string name)
+    {
+        var c = Loaded.Value.PasswordRules.Single(x => x.Name == name);
+
+        PasswordRules.Check(c.Password, c.Username, c.ShopName).Problems.ShouldBe(c.Expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(OnboardingStuckCaseNames))]
+    public void OnboardingStuck_MatchesTheSharedCase(string name)
+    {
+        var c = Loaded.Value.OnboardingStuck.Single(x => x.Name == name);
+
+        OnboardingRules.IsStuck(c.CreatedAt, c.FirstOrderAt, c.Now).ShouldBe(c.Expected);
     }
 }

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using WTF.Api.Common.Auth;
 using WTF.Api.Features.Branding;
+using WTF.Api.Features.Onboarding;
 using WTF.Api.Features.Platform;
 using WTF.Api.Features.Subscriptions;
 
@@ -108,6 +109,23 @@ public static class PlatformEndpoints
 
         group.MapPut("/tenants/{id:guid}/brand", async (Guid id, [FromBody] BrandDto brand, ISender sender) =>
             Results.Ok(await sender.Send(new SetTenantBrandCommand(id, brand))));
+
+        group.MapPost("/tenants/{id:guid}/invites", async (Guid id, ISender sender) =>
+            Results.Ok(await sender.Send(new CreateInviteCommand(id))));
+
+        group.MapDelete("/tenants/{id:guid}/invites", async (Guid id, ISender sender) =>
+        {
+            await sender.Send(new RevokeInviteCommand(id));
+            return Results.NoContent();
+        });
+
+        group.MapGet("/tenants/{id:guid}/onboarding", async (Guid id, ISender sender) =>
+        {
+            var rows = await sender.Send(new GetPlatformOnboardingQuery(id));
+            return rows.Count == 0 ? Results.NotFound() : Results.Ok(rows[0]);
+        });
+
+        group.MapGet("/onboarding", async (ISender sender) => Results.Ok(await sender.Send(new GetPlatformOnboardingQuery())));
 
         group.MapGet("/audit-logs", async ([AsParameters] GetPlatformAuditLogsQuery query, ISender sender) =>
             Results.Ok(await sender.Send(query)));

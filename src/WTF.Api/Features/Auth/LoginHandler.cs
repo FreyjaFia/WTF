@@ -56,6 +56,9 @@ public class LoginHandler(
         db.UseTenant(user.TenantId);
         await throttle.RecordSuccessAsync(usernameKey, user, cancellationToken);
 
+        // An owner who signs in with a password no longer needs the link, so a link sent earlier stops working.
+        await Onboarding.OwnerInviteService.RevokeOpenAsync(db, user.TenantId, user.Id, DateTime.UtcNow, cancellationToken);
+
         var role = await userRoleService.GetRoleNameAsync(user.Id, cancellationToken);
         var accessToken = jwtService.GenerateAccessToken(user, role);
         var refreshToken = jwtService.GenerateRefreshToken();

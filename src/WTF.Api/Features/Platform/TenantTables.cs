@@ -12,7 +12,7 @@ public sealed record TenantTable(string Schema, string Name, IReadOnlyList<strin
 // The tables that hold one shop's rows, read from the model so a new tenant-owned table is picked up by export and delete.
 public static class TenantTables
 {
-    private static readonly HashSet<string> SecretColumns = new(StringComparer.OrdinalIgnoreCase) { "PasswordHash", "Token" };
+    private static readonly HashSet<string> SecretColumns = new(StringComparer.OrdinalIgnoreCase) { "PasswordHash", "Token", "TokenHash" };
 
     private static readonly HashSet<string> NeverExported = new(StringComparer.OrdinalIgnoreCase) { "RefreshTokens", "PushTokens", "DeviceTokens" };
 

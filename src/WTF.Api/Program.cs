@@ -1,14 +1,14 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using System.Text;
 using System.Threading.RateLimiting;
-using WTF.Api.Common.Auth;
 using WTF.Api.Common.Auth.Permissions;
+using WTF.Api.Common.Auth;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Common.Validation;
 using WTF.Api.Endpoints;
@@ -308,6 +308,28 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromSeconds(10),
                 QueueLimit = 0,
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+            }));
+
+    // Invite links: reading one is cheap, choosing a password is much tighter. The token itself carries 256 bits, so these
+    // limits only stop scraping and noise.
+    options.AddPolicy(OnboardingEndpoints.InviteLookupRateLimitPolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20 * rateLimitMultiplier,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy(OnboardingEndpoints.InviteAcceptRateLimitPolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5 * rateLimitMultiplier,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
             }));
 
     // Public ordering links: a limit per caller address, plus one per token so a leaked link cannot be hammered

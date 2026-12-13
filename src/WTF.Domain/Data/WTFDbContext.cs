@@ -158,6 +158,10 @@ public partial class WTFDbContext : DbContext
 
     public virtual DbSet<TenantInvoice> TenantInvoices { get; set; }
 
+    public virtual DbSet<TenantOnboarding> TenantOnboardings { get; set; }
+
+    public virtual DbSet<OwnerInvite> OwnerInvites { get; set; }
+
     public virtual DbSet<TenantSetting> TenantSettings { get; set; }
 
     public virtual DbSet<TenantSubscription> TenantSubscriptions { get; set; }
@@ -1273,6 +1277,10 @@ public partial class WTFDbContext : DbContext
 
             entity.HasIndex(e => new { e.TenantId, e.Code }, "UX_Products_Code").IsUnique();
 
+            entity.HasIndex(e => new { e.TenantId, e.TemplateKey }, "UX_Products_TemplateKey")
+                .IsUnique()
+                .HasFilter("([TemplateKey] IS NOT NULL)");
+
             entity.Property(e => e.Id).HasDefaultValueSql("(newid())");
             entity.Property(e => e.Code).HasMaxLength(10);
             entity.Property(e => e.CreatedAt)
@@ -1286,6 +1294,7 @@ public partial class WTFDbContext : DbContext
                 .IsUnicode(false);
             entity.Property(e => e.Price).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.SuppliesCost).HasColumnType("decimal(18, 6)");
+            entity.Property(e => e.TemplateKey).HasMaxLength(50);
             entity.Property(e => e.TenantId).HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000001"), "DF_Products_TenantId");
             entity.Property(e => e.UpdatedAt).HasColumnType("datetime");
 
@@ -2237,6 +2246,47 @@ public partial class WTFDbContext : DbContext
                 .HasForeignKey(d => d.TenantId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_TenantInvoices_Tenants");
+        });
+
+        modelBuilder.Entity<TenantOnboarding>(entity =>
+        {
+            entity.HasKey(e => e.TenantId);
+
+            entity.ToTable("TenantOnboarding");
+
+            entity.Property(e => e.TenantId).ValueGeneratedNever();
+            entity.Property(e => e.DismissedSteps).HasMaxLength(200);
+            entity.Property(e => e.StarterMenu).HasDefaultValue((byte)0, "DF_TenantOnboarding_StarterMenu");
+            entity.Property(e => e.StartedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_TenantOnboarding_StartedAt");
+
+            entity.HasOne(d => d.Tenant).WithOne()
+                .HasForeignKey<TenantOnboarding>(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TenantOnboarding_Tenants");
+        });
+
+        modelBuilder.Entity<OwnerInvite>(entity =>
+        {
+            entity.HasIndex(e => new { e.TenantId, e.UserId }, "IX_OwnerInvites_TenantId_UserId");
+
+            entity.HasIndex(e => e.TokenHash, "UX_OwnerInvites_TokenHash").IsUnique();
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_OwnerInvites_Id");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_OwnerInvites_CreatedAt");
+            entity.Property(e => e.TokenHash)
+                .HasMaxLength(64)
+                .IsUnicode(false)
+                .IsFixedLength();
+
+            entity.HasOne(d => d.Tenant).WithMany()
+                .HasForeignKey(d => d.TenantId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OwnerInvites_Tenants");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OwnerInvites_Users");
         });
 
         modelBuilder.Entity<TenantSetting>(entity =>

@@ -21,4 +21,7 @@ public static class PlatformActions
     public const string InvoicePaid = "InvoicePaid";
     public const string InvoiceVoided = "InvoiceVoided";
     public const string BrandUpdated = "BrandUpdated";
+    public const string InviteCreated = "InviteCreated";
+    public const string InviteRevoked = "InviteRevoked";
+    public const string InviteAccepted = "InviteAccepted";
 }
