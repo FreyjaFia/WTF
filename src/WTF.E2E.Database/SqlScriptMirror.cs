@@ -16,6 +16,8 @@ internal static class SqlScriptMirror
     [
         "20270107_add_refund_reasons_and_order_refunds.sql",
         "20270108_add_void_approval.sql",
+        "20270109_add_item_branch_stocked.sql",
+        "20270110_add_notification_branch.sql",
     ];
 
     public static async Task ApplyAsync(string connectionString, IEnumerable<string>? scripts = null)

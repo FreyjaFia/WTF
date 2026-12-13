@@ -62,5 +62,8 @@ internal static partial class Seed
     }
 
     // One line per feature area added after the shops above exist (for example: await SeedBranchAwarenessAsync();).
-    private static Task AreasAsync() => Task.CompletedTask;
+    private static async Task AreasAsync()
+    {
+        await SeedBranchAwarenessAsync();
+    }
 }
