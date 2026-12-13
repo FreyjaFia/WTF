@@ -1,0 +1,77 @@
+<fieldset class="space-y-3 border-0 p-0" [attr.data-testid]="testIdPrefix() + '-picker'">
+  <legend class="sr-only">{{ legend() }}</legend>
+
+  <div class="space-y-2 text-sm" role="radiogroup" [attr.aria-label]="legend()">
+    @if (canPickAll()) {
+      <label class="flex items-center gap-2">
+        <input
+          type="radio"
+          class="radio radio-sm"
+          [name]="testIdPrefix() + '-mode'"
+          [checked]="mode() === 'all'"
+          [disabled]="disabled()"
+          (change)="modeChange.emit('all')"
+          [attr.data-testid]="testIdPrefix() + '-all'"
+        />
+        {{ allLabel() }}
+      </label>
+    }
+    <label class="flex items-center gap-2">
+      <input
+        type="radio"
+        class="radio radio-sm"
+        [name]="testIdPrefix() + '-mode'"
+        [checked]="mode() === 'some'"
+        [disabled]="disabled()"
+        (change)="modeChange.emit('some')"
+        [attr.data-testid]="testIdPrefix() + '-some'"
+      />
+      {{ someLabel() }}
+    </label>
+  </div>
+
+  @if (mode() === 'some') {
+    <div class="divide-y divide-gray-100 rounded-xl bg-gray-50 px-4">
+      @for (row of rows(); track row.branchId) {
+        <label
+          class="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-3"
+          [attr.data-testid]="testIdPrefix() + '-row-' + row.code"
+        >
+          <span class="min-w-0">
+            <span class="block text-sm font-medium wrap-break-word text-gray-900">
+              {{ row.name }}
+            </span>
+            <span class="font-mono text-[10px] text-gray-500">{{ row.code }}</span>
+            @if (row.isMain) {
+              <span class="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-gray-600 uppercase">
+                Main
+              </span>
+            }
+            @if (row.locked) {
+              <span class="ml-2 text-[10px] text-gray-600">Not your branch</span>
+            } @else if (note()(row); as text) {
+              <span class="ml-2 text-[10px] text-gray-600">{{ text }}</span>
+            }
+          </span>
+          <input
+            type="checkbox"
+            class="checkbox checkbox-sm"
+            [checked]="selected().has(row.branchId)"
+            [disabled]="row.locked || disabled()"
+            (change)="toggled.emit(row.branchId)"
+            [attr.aria-label]="checkLabel() + ' ' + row.name"
+            [attr.data-testid]="testIdPrefix() + '-check-' + row.code"
+          />
+        </label>
+      }
+    </div>
+  }
+
+  <div aria-live="polite">
+    @if (showEmpty()) {
+      <p class="text-error text-xs" [attr.data-testid]="testIdPrefix() + '-empty'">{{ emptyMessage() }}</p>
+    } @else if (summary()) {
+      <p class="text-[11px] text-gray-500" [attr.data-testid]="testIdPrefix() + '-summary'">{{ summary() }}</p>
+    }
+  </div>
+</fieldset>

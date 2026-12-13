@@ -68,6 +68,30 @@
           }
         </div>
       </div>
+
+      @if (showBranchColumn()) {
+        <div class="rounded-xl border border-gray-200 bg-surface p-3" data-testid="branch-filter">
+          <div class="mb-3 flex items-center justify-between">
+            <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">Branch</p>
+            <button type="button" class="app-btn app-btn-secondary app-btn-xs" (click)="clearBranchFilter()">Clear</button>
+          </div>
+          <div class="space-y-2">
+            @for (branch of branchOptions(); track branch.id) {
+              <label class="flex min-h-11 cursor-pointer items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm text-gray-700">
+                <span class="wrap-break-word">{{ branch.name }}</span>
+                <input
+                  type="checkbox"
+                  class="checkbox checkbox-sm"
+                  [checked]="isBranchFilterOn(branch.id)"
+                  (change)="toggleBranchFilter(branch.id)"
+                  [attr.aria-label]="'Show orders of ' + branch.name"
+                  [attr.data-testid]="'branch-filter-' + branch.code"
+                />
+              </label>
+            }
+          </div>
+        </div>
+      }
     </div>
   </app-side-drawer>
 
@@ -178,7 +202,10 @@
 
         @if (orders().length > 0) {
           <div class="sticky top-0 z-10 hidden grid-cols-12 items-start gap-4 border-b border-gray-100 bg-surface pb-5 pt-3 pr-4 pl-6 lg:grid" data-testid="order-columns">
-            <app-sort-header class="col-span-6" label="Order" align="start" [active]="sortColumn() === 'order'" [direction]="sortDirection()" (sorted)="toggleSort('order')" />
+            <app-sort-header [class]="showBranchColumn() ? 'col-span-4' : 'col-span-6'" label="Order" align="start" [active]="sortColumn() === 'order'" [direction]="sortDirection()" (sorted)="toggleSort('order')" />
+            @if (showBranchColumn()) {
+              <app-sort-header class="col-span-2" label="Branch" align="center" [active]="sortColumn() === 'branch'" [direction]="sortDirection()" (sorted)="toggleSort('branch')" />
+            }
             <app-sort-header class="col-span-2" label="Expected" align="center" [active]="sortColumn() === 'expected'" [direction]="sortDirection()" (sorted)="toggleSort('expected')" />
             <app-sort-header class="col-span-2" label="Status" align="center" [active]="sortColumn() === 'status'" [direction]="sortDirection()" (sorted)="toggleSort('status')" />
             <app-sort-header class="col-span-2" label="Total" align="end" [active]="sortColumn() === 'total'" [direction]="sortDirection()" (sorted)="toggleSort('total')" />
@@ -190,15 +217,21 @@
             <li class="relative overflow-hidden rounded-xl bg-surface shadow" data-testid="order-row">
               <span class="absolute inset-y-0 left-0 w-1.5" [class]="statusBar(order.status)" aria-hidden="true"></span>
               <button type="button" class="flex w-full items-center justify-between gap-3 p-3 pl-5 text-left transition-colors hover:bg-gray-50 sm:p-4 sm:pl-6 lg:grid lg:grid-cols-12 lg:gap-4" (click)="toggleOrder(order)">
-                <div class="min-w-0 lg:col-span-6">
+                <div class="min-w-0" [class.lg:col-span-6]="!showBranchColumn()" [class.lg:col-span-4]="showBranchColumn()">
                   <p class="font-semibold wrap-anywhere text-gray-900">
                     PO-{{ order.poNumber }} <span class="font-normal text-gray-500">&middot; {{ order.supplierName }}</span>
                   </p>
-                  <p class="text-xs text-gray-500">
+                  <p class="flex flex-wrap items-center gap-x-1.5 text-xs text-gray-500">
                     {{ order.lineCount }} {{ order.lineCount === 1 ? 'item' : 'items' }}
                     @if (order.expectedOn) { <span class="lg:hidden">&middot; expected {{ order.expectedOn | date: 'MMM d' }}</span> }
+                    @if (showBranchColumn() && order.branchCode) { <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 lg:hidden" [attr.title]="order.branchName">{{ order.branchCode }}</span> }
                   </p>
                 </div>
+                @if (showBranchColumn()) {
+                  <p class="hidden text-center text-sm text-gray-700 lg:col-span-2 lg:block" [attr.title]="order.branchName" data-testid="order-branch">
+                    <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">{{ order.branchCode }}</span>
+                  </p>
+                }
                 <p class="hidden text-center text-sm text-gray-700 lg:block lg:col-span-2">{{ order.expectedOn ? (order.expectedOn | date: 'MMM d') : '-' }}</p>
                 <div class="flex shrink-0 flex-col items-end gap-1 lg:contents">
                   <span class="lg:col-span-2 lg:justify-self-center"><app-badge [variant]="statusVariant(order.status)"><span data-testid="order-status">{{ statusLabel(order.status) }}</span></app-badge></span>
@@ -210,6 +243,13 @@
               @if (expandedId() === order.id) {
                 <div class="border-t border-gray-100 p-3 sm:p-4" data-testid="order-detail">
                   @if (expanded(); as detail) {
+                    @if (isMultiBranch() && detail.summary.branchName) {
+                      <p class="mb-2 text-xs text-gray-600" data-testid="detail-branch">
+                        Branch
+                        <span class="rounded bg-gray-100 px-1.5 py-0.5 font-semibold text-gray-700">{{ detail.summary.branchCode }}</span>
+                        {{ detail.summary.branchName }}
+                      </p>
+                    }
                     <ul class="divide-y divide-gray-100 text-sm">
                       @for (line of detail.lines; track line.itemId) {
                         <li class="flex items-center justify-between gap-3 py-2" data-testid="detail-line">

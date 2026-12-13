@@ -6,6 +6,7 @@ export * from './area-chart/area-chart';
 export * from './auth-loading-overlay/auth-loading-overlay';
 export * from './avatar/avatar';
 export * from './badge/badge';
+export * from './branch-picker/branch-picker';
 export * from './bar-chart/bar-chart';
 export * from './bundle-items-selector/bundle-items-selector';
 export * from './cart-drawer/cart-drawer';

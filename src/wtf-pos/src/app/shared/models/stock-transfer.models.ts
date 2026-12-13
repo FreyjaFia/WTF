@@ -30,4 +30,5 @@ export interface CreateStockTransferDto {
   toBranchId: string;
   notes: string | null;
   lines: { itemId: string; quantity: number }[];
+  stockAtDestination?: boolean;
 }

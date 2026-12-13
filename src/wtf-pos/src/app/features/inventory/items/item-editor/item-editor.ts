@@ -3,7 +3,12 @@ import { Component, computed, inject, OnInit, signal, ViewChild } from '@angular
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertService, AuthService, InventoryService, ModalStackService } from '@core/services';
+import { BranchService } from '@core/services/branch.service';
+import { stockedAtSummary } from '@shared/calculations';
 import {
+  BranchPickerComponent,
+  BranchPickerMode,
+  BranchPickerRow,
   IconComponent,
   PageTitleComponent,
   PriceHistoryDrawerComponent,
@@ -28,6 +33,7 @@ import {
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    BranchPickerComponent,
     IconComponent,
     PageTitleComponent,
     PriceHistoryDrawerComponent,
@@ -44,6 +50,7 @@ export class ItemEditorComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly modalStack = inject(ModalStackService);
+  private readonly branchService = inject(BranchService);
 
   @ViewChild(ProductItemLinksSelectorComponent)
   private readonly productItemLinksSelector!: ProductItemLinksSelectorComponent;
@@ -75,6 +82,26 @@ export class ItemEditorComponent implements OnInit {
   );
   protected readonly unitOptions = INVENTORY_UNIT_OPTIONS;
   protected readonly showDiscardModal = signal(false);
+
+  protected readonly stockedRows = signal<BranchPickerRow[]>([]);
+  protected readonly stockedMode = signal<BranchPickerMode>('all');
+  protected readonly stockedSelected = signal<ReadonlySet<string>>(new Set());
+  protected readonly stockedHolding = signal<Record<string, number>>({});
+  private readonly stockedOriginal = signal<ReadonlySet<string>>(new Set());
+  protected readonly showStockedAt = computed(
+    () => this.isEditMode() && this.branchService.isMultiBranch() && this.stockedRows().length > 1,
+  );
+  protected readonly stockedDirty = computed(() => {
+    const original = this.stockedOriginal();
+    const current = this.stockedSelected();
+    return original.size !== current.size || [...current].some((id) => !original.has(id));
+  });
+  protected readonly stockedEmpty = computed(() => this.showStockedAt() && this.stockedSelected().size === 0);
+  protected readonly stockedSummary = computed(() => {
+    const rows = this.stockedRows();
+    const codes = rows.filter((row) => this.stockedSelected().has(row.branchId)).map((row) => row.code);
+    return codes.length === 0 ? '' : `Stocked at: ${stockedAtSummary(codes, rows.length)}.`;
+  });
 
   protected readonly inventoryForm = new FormGroup({
     name: new FormControl('', {
@@ -132,7 +159,7 @@ export class ItemEditorComponent implements OnInit {
   }
 
   protected saveInventoryItem(): void {
-    if (this.inventoryForm.invalid || this.isSaving()) {
+    if (this.inventoryForm.invalid || this.isSaving() || this.stockedEmpty()) {
       this.inventoryForm.markAllAsTouched();
       return;
     }
@@ -159,7 +186,7 @@ export class ItemEditorComponent implements OnInit {
           isActive: value.isActive,
         })
         .subscribe({
-          next: (item) => this.afterSave('Item updated.', item.id),
+          next: (item) => this.saveStockedAtThenFinish(item.id),
           error: (err) => this.handleSaveError(err),
         });
       return;
@@ -189,7 +216,7 @@ export class ItemEditorComponent implements OnInit {
   }
 
   public canDeactivate(): boolean | Promise<boolean> {
-    if (this.skipGuard || !this.inventoryForm.dirty) {
+    if (this.skipGuard || (!this.inventoryForm.dirty && !this.stockedDirty())) {
       return true;
     }
 
@@ -286,6 +313,7 @@ export class ItemEditorComponent implements OnInit {
         this.savedUnitName.set(item.unitName);
         this.savedQuantity.set(item.currentQuantity);
         this.loadAlertRecipients(item.id);
+        this.loadStockedAt(item.id);
         this.syncUnitsPerStockUnitState();
         this.inventoryForm.markAsPristine();
         this.isLoading.set(false);
@@ -296,6 +324,29 @@ export class ItemEditorComponent implements OnInit {
       },
     });
   }
+
+  protected setStockedMode(mode: BranchPickerMode): void {
+    this.stockedMode.set(mode);
+    if (mode === 'all') {
+      this.stockedSelected.set(new Set(this.stockedRows().map((row) => row.branchId)));
+    }
+  }
+
+  protected toggleStockedBranch(branchId: string): void {
+    this.stockedSelected.update((current) => {
+      const next = new Set(current);
+      if (!next.delete(branchId)) {
+        next.add(branchId);
+      }
+
+      return next;
+    });
+  }
+
+  protected stockedNote = (row: BranchPickerRow): string | null => {
+    const quantity = this.stockedHolding()[row.branchId];
+    return quantity ? `${quantity} ${this.savedUnitAbbreviation()} on hand` : null;
+  };
 
   protected saveAlertRecipients(): void {
     if (!this.itemId || this.isSavingRecipients()) {
@@ -343,6 +394,48 @@ export class ItemEditorComponent implements OnInit {
     }
 
     this.recipientForm.controls.mode.setValue(result.selectedUserIds.length > 0 ? 'chosen' : 'default');
+  }
+
+  private loadStockedAt(itemId: string): void {
+    if (!this.branchService.isMultiBranch()) {
+      return;
+    }
+
+    this.inventoryService.getItemBranchSettings(itemId).subscribe({
+      next: (stocks) => {
+        const rows = stocks.map((stock) => ({
+          branchId: stock.branchId,
+          name: stock.branchName,
+          code: stock.branchCode,
+          isMain: this.branchService.branches().find((branch) => branch.id === stock.branchId)?.isMain ?? false,
+          locked: false,
+        }));
+        const selected = new Set(stocks.filter((stock) => stock.isStocked !== false).map((stock) => stock.branchId));
+        this.stockedRows.set(rows);
+        this.stockedHolding.set(Object.fromEntries(stocks.filter((stock) => stock.quantity !== 0).map((stock) => [stock.branchId, stock.quantity])));
+        this.stockedSelected.set(selected);
+        this.stockedOriginal.set(new Set(selected));
+        this.stockedMode.set(selected.size === rows.length ? 'all' : 'some');
+      },
+      error: (err) => this.alertService.error(err.message),
+    });
+  }
+
+  private saveStockedAtThenFinish(itemId: string): void {
+    if (!this.showStockedAt() || !this.stockedDirty()) {
+      this.afterSave('Item updated.', itemId);
+      return;
+    }
+
+    this.inventoryService.setItemStockedAt(itemId, [...this.stockedSelected()]).subscribe({
+      next: () => this.afterSave('Item updated.', itemId),
+      error: (err) => {
+        // The item itself is saved; only the branches were refused. Stay here so the message can be read and fixed.
+        this.isSaving.set(false);
+        this.inventoryForm.markAsPristine();
+        this.alertService.error(err.message);
+      },
+    });
   }
 
   private afterSave(message: string, itemId: string): void {

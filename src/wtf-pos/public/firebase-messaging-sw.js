@@ -56,7 +56,13 @@ self.addEventListener('notificationclick', (event) => {
 
   const data = event.notification.data || {};
   const requested = data.path || (data.orderId ? `/orders/editor/${encodeURIComponent(data.orderId)}` : '');
-  const targetUrl = new URL(safeAppPath(requested), self.location.origin).toString();
+  const target = new URL(safeAppPath(requested), self.location.origin);
+  // The page cannot know which branch a tapped push is about, so the link carries it; the app switches and strips it on start.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.branchId || '')) {
+    target.searchParams.set('wtfBranch', data.branchId);
+  }
+
+  const targetUrl = target.toString();
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

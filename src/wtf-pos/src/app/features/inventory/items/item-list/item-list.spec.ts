@@ -125,6 +125,8 @@ describe('ItemListComponent', () => {
       expect(lastQuery()).toEqual({
         searchTerm: null,
         stockStatuses: ['ok', 'warning', 'critical'],
+        notStockedHere: false,
+        stockedAtBranchIds: null,
         sortBy: null,
         sortDirection: 'asc',
         page: 1,
@@ -270,6 +272,8 @@ describe('ItemListComponent', () => {
       expect(listState.save).toHaveBeenLastCalledWith('inventory:item-list', {
         searchTerm: '',
         selectedStatuses: ['ok', 'warning'],
+        stockedAtBranchIds: [],
+        notStockedHere: false,
         pageSize: 25,
       });
       vm['toggleStatusSelection']('critical');
@@ -309,6 +313,8 @@ describe('ItemListComponent', () => {
       expect(listState.save).toHaveBeenLastCalledWith('inventory:item-list', {
         searchTerm: ' mil ',
         selectedStatuses: ['ok', 'warning', 'critical'],
+        stockedAtBranchIds: [],
+        notStockedHere: false,
         pageSize: 25,
       });
     });

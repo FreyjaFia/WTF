@@ -6,6 +6,9 @@
         <p class="text-xs text-gray-500 sm:text-sm">{{ branchService.isAllSelected() ? 'Stock moves between your branches' : 'Move stock from ' + (branchService.activeLabel() || 'this branch') + ' to another branch' }}</p>
       </div>
       <div class="flex shrink-0 items-center gap-2">
+        @if (branchService.isMultiBranch()) {
+          <app-filter-button [count]="activeFilterCount()" (pressed)="openFilters()" />
+        }
         @if (canMove() && !isFormOpen()) {
           <button type="button" class="app-btn app-btn-primary app-btn-sm" data-testid="open-transfer" [disabled]="!isOnline()" (click)="openForm()">
             <app-icon name="icon-plus" [class]="'h-4 w-4'" />
@@ -25,6 +28,55 @@
       </p>
     }
   </div>
+
+  <app-side-drawer
+    [isOpen]="isFiltersOpen()"
+    [title]="'Transfer Filters'"
+    [subtitle]="'Refine the transfer list'"
+    [showOnDesktop]="true"
+    (closed)="closeFilters()"
+  >
+    <div class="space-y-3" data-testid="transfer-filters">
+      @for (side of ['from', 'to']; track side) {
+        <div class="rounded-xl border border-gray-200 bg-surface p-3" [attr.data-testid]="'transfer-filter-' + side">
+          <div class="mb-3 flex items-center justify-between">
+            <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">{{ side === 'from' ? 'Sent from' : 'Received at' }}</p>
+            <button type="button" class="app-btn app-btn-secondary app-btn-xs" (click)="clearFilter($any(side))">Clear</button>
+          </div>
+          <div class="space-y-2">
+            @for (branch of branchOptions(); track branch.id) {
+              <label class="flex min-h-11 cursor-pointer items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm text-gray-700">
+                <span class="wrap-break-word">{{ branch.name }}</span>
+                <input
+                  type="checkbox"
+                  class="checkbox checkbox-sm"
+                  [checked]="isFilterOn($any(side), branch.id)"
+                  (change)="toggleFilter($any(side), branch.id)"
+                  [attr.aria-label]="(side === 'from' ? 'Sent from ' : 'Received at ') + branch.name"
+                  [attr.data-testid]="'transfer-filter-' + side + '-' + branch.code"
+                />
+              </label>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </app-side-drawer>
+
+  @if (pendingStockAtMessage(); as message) {
+    <app-confirm-dialog
+      variant="warning"
+      icon="icon-inventory"
+      heading="Stock It There?"
+      [confirmLabel]="'Stock it at ' + destinationName() + ' and move'"
+      cancelLabel="Cancel"
+      confirmPlacement="primary"
+      (confirmed)="confirmStockAtDestination()"
+      (cancelled)="cancelStockAtDestination()"
+    >
+      {{ message }}
+    </app-confirm-dialog>
+  }
 
   @if (canMove() && isFormOpen()) {
     <form
@@ -154,7 +206,7 @@
       <div>
         @if (connectionFailed()) {
           <app-connection-error />
-        } @else if (rows().length === 0) {
+        } @else if (visibleRows().length === 0) {
           <div class="rounded-lg bg-surface p-8 text-center shadow-lg" data-testid="transfers-empty">
             <div class="mb-3 flex justify-center">
               <app-icon name="icon-inventory" [class]="'h-12 w-12 opacity-60'" />
@@ -164,7 +216,7 @@
           </div>
         }
 
-        @if (rows().length > 0) {
+        @if (visibleRows().length > 0) {
           <div class="sticky top-0 z-10 hidden grid-cols-12 items-start gap-4 border-b border-gray-100 bg-surface pb-5 pt-3 pr-4 pl-6 lg:grid" data-testid="transfer-columns">
             <app-sort-header class="col-span-3" label="From" align="start" [active]="sortColumn() === 'from'" [direction]="sortDirection()" (sorted)="toggleSort('from')" />
             <app-sort-header class="col-span-3" label="To" align="start" [active]="sortColumn() === 'to'" [direction]="sortDirection()" (sorted)="toggleSort('to')" />
@@ -174,8 +226,16 @@
         }
 
         <ul class="space-y-2.5 transition-opacity duration-200 ease-out" [class.opacity-60]="isReloading()" [class.pointer-events-none]="isReloading()" data-testid="transfer-list">
-          @for (row of rows(); track row.id) {
-            <li class="relative overflow-hidden rounded-xl bg-surface shadow" data-testid="transfer-row">
+          @for (row of visibleRows(); track row.id) {
+            <li
+              class="relative overflow-hidden rounded-xl bg-surface shadow transition-shadow duration-200 ease-out motion-reduce:transition-none focus:outline-none"
+              [class.ring-2]="focusedId() === row.id"
+              [class.ring-gray-500]="focusedId() === row.id"
+              [attr.aria-current]="focusedId() === row.id ? 'true' : null"
+              [attr.data-transfer-id]="row.id"
+              tabindex="-1"
+              data-testid="transfer-row"
+            >
               <span class="absolute inset-y-0 left-0 w-1.5 bg-brand" aria-hidden="true"></span>
               <div class="flex items-center justify-between gap-3 p-3 pl-5 sm:p-4 sm:pl-6 lg:grid lg:grid-cols-12 lg:gap-4">
                 <div class="min-w-0 lg:col-span-3">

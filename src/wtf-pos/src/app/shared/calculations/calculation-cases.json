@@ -1907,5 +1907,27 @@
     { "name": "does not divide evenly", "over": 1, "known": 3, "expected": 33.33 },
     { "name": "none known", "over": 0, "known": 0, "expected": 0 },
     { "name": "all over", "over": 5, "known": 5, "expected": 100 }
+  ],
+  "stockedAtCheck": [
+    { "name": "every branch stays ticked", "branches": [{ "code": "MKT", "quantity": 4 }, { "code": "BGC", "quantity": 0 }], "stockedCodes": ["MKT", "BGC"], "expected": "none" },
+    { "name": "untick an empty branch", "branches": [{ "code": "MKT", "quantity": 4 }, { "code": "BGC", "quantity": 0 }], "stockedCodes": ["MKT"], "expected": "none" },
+    { "name": "untick a branch that holds stock", "branches": [{ "code": "MKT", "quantity": 4 }, { "code": "BGC", "quantity": 12 }], "stockedCodes": ["MKT"], "expected": "holdsStock", "blockingCode": "BGC", "blockingQuantity": 12 },
+    { "name": "a branch below zero still holds stock", "branches": [{ "code": "MKT", "quantity": 4 }, { "code": "BGC", "quantity": -2 }], "stockedCodes": ["MKT"], "expected": "holdsStock", "blockingCode": "BGC", "blockingQuantity": -2 },
+    { "name": "the first blocking branch by code is named", "branches": [{ "code": "QC", "quantity": 1 }, { "code": "BGC", "quantity": 3 }, { "code": "MKT", "quantity": 0 }], "stockedCodes": ["MKT"], "expected": "holdsStock", "blockingCode": "BGC", "blockingQuantity": 3 },
+    { "name": "at least one branch must stay ticked", "branches": [{ "code": "MKT", "quantity": 0 }, { "code": "BGC", "quantity": 0 }], "stockedCodes": [], "expected": "noBranch" },
+    { "name": "a shop with no branches is not checked", "branches": [], "stockedCodes": [], "expected": "none" }
+  ],
+  "stockedParTotal": [
+    { "name": "every branch carries it", "shopPar": 10, "branches": [{ "isStocked": true, "branchPar": 20 }, { "isStocked": true, "branchPar": null }], "expected": 30 },
+    { "name": "a branch that does not carry it adds nothing", "shopPar": 10, "branches": [{ "isStocked": true, "branchPar": 20 }, { "isStocked": false, "branchPar": 50 }], "expected": 20 },
+    { "name": "no par anywhere", "shopPar": null, "branches": [{ "isStocked": true, "branchPar": null }], "expected": 0 },
+    { "name": "carried nowhere", "shopPar": 10, "branches": [{ "isStocked": false, "branchPar": null }], "expected": 0 }
+  ],
+  "stockedAtSummary": [
+    { "name": "all branches", "codes": ["MKT", "BGC", "QC"], "branchCount": 3, "expected": "All 3" },
+    { "name": "two codes", "codes": ["MKT", "BGC"], "branchCount": 3, "expected": "MKT, BGC" },
+    { "name": "one code", "codes": ["MKT"], "branchCount": 3, "expected": "MKT" },
+    { "name": "more than two shows a count", "codes": ["MKT", "BGC", "QC"], "branchCount": 5, "expected": "MKT, BGC +1" },
+    { "name": "none", "codes": [], "branchCount": 3, "expected": "None" }
   ]
 }

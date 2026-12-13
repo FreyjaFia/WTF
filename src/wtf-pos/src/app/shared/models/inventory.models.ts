@@ -39,6 +39,7 @@ export interface ItemBranchStockDto {
   criticalQuantity?: number | null;
   parLevel?: number | null;
   costPrice?: number | null;
+  isStocked?: boolean;
 }
 
 export interface ItemBranchSettingInputDto {

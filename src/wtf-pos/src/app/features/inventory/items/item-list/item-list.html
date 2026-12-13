@@ -96,6 +96,53 @@
         }
       </div>
     </div>
+
+    @if (isMultiBranch()) {
+      <div class="mt-3 rounded-xl border border-gray-200 bg-surface p-3" data-testid="stocked-at-filter">
+        <div class="mb-3 flex items-center justify-between">
+          <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase">Stocked At</p>
+          <button
+            type="button"
+            class="app-btn app-btn-secondary app-btn-xs"
+            (click)="clearStockedAtFilter()"
+          >
+            Clear
+          </button>
+        </div>
+        <div class="space-y-2">
+          @for (branch of branchOptions(); track branch.id) {
+            <label
+              class="flex min-h-11 cursor-pointer items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm text-gray-700"
+            >
+              <span class="wrap-break-word">{{ branch.name }}</span>
+              <input
+                type="checkbox"
+                class="checkbox checkbox-sm"
+                [checked]="isStockedAtFilterOn(branch.id)"
+                (change)="toggleStockedAtFilter(branch.id)"
+                [attr.aria-label]="'Stocked at ' + branch.name"
+                [attr.data-testid]="'stocked-at-filter-' + branch.code"
+              />
+            </label>
+          }
+        </div>
+        @if (canShowNotStockedHere()) {
+          <label
+            class="mt-3 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700"
+          >
+            <span>Show items not stocked here</span>
+            <input
+              type="checkbox"
+              class="toggle toggle-neutral toggle-sm"
+              [checked]="notStockedHere()"
+              (change)="toggleNotStockedHere()"
+              aria-label="Show items not stocked here"
+              data-testid="not-stocked-here-switch"
+            />
+          </label>
+        }
+      </div>
+    }
   </app-side-drawer>
 
   @if (isLoading()) {
@@ -153,6 +200,15 @@
                       }
                       @if (linkedProductCount(item) > 0) {
                         <span>{{ linkedProductCount(item) }} linked product(s)</span>
+                      }
+                      @if (showStockedAtChip()) {
+                        <app-badge
+                          variant="default"
+                          [attr.title]="'Stocked at ' + stockedAtChip(item)"
+                          [attr.data-testid]="'stocked-at-chip-' + item.id"
+                        >
+                          {{ isNotEverywhere(item) ? 'Stocked at ' : '' }}{{ stockedAtChip(item) }}
+                        </app-badge>
                       }
                       @if (item.costPrice !== null && item.costPrice !== undefined) {
                         <span class="lg:hidden">Cost ₱{{ item.costPrice | number: '1.2-4' }}</span>

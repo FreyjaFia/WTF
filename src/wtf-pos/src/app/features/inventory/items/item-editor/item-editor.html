@@ -44,7 +44,7 @@
         type="submit"
         form="inventoryForm"
         class="app-btn app-btn-primary app-btn-sm gap-2"
-        [disabled]="inventoryForm.invalid || isSaving()"
+        [disabled]="inventoryForm.invalid || isSaving() || stockedEmpty()"
       >
         @if (isSaving()) {
           <span class="loading loading-spinner loading-sm"></span>
@@ -343,6 +343,37 @@
           </div>
 
           <div class="space-y-6">
+            @if (showStockedAt()) {
+              <div class="card rounded-xl bg-surface shadow-lg" data-testid="stocked-at-card">
+                <div class="card-body space-y-4">
+                  <div>
+                    <p class="text-xs font-semibold tracking-wider text-gray-400 uppercase">
+                      Stocked At
+                    </p>
+                    <p class="mt-1 text-xs text-gray-500">
+                      Branches that keep this item in stock. Others will not count it or send
+                      alerts for it.
+                    </p>
+                  </div>
+
+                  <app-branch-picker
+                    [rows]="stockedRows()"
+                    [mode]="stockedMode()"
+                    [selected]="stockedSelected()"
+                    legend="Where the item is stocked"
+                    checkLabel="Stocked at"
+                    testIdPrefix="stocked-at"
+                    [note]="stockedNote"
+                    [summary]="stockedSummary()"
+                    [showEmpty]="stockedEmpty()"
+                    emptyMessage="Pick at least one branch."
+                    (modeChange)="setStockedMode($event)"
+                    (toggled)="toggleStockedBranch($event)"
+                  />
+                </div>
+              </div>
+            }
+
             <div class="card rounded-xl bg-surface shadow-lg">
               <div class="card-body space-y-5">
                 <p class="text-xs font-semibold tracking-wider text-gray-400 uppercase">

@@ -12,6 +12,7 @@ import {
   SaveBranchDto,
   UserBranchAccessDto,
 } from '@shared/models';
+import { branchIdFromSearch, withoutBranchParam } from '@shared/utils/branch-link';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { extractHttpErrorMessage } from './http-error-message';
@@ -60,9 +61,27 @@ export class BranchService {
 
   public loadMine(): void {
     this.http.get<MyBranchesDto>(`${this.baseUrl}/mine`).subscribe({
-      next: (mine) => this.apply(mine),
+      next: (mine) => {
+        this.apply(mine);
+        this.switchFromUrl();
+      },
       error: () => undefined,
     });
+  }
+
+  // A tapped web push opens the app with ?wtfBranch=<id> (the service worker cannot switch branch itself). The server never trusts
+  // it: it only picks one of this person's own branches, under the same guards as a bell row. The parameter is always removed.
+  private switchFromUrl(): void {
+    const branchId = branchIdFromSearch(window.location.search);
+    if (!branchId && !new URLSearchParams(window.location.search).has('wtfBranch')) {
+      return;
+    }
+
+    const clean = withoutBranchParam(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+    window.history.replaceState(window.history.state, '', clean);
+    if (branchId) {
+      this.switchForRecord(branchId, clean);
+    }
   }
 
   public recover(): Observable<string | null> {
