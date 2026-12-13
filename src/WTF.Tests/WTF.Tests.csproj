@@ -43,6 +43,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\WTF.E2E.Database\SqlScriptMirror.cs" Link="Infrastructure\SqlScriptMirror.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\WTF.Api\WTF.Api.csproj" />
     <ProjectReference Include="..\WTF.Calculations\WTF.Calculations.csproj" />
     <ProjectReference Include="..\WTF.Domain\WTF.Domain.csproj" />
