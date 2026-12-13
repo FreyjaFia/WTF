@@ -20,6 +20,11 @@
   --brand-hover: #8f3f1d;
   --brand-ink: #a14722;
   --brand-ink-hover: #7c3517;
+  --brand-on: #ffffff;
+  --brand-lift: #c25f33;
+  --focus-ring: #a14722;
+  --awning: var(--brand);
+  --awning-paper: #f7ead6;
   --ink: #2a1e16;
   --on-ink: #fffdf8;
   --sidebar-active-bg: #f1e4cf;
@@ -71,7 +76,7 @@
   --color-base-200: #f6efe2;
   --color-base-300: #e6dac7;
   --color-base-content: #2a1e16;
-  --color-primary: #b4532a;
+  --color-primary: var(--brand);
   --color-primary-content: #fffdf8;
   --color-secondary: #6f5f50;
   --color-secondary-content: #fffdf8;
@@ -115,7 +120,7 @@
   height: 7px;
   z-index: 30;
   pointer-events: none;
-  background: repeating-linear-gradient(90deg, #b4532a 0 16px, #f7ead6 16px 32px);
+  background: repeating-linear-gradient(90deg, var(--awning) 0 16px, var(--awning-paper) 16px 32px);
 }
 
 [data-theme='cafe'] :is(h1, h2, h3, h4, .card-title) {
@@ -175,12 +180,12 @@
 }
 
 [data-theme='cafe'] .app-btn-primary:not(:disabled) {
-  background-color: #b4532a;
+  background-color: var(--brand);
   box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.22);
 }
 
 [data-theme='cafe'] .app-btn-primary:hover:not(:disabled) {
-  background-color: #c25f33;
+  background-color: var(--brand-lift);
 }
 
 [data-theme='cafe'] .app-btn-primary:active:not(:disabled) {
@@ -197,7 +202,7 @@
 
 [data-theme='cafe'] .app-btn-secondary:hover:not(:disabled) {
   background-color: #f6efe2;
-  border-color: #b4532a;
+  border-color: var(--brand);
 }
 
 [data-theme='cafe'] .app-btn-secondary:active:not(:disabled) {
@@ -247,10 +252,10 @@
 
 [data-theme='cafe'] :is(input, select, textarea, .input, .select, .textarea):focus-within,
 [data-theme='cafe'] :is(input, select, textarea):is(:focus, :focus-visible) {
-  border-color: #b4532a;
+  border-color: var(--brand);
   box-shadow:
     inset 0 2px 3px rgb(74 44 22 / 0.04),
-    0 0 0 4px rgb(180 83 42 / 0.14);
+    0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent);
   outline: none;
 }
 
@@ -322,7 +327,7 @@
   }
 
   [data-theme='cafe'] .dock .dock-active {
-    color: #b4532a;
+    color: var(--brand);
   }
 }
 
@@ -358,7 +363,7 @@
   left: 0;
   right: 0;
   height: 56px;
-  background: repeating-linear-gradient(90deg, #b4532a 0 24px, #f7ead6 24px 48px);
+  background: repeating-linear-gradient(90deg, var(--awning) 0 24px, var(--awning-paper) 24px 48px);
   -webkit-mask:
     linear-gradient(#000 0 0) top / 100% 40px no-repeat,
     radial-gradient(circle at 50% 0, #000 11.5px, #0000 12px) bottom / 24px 16px repeat-x;
@@ -499,7 +504,7 @@
 }
 
 [data-theme='cafe'] .dock .dock-active {
-  color: #b4532a;
+  color: var(--brand);
 }
 
 /* Login: keep everything clear of the awning, and shrink the logo on short screens so the

@@ -10,10 +10,12 @@
       [class.flex-col]="isCollapsed()"
       [class.justify-between]="!isCollapsed()"
     >
-      <!-- The brand gives way to the header icons: it truncates instead of being clipped mid-word -->
+      <!-- The brand gives way to the header icons: it truncates instead of being clipped mid-word. Collapsed, the column centres its children, so the name needs the full width to truncate instead of spilling over the page -->
       <span
         class="min-w-0 truncate text-2xl font-bold tracking-widest text-neutral"
         [class.flex-1]="!isCollapsed()"
+        [class.w-full]="isCollapsed()"
+        [class.text-center]="isCollapsed()"
         [title]="brand.displayName()"
         data-testid="sidebar-brand"
         >{{ brand.displayName() }}</span
@@ -151,7 +153,7 @@
       <div
         tabindex="0"
         role="button"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none active:bg-gray-200"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:bg-gray-200"
         [attr.aria-label]="'Account menu for ' + userFullName"
         [attr.title]="isCollapsed() ? userFullName + ' · ' + userRoleLabel : null"
       >
@@ -199,7 +201,7 @@
 
     <button
       type="button"
-      class="flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none active:bg-gray-200"
+      class="flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:bg-gray-200"
       (click)="toggleSidebar()"
       [attr.aria-label]="isCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
       [attr.title]="isCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
