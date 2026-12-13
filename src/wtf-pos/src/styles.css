@@ -155,7 +155,7 @@ body {
 
   /* One keyboard focus ring for every interactive element. */
   :where(button, a, [role='button'], summary):focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 }
@@ -190,7 +190,7 @@ body {
 
   /* Main action: save, add, confirm, checkout. */
   .app-btn-primary {
-    @apply bg-brand text-white shadow-md hover:bg-brand-hover hover:shadow-lg;
+    @apply bg-brand text-brand-on shadow-md hover:bg-brand-hover hover:shadow-lg;
     @apply disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none;
   }
 
@@ -342,7 +342,7 @@ body {
   }
 
   .app-stepper-btn-primary {
-    @apply inline-flex cursor-pointer items-center justify-center rounded-full bg-brand font-bold text-white transition-colors select-none;
+    @apply inline-flex cursor-pointer items-center justify-center rounded-full bg-brand font-bold text-brand-on transition-colors select-none;
     @apply hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400;
   }
 }

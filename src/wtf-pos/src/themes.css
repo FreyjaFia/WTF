@@ -8,7 +8,7 @@
      (theme-cafe.css is a complete example: tokens, daisyUI theme and personality in one file),
      3. add the entry to themes.ts.
    Templates never use raw hex values for themed things. They use these tokens:
-     bg-surface / bg-brand / text-brand-ink / bg-ink ... and the gray-*, emerald-*, red-*, ...
+     bg-surface / bg-brand / text-brand-on (text on bg-brand) / text-brand-ink / bg-ink / ring-focus-ring ... and the gray-*, emerald-*, red-*, ...
    scales, which a style can redefine (a dark style flips the gray scale).
    "Default" is the original light look and is declared on :root, so it is also the fallback.
    ========================================================================== */
@@ -19,6 +19,8 @@
   --color-brand-hover: var(--brand-hover);
   --color-brand-ink: var(--brand-ink);
   --color-brand-ink-hover: var(--brand-ink-hover);
+  --color-brand-on: var(--brand-on);
+  --color-focus-ring: var(--focus-ring);
   --color-ink: var(--ink);
   --color-on-ink: var(--on-ink);
 }
@@ -36,6 +38,10 @@
   --brand-hover: #065f46;
   --brand-ink: #047857;
   --brand-ink-hover: #065f46;
+  --brand-on: #ffffff;
+  --focus-ring: #047857;
+  --color-primary: var(--brand);
+  --color-primary-content: var(--brand-on);
   --ink: #000000;
   --on-ink: #ffffff;
   --sidebar-active-bg: #f1f5f9;

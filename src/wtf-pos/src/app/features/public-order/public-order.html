@@ -100,7 +100,7 @@
                 <div
                   tabindex="0"
                   role="button"
-                  class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none active:bg-gray-200"
+                  class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:bg-gray-200"
                   [attr.aria-label]="'Account menu for ' + link()!.firstName"
                   [attr.title]="isSidebarCollapsed() ? link()!.firstName + ' · Customer' : null"
                 >
@@ -146,7 +146,7 @@
 
               <button
                 type="button"
-                class="flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none active:bg-gray-200"
+                class="flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:bg-gray-200"
                 (click)="toggleSidebar()"
                 [attr.aria-label]="isSidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
                 [attr.title]="isSidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
@@ -705,7 +705,7 @@
                   <button
                     type="button"
                     data-custom-button
-                    class="absolute inset-x-0 bottom-4 z-30 flex cursor-pointer items-center justify-between rounded-2xl border-0 bg-brand px-5 py-3.5 text-white shadow-xl transition-all active:scale-[0.98] xl:hidden"
+                    class="absolute inset-x-0 bottom-4 z-30 flex cursor-pointer items-center justify-between rounded-2xl border-0 bg-brand px-5 py-3.5 text-brand-on shadow-xl transition-all active:scale-[0.98] xl:hidden"
                     (click)="openCart()"
                   >
                     <div class="flex items-center gap-3">
