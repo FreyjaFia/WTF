@@ -27,15 +27,15 @@ internal static partial class Seed
             return;
         }
 
-        db.Tenants.Add(new Tenant { Id = starterTenantId, Name = "Starter Demo Cafe", Slug = "starter-demo", Status = TenantStatus.Active, CreatedAt = now });
+        db.Tenants.Add(new Tenant { Id = starterTenantId, Name = "Kapehan sa Kanto", Slug = "kapehan-sa-kanto", Status = TenantStatus.Active, CreatedAt = now });
         await db.SaveChangesAsync();
 
         db.TenantSubscriptions.Add(NewSubscription(starterTenantId, starter.Id, 1));
         await db.SaveChangesAsync();
 
-        await BrandDefaults.SaveAsync(db, starterTenantId, BrandDefaults.For("Starter Demo Cafe"), CancellationToken.None);
+        await BrandDefaults.SaveAsync(db, starterTenantId, BrandDefaults.For("Kapehan sa Kanto"), CancellationToken.None);
 
-        await EnsureBranchesAsync(db, starterTenantId, [("Main", BranchCodes.FromShopName("Starter Demo Cafe"), "7 Bonifacio Street, Pasig City", "02 8777 1450", true)]);
+        await EnsureBranchesAsync(db, starterTenantId, [("Main", BranchCodes.FromShopName("Kapehan sa Kanto"), "7 Bonifacio Street, Pasig City", "02 8777 1450", true)]);
 
         var ownerUser = NewUser("starterowner", "Mark", "Tan", UserRoleEnum.Owner, starterTenantId);
         var linkUser = NewUser("starter-link", "Customer", "Link", UserRoleEnum.Cashier, starterTenantId);
@@ -85,7 +85,7 @@ internal static partial class Seed
             CreatedAt = now,
         });
         await db.SaveChangesAsync();
-        added.Add("second shop 'Starter Demo Cafe' on the Starter plan (owner starterowner, small menu, open invoice)");
+        added.Add("second shop 'Kapehan sa Kanto' on the Starter plan (owner starterowner, small menu, open invoice)");
     }
 
     private static async Task SeedStarterBulkAsync()
@@ -149,6 +149,6 @@ internal static partial class Seed
             await db.SaveChangesAsync();
         }
 
-        added.Add("Starter Demo Cafe: 2 more staff, 3 more customers and 45 orders over the last month");
+        added.Add("Kapehan sa Kanto: 2 more staff, 3 more customers and 45 orders over the last month");
     }
 }

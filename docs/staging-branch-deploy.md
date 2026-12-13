@@ -43,7 +43,7 @@ All accounts use the GitHub secret `STAGING_SEED_PASSWORD`.
   list), 40 customers, 38 products, 35 stock items, 38 users, 30+ receipts, waste entries, purchase orders, stock counts
   and expenses, and 90 audit log rows. The extra stock activity uses its own items so the three original items keep their
   fine, low and near-critical states.
-- Also customers (with addresses), expenses, and a second shop `Starter Demo Cafe` on the Starter plan (owner
+- Also customers (with addresses), expenses, and a second shop `Kapehan sa Kanto` on the Starter plan (owner
   `starterowner`, open invoice). It also has 2 more staff, 4 customers and 45 orders for plan gating: sign in as `starterowner` to see the screens
   that are not in the Starter plan.
 - Customer order links: Maria Santos has a link for each branch (Makati, BGC, Quezon City) and Juan Dela Cruz one for Makati,
