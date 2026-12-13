@@ -327,6 +327,10 @@
                   </div>
                   @if (getErrorMessage('password')) {
                     <p class="text-error mt-2 text-sm">{{ getErrorMessage('password') }}</p>
+                  } @else if (isProfileMode()) {
+                    <p class="mt-2 text-xs text-gray-500" data-testid="password-length-hint">
+                      Use at least {{ recommendedPasswordLength }} characters. A short sentence is easy to remember.
+                    </p>
                   }
                 </div>
 

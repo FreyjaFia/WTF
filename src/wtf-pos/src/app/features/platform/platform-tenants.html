@@ -196,6 +196,13 @@
         <label class="flex items-center gap-2 text-sm sm:col-span-2">
           <input formControlName="isTrial" type="checkbox" /> Start as a trial
         </label>
+        <label class="flex items-start gap-2 text-sm sm:col-span-2">
+          <input formControlName="sendInvite" type="checkbox" class="mt-0.5" data-testid="shop-send-invite" />
+          <span>
+            Send an invite link instead of a password
+            <span class="block text-xs text-gray-500">The owner opens the link on their phone and picks their own password. It works for 72 hours.</span>
+          </span>
+        </label>
         <div class="mt-2 flex justify-end gap-2 sm:col-span-2">
           <button type="button" class="app-btn app-btn-secondary app-btn-md" (click)="closeCreate()">Cancel</button>
           <button type="submit" class="app-btn app-btn-primary app-btn-md" [disabled]="createForm.invalid || busy()">

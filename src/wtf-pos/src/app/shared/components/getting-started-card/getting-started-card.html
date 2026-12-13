@@ -1,0 +1,152 @@
+@switch (view()) {
+  @case ('offline') {
+    <section
+      class="bg-surface flex items-center gap-3 rounded-2xl p-4 text-sm text-gray-600 shadow-md ring-1 ring-black/5"
+      aria-label="Getting started"
+      data-testid="getting-started-offline"
+    >
+      <app-icon name="icon-cloud-off" [class]="'h-5 w-5 shrink-0 text-gray-400'" />
+      <p>{{ offlineMessage }}</p>
+    </section>
+  }
+
+  @case ('hidden') {
+    <section
+      class="bg-surface flex flex-wrap items-center gap-3 rounded-2xl p-4 shadow-md ring-1 ring-black/5"
+      aria-labelledby="getting-started-hidden-title"
+      data-testid="getting-started-hidden"
+    >
+      <app-icon name="icon-assignment-turned-in" [class]="'h-5 w-5 shrink-0 text-gray-500'" />
+      <div class="min-w-0 flex-1">
+        <h2 id="getting-started-hidden-title" class="text-sm font-semibold text-gray-900">Getting started</h2>
+        <p class="text-xs text-gray-500">The checklist is hidden. Show it again on the dashboard.</p>
+      </div>
+      <button
+        type="button"
+        class="app-btn app-btn-secondary app-btn-sm min-h-11 sm:min-h-0"
+        data-testid="getting-started-show-again"
+        [disabled]="busy()"
+        (click)="showAgain()"
+      >
+        Show again
+      </button>
+    </section>
+  }
+
+  @case ('all-set') {
+    <section
+      class="bg-surface flex flex-wrap items-center gap-3 rounded-2xl p-4 shadow-md ring-1 ring-black/5 motion-safe:animate-[modal-pop_0.2s_ease-out]"
+      aria-labelledby="getting-started-done-title"
+      data-testid="getting-started-all-set"
+    >
+      <span class="bg-brand/10 rounded-full p-2">
+        <app-icon name="icon-check" [class]="'text-brand-ink h-5 w-5'" />
+      </span>
+      <div class="min-w-0 flex-1">
+        <h2 id="getting-started-done-title" class="text-sm font-semibold text-gray-900">You are all set</h2>
+        <p class="text-xs text-gray-500">Your shop is ready. Enjoy the first rush.</p>
+      </div>
+      <button type="button" class="app-btn app-btn-secondary app-btn-sm min-h-11 sm:min-h-0" (click)="finish()">
+        Done
+      </button>
+    </section>
+  }
+
+  @case ('progress') {
+    @if (mode() === 'dashboard') {
+      <!-- Phones: one line with the progress and the next step. -->
+      <section
+        class="bg-surface flex items-center gap-3 rounded-2xl px-4 py-3 shadow-md ring-1 ring-black/5 md:hidden"
+        aria-label="Getting started"
+        data-testid="getting-started-compact"
+      >
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold text-gray-900">Getting started</p>
+          <div class="mt-1 flex items-center gap-2">
+            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+              <div class="bg-brand h-full rounded-full transition-[width] duration-200 ease-out" [style.width.%]="state()?.percent ?? 0"></div>
+            </div>
+            <span class="shrink-0 text-xs text-gray-500 tabular-nums">{{ state()?.percent ?? 0 }}%</span>
+          </div>
+        </div>
+        <a
+          class="app-btn app-btn-primary app-btn-sm min-h-11 shrink-0"
+          data-testid="getting-started-continue"
+          [routerLink]="nextRow()?.info?.route ?? wizardRoute"
+        >
+          Continue
+        </a>
+      </section>
+    }
+
+    <section
+      class="bg-surface flex-col gap-4 rounded-2xl p-4 shadow-md ring-1 ring-black/5 sm:p-5"
+      [class]="mode() === 'dashboard' ? 'hidden md:flex' : 'flex'"
+      aria-labelledby="getting-started-title"
+      data-testid="getting-started-card"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="getting-started-title" class="text-base font-semibold text-gray-900">Getting started</h2>
+          <p class="text-xs text-gray-500 sm:text-sm">A few steps to get your shop ready for its first order.</p>
+        </div>
+        <button
+          type="button"
+          class="app-btn app-btn-ghost app-btn-sm"
+          title="Hide the checklist. Show it again from Shop."
+          data-testid="getting-started-hide"
+          [disabled]="busy()"
+          (click)="hide()"
+        >
+          Hide
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div
+          class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100"
+          role="progressbar"
+          aria-label="Getting started progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="state()?.percent ?? 0"
+          [attr.aria-valuetext]="progressText()"
+          data-testid="getting-started-progress"
+        >
+          <div class="bg-brand h-full rounded-full transition-[width] duration-200 ease-out" [style.width.%]="state()?.percent ?? 0"></div>
+        </div>
+        <span class="shrink-0 text-sm font-medium text-gray-700 tabular-nums">{{ progressText() }}</span>
+      </div>
+
+      <ul class="divide-y divide-gray-100">
+        @for (row of rows(); track row.step.key) {
+          <li class="flex items-center gap-3 py-3" [attr.data-testid]="'getting-started-row-' + row.step.key">
+            <span
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              [class]="row.step.state === 'done' ? 'bg-brand/10' : 'bg-gray-100'"
+            >
+              <app-icon
+                [name]="row.step.state === 'done' ? 'icon-check' : row.info.icon"
+                [class]="row.step.state === 'done' ? 'text-brand-ink h-4.5 w-4.5' : 'h-4.5 w-4.5 text-gray-500'"
+              />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium" [class]="row.step.state === 'done' ? 'text-gray-500 line-through decoration-gray-300' : 'text-gray-900'">
+                {{ row.info.label }}
+              </p>
+              <p class="truncate text-xs text-gray-500">
+                {{ row.step.state === 'done' ? row.info.doneHint : row.info.hint }}
+                <span class="sr-only">({{ stateLabel(row) }})</span>
+              </p>
+            </div>
+            @if (row.step.state !== 'done') {
+              <a class="app-btn app-btn-secondary app-btn-sm min-h-11 shrink-0 sm:min-h-0" [routerLink]="row.info.route">
+                {{ row.info.action }}
+              </a>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}

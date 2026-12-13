@@ -59,6 +59,8 @@
     </div>
   </div>
 
+  <app-starter-menu-banner (review)="reviewHiddenProducts()" (published)="showPublishedProducts()" />
+
   <app-side-drawer
     [isOpen]="isFiltersOpen()"
     [title]="'Product Filters'"
@@ -328,6 +330,8 @@
                         </span>
                         @if (product.isActive) {
                           <app-badge variant="success">Active</app-badge>
+                        } @else if (product.isStarterHidden) {
+                          <app-badge variant="amber">Hidden</app-badge>
                         } @else {
                           <app-badge variant="error">Inactive</app-badge>
                         }
@@ -339,6 +343,8 @@
                   <div class="hidden lg:col-span-2 lg:flex lg:justify-center">
                     @if (product.isActive) {
                       <app-badge variant="success">Active</app-badge>
+                    } @else if (product.isStarterHidden) {
+                      <app-badge variant="amber">Hidden</app-badge>
                     } @else {
                       <app-badge variant="error">Inactive</app-badge>
                     }

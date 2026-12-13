@@ -40,6 +40,7 @@ interface Editor {
   cart: Sig<CartItemDto[]>;
   customers: Sig<CustomerDto[]>;
   products: () => ProductDto[];
+  isMenuEmpty: () => boolean;
   productsCache: Sig<ProductDto[]>;
   bundlePromotions: Sig<PromotionListItemDto[]>;
   discountedProductPromotions: Sig<DiscountedProductPromotionDto[]>;
@@ -540,6 +541,8 @@ describe('OrderEditor', () => {
             canVoidOrdersDirectly: () => false,
             canApproveVoids: () => false,
             canCreateCustomerInOrder: () => canCreateCustomer,
+            isOwnerOrAdmin: () => false,
+            roles$: of([]),
           },
         },
         { provide: OrderService, useValue: orderService },
@@ -2129,12 +2132,17 @@ describe('OrderEditor', () => {
       catalog.products.set([]);
       await start();
       expect(t.products().length).toBe(0);
+      expect(t.isMenuEmpty()).toBe(true);
+      expect(fixture.nativeElement.querySelector('app-empty-menu-state')?.textContent).toContain(
+        'Ask your manager to publish the menu',
+      );
 
       catalog.products.set(ALL_PRODUCTS);
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
 
+      expect(t.isMenuEmpty()).toBe(false);
       expect(t.products().length).toBe(5);
       expect(t.productsBySubCategory()[ProductSubCategoryEnum.Coffee].map((p) => p.id)).toEqual(['latte', 'mocha']);
     });

@@ -82,6 +82,22 @@ describe('PlatformService', () => {
     expect(http.expectOne(`${base}/audit-logs?tenantId=t1`).request.method).toBe('GET');
   });
 
+  it('creates, revokes and reads onboarding invites on the shop routes', () => {
+    const { service, http } = setupHttpService(PlatformService);
+
+    service.createInvite('t1').subscribe();
+    expect(http.expectOne(`${base}/tenants/t1/invites`).request.method).toBe('POST');
+
+    service.revokeInvite('t1').subscribe();
+    expect(http.expectOne(`${base}/tenants/t1/invites`).request.method).toBe('DELETE');
+
+    service.getTenantOnboarding('t1').subscribe();
+    expect(http.expectOne(`${base}/tenants/t1/onboarding`).request.method).toBe('GET');
+
+    service.getOnboarding().subscribe();
+    expect(http.expectOne(`${base}/onboarding`).request.method).toBe('GET');
+  });
+
   it('replaces the shop session when signing in as a person, and leaving removes it', () => {
     const { service } = setupHttpService(PlatformService);
     localStorage.setItem('refreshToken', 'old');

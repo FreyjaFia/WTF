@@ -135,6 +135,41 @@ describe('PlatformTenantsComponent', () => {
     expect(el.querySelector('[data-testid="secret-password"]')?.textContent).toBe('Abc123xyz');
   });
 
+  it('sends an invite by default and shows the link instead of a password', () => {
+    const { fixture, el, platform, buttonWith } = render([]);
+    platform.createTenant.mockReturnValue(
+      of({
+        tenant: shop({}),
+        ownerUsername: 'moon.owner',
+        temporaryPassword: '',
+        inviteToken: 'tok-9',
+        inviteExpiresAt: '2026-11-04T00:00:00Z',
+      }),
+    );
+
+    buttonWith('New shop')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLInputElement>('[data-testid="shop-send-invite"]')!.checked).toBe(true);
+    const values: Record<string, string> = {
+      name: 'Moon Brew',
+      slug: 'moonbrew',
+      ownerFirstName: 'Mo',
+      ownerLastName: 'On',
+      ownerUsername: 'moon.owner',
+    };
+    for (const [name, value] of Object.entries(values)) {
+      const input = el.querySelector<HTMLInputElement>(`[formControlName="${name}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    el.querySelector('.app-dialog form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(platform.createTenant).toHaveBeenCalledWith(expect.objectContaining({ sendInvite: true }));
+    expect(el.querySelector('[data-testid="secret-link"]')?.textContent).toBe(`${window.location.origin}/welcome/tok-9`);
+    expect(el.querySelector('[data-testid="secret-password"]')).toBeNull();
+  });
+
   it('preselects the cheapest paid plan and lists only active plans', () => {
     const { fixture, el, buttonWith } = render([]);
 

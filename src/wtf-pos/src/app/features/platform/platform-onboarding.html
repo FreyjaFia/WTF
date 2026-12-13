@@ -1,0 +1,192 @@
+<div class="flex h-full flex-col p-4 pb-0 sm:p-6">
+  <div class="mb-4 flex shrink-0 flex-col gap-3 sm:mb-6">
+    <div class="flex flex-col gap-1">
+      <h1 class="shrink-0 text-xl font-bold text-gray-900 sm:text-2xl">Onboarding</h1>
+      <p class="text-xs text-gray-500 sm:text-sm">
+        How far each new shop got, and who needs a nudge. {{ stuckCount() }} without an order after a week.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-3">
+      <div
+        class="mb-2 flex w-full min-w-0 items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 transition-colors focus-within:bg-surface focus-within:ring-2 focus-within:ring-gray-200 md:mb-0 md:max-w-[26rem] md:flex-1"
+      >
+        <app-search-input [control]="search" placeholder="Search by shop or owner" ariaLabel="Search onboarding" />
+      </div>
+
+      <div class="ml-auto flex items-center justify-end gap-2">
+        <app-filter-button [count]="activeFilterCount()" (pressed)="filtersOpen.set(true)" />
+        <button
+          class="app-btn app-btn-ghost p-2"
+          [class.opacity-70]="refreshing()"
+          type="button"
+          (click)="refresh()"
+          [disabled]="refreshing()"
+          aria-label="Refresh onboarding"
+        >
+          <app-icon
+            name="icon-refresh"
+            [class]="refreshing() ? 'h-5 w-5 animate-spin text-gray-600' : 'h-5 w-5 text-gray-600 transition-colors hover:text-gray-900'"
+            [fill]="'currentColor'"
+          />
+        </button>
+      </div>
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <div class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{{ message }}</div>
+  }
+
+  <app-side-drawer
+    [isOpen]="filtersOpen()"
+    [title]="'Onboarding Filters'"
+    [subtitle]="'Refine the onboarding list'"
+    [showOnDesktop]="true"
+    (closed)="filtersOpen.set(false)"
+  >
+    <div class="space-y-3">
+      <div class="flex justify-end">
+        <button type="button" class="app-btn app-btn-secondary app-btn-xs" (click)="clearFilters()">Clear all</button>
+      </div>
+      <div class="rounded-xl border border-gray-200 bg-surface p-3">
+        <label class="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm text-gray-700">
+          <span>Stuck only (no order after 7 days)</span>
+          <span class="flex items-center gap-2">
+            <span class="text-xs text-gray-500">{{ stuckCount() }}</span>
+            <input type="checkbox" class="checkbox checkbox-sm" data-testid="filter-stuck" [checked]="stuckOnly()" (change)="toggleStuck()" />
+          </span>
+        </label>
+      </div>
+      <div class="rounded-xl border border-gray-200 bg-surface p-3">
+        <p class="mb-3 text-xs font-semibold tracking-wide text-gray-500 uppercase">Invite</p>
+        <div class="space-y-2">
+          @for (option of inviteOptions; track option.id) {
+            <label class="flex cursor-pointer items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm text-gray-700">
+              <span>{{ option.label }}</span>
+              <span class="flex items-center gap-2">
+                <span class="text-xs text-gray-500">{{ inviteCount(option.id) }}</span>
+                <input
+                  type="checkbox"
+                  class="checkbox checkbox-sm"
+                  [attr.data-testid]="'filter-invite-' + option.id"
+                  [checked]="isInviteSelected(option.id)"
+                  (change)="toggleInvite(option.id)"
+                />
+              </span>
+            </label>
+          }
+        </div>
+      </div>
+      <div class="rounded-xl border border-gray-200 bg-surface p-3">
+        <p class="mb-3 text-xs font-semibold tracking-wide text-gray-500 uppercase">Status</p>
+        <div class="space-y-2">
+          @for (option of statusOptions; track option.id) {
+            <label class="flex cursor-pointer items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm text-gray-700">
+              <span>{{ option.label }}</span>
+              <span class="flex items-center gap-2">
+                <span class="text-xs text-gray-500">{{ statusCount(option.id) }}</span>
+                <input
+                  type="checkbox"
+                  class="checkbox checkbox-sm"
+                  [attr.data-testid]="'filter-status-' + option.id"
+                  [checked]="isStatusSelected(option.id)"
+                  (change)="toggleStatus(option.id)"
+                />
+              </span>
+            </label>
+          }
+        </div>
+      </div>
+    </div>
+  </app-side-drawer>
+
+  @if (loading()) {
+    <div class="flex justify-center py-8"><span class="loading loading-spinner loading-lg"></span></div>
+  } @else {
+    <app-pull-to-refresh [refreshing]="refreshing()" (refreshTriggered)="refresh()">
+      @if (visible().length === 0) {
+        <div class="rounded-lg bg-surface p-8 text-center shadow-lg">
+          <div class="mb-3 flex justify-center"><app-icon name="icon-assignment-turned-in" [class]="'h-12 w-12 opacity-60'" /></div>
+          <p class="text-lg font-semibold text-gray-700">No shops found</p>
+          <p class="text-sm text-gray-500">Try adjusting your search or filters</p>
+        </div>
+      } @else {
+        <div class="space-y-2 lg:space-y-3" data-testid="onboarding-table">
+          <div class="sticky top-0 z-10 hidden grid-cols-12 items-start gap-4 border-b border-gray-100 bg-surface px-4 pt-3 pb-5 lg:grid">
+            <div class="col-span-3"><app-sort-header label="Shop" [active]="sortColumn() === 'name'" [direction]="sortDirection()" (sorted)="toggleSort('name')" /></div>
+            <div class="col-span-2"><app-sort-header label="Status" align="center" [active]="sortColumn() === 'status'" [direction]="sortDirection()" (sorted)="toggleSort('status')" /></div>
+            <div class="col-span-2"><app-sort-header label="Progress" [active]="sortColumn() === 'progress'" [direction]="sortDirection()" (sorted)="toggleSort('progress')" /></div>
+            <div class="col-span-2"><app-sort-header label="Invite" align="center" [active]="sortColumn() === 'invite'" [direction]="sortDirection()" (sorted)="toggleSort('invite')" /></div>
+            <div class="col-span-2"><app-sort-header label="Days to first order" align="center" [active]="sortColumn() === 'firstOrder'" [direction]="sortDirection()" (sorted)="toggleSort('firstOrder')" /></div>
+            <div class="col-span-1"><app-sort-header label="Age" align="center" [active]="sortColumn() === 'age'" [direction]="sortDirection()" (sorted)="toggleSort('age')" /></div>
+          </div>
+
+          @for (row of pager.rows(); track row.tenantId) {
+            <a
+              [routerLink]="shopLink(row)"
+              [attr.data-testid]="'onboarding-' + row.slug"
+              [attr.aria-label]="'Open ' + row.name"
+              class="relative flex cursor-pointer items-center gap-3 rounded-xl border border-gray-100 bg-surface px-4 py-3 no-underline shadow-sm transition-shadow duration-200 hover:z-10 hover:shadow-md lg:grid lg:grid-cols-12 lg:gap-4 lg:border-0 lg:py-4 lg:shadow-lg lg:hover:shadow-xl"
+            >
+              <div class="min-w-0 flex-1 lg:col-span-3">
+                <h3 class="truncate text-sm font-semibold text-gray-900 lg:text-base">{{ row.name }}</h3>
+                <p class="truncate text-xs text-gray-500">{{ row.slug }}{{ row.ownerUsername ? ' · ' + row.ownerUsername : '' }}</p>
+                <div class="mt-1 flex flex-wrap items-center gap-2 lg:hidden">
+                  <app-platform-chip [text]="row.statusName" [tone]="statusTone(row.status)" />
+                  <app-platform-chip [text]="inviteLabel(row)" [tone]="inviteTone(row.inviteState)" />
+                  @if (row.stuck) {
+                    <app-platform-chip text="Stuck" tone="amber" />
+                  }
+                  <span class="text-xs text-gray-500">{{ row.percent }}% done</span>
+                </div>
+              </div>
+
+              <div class="hidden flex-col items-center gap-1 lg:col-span-2 lg:flex">
+                <app-platform-chip [text]="row.statusName" [tone]="statusTone(row.status)" />
+                @if (row.stuck) {
+                  <app-platform-chip text="Stuck" tone="amber" />
+                }
+              </div>
+              <div class="hidden items-center gap-2 lg:col-span-2 lg:flex">
+                <div
+                  class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100"
+                  role="progressbar"
+                  [attr.aria-label]="row.name + ' progress'"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  [attr.aria-valuenow]="row.percent"
+                >
+                  <div class="bg-brand h-full rounded-full" [style.width.%]="row.percent"></div>
+                </div>
+                <span class="w-10 text-right text-xs text-gray-600 tabular-nums">{{ row.percent }}%</span>
+              </div>
+              <div class="hidden lg:col-span-2 lg:flex lg:justify-center">
+                <app-platform-chip [text]="inviteLabel(row)" [tone]="inviteTone(row.inviteState)" />
+              </div>
+              <div class="hidden text-center text-sm text-gray-700 tabular-nums lg:col-span-2 lg:block">
+                @if (row.daysToFirstOrder !== null) {
+                  {{ row.daysToFirstOrder }} {{ row.daysToFirstOrder === 1 ? 'day' : 'days' }}
+                } @else {
+                  <span class="text-gray-400">No order yet</span>
+                }
+              </div>
+              <div class="hidden text-center text-sm text-gray-700 lg:col-span-1 lg:block" [title]="'Created ' + (row.createdAt | date: 'mediumDate')">
+                {{ row.daysSinceCreated }}d
+              </div>
+            </a>
+          }
+
+          <app-pagination
+            label="Onboarding pages"
+            [page]="pager.page()"
+            [pageSize]="pager.pageSize()"
+            [totalCount]="pager.totalCount()"
+            (pageChange)="pager.goTo($event)"
+            (pageSizeChange)="pager.setPageSize($event)"
+          />
+        </div>
+      }
+    </app-pull-to-refresh>
+  }
+</div>

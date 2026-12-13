@@ -1,0 +1,300 @@
+<div class="flex h-full min-h-0 flex-col md:items-center md:justify-center md:py-6">
+  <div
+    class="flex min-h-0 w-full flex-1 flex-col md:max-h-full md:max-w-2xl md:flex-none md:rounded-2xl md:bg-surface md:shadow-lg md:ring-1 md:ring-black/5"
+    data-testid="getting-started-wizard"
+  >
+    <header class="shrink-0 px-4 pt-4 md:px-6 md:pt-6">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase" data-testid="wizard-step-count">
+          <span class="hidden sm:inline">Getting started &middot; </span>Step {{ stepIndex() + 1 }} of {{ steps.length }}
+        </p>
+        <button
+          type="button"
+          class="app-btn app-btn-ghost app-btn-sm"
+          data-testid="wizard-skip-all"
+          [disabled]="busy()"
+          (click)="skipWizard()"
+        >
+          Do this later
+        </button>
+      </div>
+      <ol class="mt-3 grid grid-cols-3 gap-2" aria-label="Getting started steps">
+        @for (item of steps; track item.id; let i = $index) {
+          <li
+            class="flex flex-col gap-1.5"
+            [attr.aria-current]="stepState(i) === 'current' ? 'step' : null"
+            [attr.data-testid]="'wizard-progress-' + item.id"
+          >
+            <span
+              class="h-1.5 rounded-full transition-colors duration-200 ease-out"
+              [class]="stepState(i) === 'next' ? 'bg-gray-200' : 'bg-brand'"
+              aria-hidden="true"
+            ></span>
+            <span
+              class="text-xs leading-tight wrap-break-word"
+              [class]="stepState(i) === 'current' ? 'font-semibold text-gray-900' : 'text-gray-500'"
+            >
+              {{ item.title }}
+              @if (stepState(i) === 'done') {
+                <span class="sr-only">(done)</span>
+              }
+            </span>
+          </li>
+        }
+      </ol>
+    </header>
+
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
+      @if (loadError(); as message) {
+        <div class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">{{ message }}</div>
+      }
+
+      @for (item of [current()]; track item.id) {
+        <section class="motion-safe:animate-[app-fade-in_0.2s_ease-out]" [attr.aria-labelledby]="'wizard-heading-' + item.id">
+          <h1
+            #stepHeading
+            tabindex="-1"
+            class="text-xl font-bold text-gray-900 outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:text-2xl"
+            [id]="'wizard-heading-' + item.id"
+            data-testid="wizard-heading"
+          >
+            {{ item.title }}
+          </h1>
+          <p class="mt-1 text-sm text-gray-500">{{ item.intro }}</p>
+
+          @switch (item.id) {
+            @case ('shop') {
+              <form class="mt-5 flex flex-col gap-4" [formGroup]="shopForm" (ngSubmit)="next()">
+                <div>
+                  <p class="text-sm font-semibold text-gray-900">Shop name</p>
+                  <p class="mt-1 text-base text-gray-800" data-testid="wizard-shop-name">{{ brand()?.shopName ?? '...' }}</p>
+                  <p class="text-xs text-gray-500">You can change the name later on the Branding page.</p>
+                </div>
+                <div>
+                  <label class="mb-1 block text-sm font-semibold text-gray-900" for="wizard-phone">Phone</label>
+                  <input
+                    id="wizard-phone"
+                    type="tel"
+                    inputmode="tel"
+                    autocomplete="tel"
+                    formControlName="phone"
+                    placeholder="0917 123 4567"
+                    class="input w-full border-transparent bg-gray-50 focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand/20"
+                  />
+                </div>
+                <div>
+                  <label class="mb-1 block text-sm font-semibold text-gray-900" for="wizard-address">Address</label>
+                  <textarea
+                    id="wizard-address"
+                    rows="2"
+                    autocomplete="street-address"
+                    formControlName="address"
+                    placeholder="Street, barangay, city"
+                    class="textarea w-full border-transparent bg-gray-50 focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand/20"
+                  ></textarea>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-lg font-bold text-gray-500">
+                    @if (logoUrl(); as url) {
+                      <img [src]="url" alt="Your shop logo" class="h-full w-full object-contain" />
+                    } @else {
+                      <span aria-hidden="true">{{ (brand()?.shopName ?? '?').charAt(0).toUpperCase() }}</span>
+                    }
+                  </span>
+                  <div class="min-w-0">
+                    <label class="app-btn app-btn-secondary app-btn-sm min-h-11 cursor-pointer sm:min-h-0" for="wizard-logo">
+                      {{ uploadingLogo() ? 'Uploading...' : logoUrl() ? 'Change logo' : 'Add a logo' }}
+                    </label>
+                    <input
+                      id="wizard-logo"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      class="sr-only"
+                      [disabled]="uploadingLogo()"
+                      (change)="chooseLogo($event)"
+                    />
+                    <p class="mt-1 text-xs text-gray-500">Optional. PNG or JPG under 5 MB.</p>
+                  </div>
+                </div>
+              </form>
+            }
+
+            @case ('menu') {
+              <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label="Choose how to start your menu">
+                <button
+                  type="button"
+                  class="flex min-h-32 flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed"
+                  [class]="starterMenu() === 'blank' ? 'border-brand bg-brand/5' : 'border-gray-200 hover:border-gray-300'"
+                  [class.opacity-50]="starterMenu() === 'coffee'"
+                  [attr.aria-pressed]="starterMenu() === 'blank'"
+                  [disabled]="busy() || starterMenu() !== 'none'"
+                  data-testid="wizard-menu-blank"
+                  (click)="chooseMenu('blank')"
+                >
+                  <app-icon name="icon-file" [class]="'h-6 w-6 text-gray-500'" />
+                  <span class="text-base font-semibold text-gray-900">Blank menu</span>
+                  <span class="text-sm text-gray-500">Add your own products one by one.</span>
+                </button>
+                <button
+                  type="button"
+                  class="flex min-h-32 flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed"
+                  [class]="starterMenu() === 'coffee' ? 'border-brand bg-brand/5' : 'border-gray-200 hover:border-gray-300'"
+                  [class.opacity-50]="starterMenu() === 'blank'"
+                  [attr.aria-pressed]="starterMenu() === 'coffee'"
+                  [disabled]="busy() || starterMenu() !== 'none'"
+                  data-testid="wizard-menu-coffee"
+                  (click)="chooseMenu('coffee')"
+                >
+                  <app-icon name="icon-coffee" [class]="'h-6 w-6 text-gray-500'" />
+                  <span class="text-base font-semibold text-gray-900">Coffee shop starter</span>
+                  @if (preview(); as p) {
+                    <span class="text-sm text-gray-600">
+                      {{ p.categoryCount }} categories, {{ p.productCount }} products@if (p.sampleNames.length > 0) {<span class="text-gray-500">, like {{ p.sampleNames.slice(0, 4).join(', ') }}</span>}
+                    </span>
+                  }
+                  <span class="text-xs text-gray-500">Prices are examples. Check them before you publish.</span>
+                </button>
+              </div>
+
+              @if (starterMenu() !== 'none') {
+                <p class="mt-3 text-xs text-gray-500">Already chosen. Change single products any time from the Products list.</p>
+              }
+
+              @if (starterMenu() === 'coffee') {
+                @if (hiddenCount() > 0) {
+                  <div class="mt-4 flex flex-col gap-3 rounded-xl bg-amber-50 p-4 sm:flex-row sm:items-center" data-testid="wizard-publish-panel">
+                    <p class="flex-1 text-sm text-amber-900">
+                      {{ hiddenCount() }} products are hidden until you publish your menu.
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                      <a class="app-btn app-btn-secondary app-btn-sm min-h-11 sm:min-h-0" [routerLink]="productsRoute">Review prices</a>
+                      <button
+                        type="button"
+                        class="app-btn app-btn-primary app-btn-sm min-h-11 sm:min-h-0"
+                        data-testid="wizard-publish"
+                        [disabled]="busy()"
+                        (click)="publishMenu()"
+                      >
+                        Publish menu
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <p class="mt-4 rounded-xl bg-brand/5 p-4 text-sm text-gray-800" role="status">Your menu is published.</p>
+                }
+              }
+            }
+
+            @case ('staff') {
+              <form class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2" [formGroup]="staffForm" (ngSubmit)="next()">
+                <div>
+                  <label class="mb-1 block text-sm font-semibold text-gray-900" for="wizard-first-name">First name</label>
+                  <input
+                    id="wizard-first-name"
+                    type="text"
+                    autocomplete="off"
+                    formControlName="firstName"
+                    class="input w-full border-transparent bg-gray-50 focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand/20"
+                  />
+                </div>
+                <div>
+                  <label class="mb-1 block text-sm font-semibold text-gray-900" for="wizard-last-name">Last name</label>
+                  <input
+                    id="wizard-last-name"
+                    type="text"
+                    autocomplete="off"
+                    formControlName="lastName"
+                    class="input w-full border-transparent bg-gray-50 focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand/20"
+                  />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="mb-1 block text-sm font-semibold text-gray-900" for="wizard-username">Username</label>
+                  <input
+                    id="wizard-username"
+                    type="text"
+                    autocomplete="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    formControlName="username"
+                    class="input w-full border-transparent bg-gray-50 focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand/20"
+                  />
+                </div>
+                <div class="sm:col-span-2">
+                  <p class="text-sm font-semibold text-gray-900">Role</p>
+                  <p class="mt-1 text-sm text-gray-700">Cashier</p>
+                  <p class="text-xs text-gray-500">We make a first password and show it once, so you can pass it on.</p>
+                </div>
+              </form>
+            }
+          }
+        </section>
+      }
+    </div>
+
+    <footer
+      class="shrink-0 border-t border-gray-100 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:rounded-b-2xl md:px-6 md:pb-4"
+      data-testid="wizard-actions"
+    >
+      <div class="flex items-center gap-2">
+        <button type="button" class="app-btn app-btn-ghost app-btn-md min-h-11" data-testid="wizard-back" [disabled]="busy()" (click)="back()">
+          <app-icon name="icon-back" [class]="'h-4 w-4'" />
+          Back
+        </button>
+        <span class="flex-1"></span>
+        @if (step() === 'staff') {
+          <button
+            #addLaterButton
+            type="button"
+            class="app-btn app-btn-secondary app-btn-md min-h-11"
+            data-testid="wizard-skip"
+            [disabled]="busy()"
+            (click)="skip()"
+          >
+            Add later
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="app-btn app-btn-secondary app-btn-md min-h-11"
+            data-testid="wizard-skip"
+            [disabled]="busy()"
+            (click)="skip()"
+          >
+            Skip for now
+          </button>
+        }
+        <button
+          type="button"
+          class="app-btn app-btn-primary app-btn-md min-h-11"
+          data-testid="wizard-next"
+          [disabled]="busy()"
+          (click)="next()"
+        >
+          @if (busy()) {
+            <span class="loading loading-spinner loading-sm"></span>
+          }
+          {{ isLast() ? (staffForm.dirty ? 'Add cashier' : 'Finish') : 'Next' }}
+        </button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+@if (showDiscard()) {
+  <app-confirm-dialog
+    variant="warning"
+    icon="icon-back"
+    heading="Discard Changes?"
+    confirmLabel="Discard"
+    cancelLabel="Keep Editing"
+    confirmPlacement="secondary"
+    (confirmed)="confirmDiscard()"
+    (cancelled)="cancelDiscard()"
+  >
+    You have unsaved changes that will be lost if you leave this step.
+  </app-confirm-dialog>
+}
+
+@if (secret(); as s) {
+  <app-secret-dialog [data]="s" (closed)="closeSecret()" />
+}

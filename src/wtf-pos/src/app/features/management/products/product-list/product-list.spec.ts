@@ -92,6 +92,8 @@ describe('ProductListComponent', () => {
             canWriteProducts: vi.fn(() => canWrite),
             canAddProducts: vi.fn(() => canWrite),
             canWriteBranchProducts: vi.fn(() => false),
+            isOwnerOrAdmin: vi.fn(() => false),
+            roles$: of([]),
           },
         },
         { provide: BranchService, useValue: branchState },
@@ -146,6 +148,25 @@ describe('ProductListComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Latte');
     expect(fixture.nativeElement.textContent).toContain('1 – 4 of 4');
+  });
+
+  it('calls a starter product waiting for Publish menu "Hidden", not "Inactive"', () => {
+    setup();
+    service['getProductsPaged'].mockReturnValue(
+      of(
+        paged([
+          product({ id: 's1', name: 'Kapeng Barako', isActive: false, isStarterHidden: true }),
+          product({ id: 'm1', name: 'Mug', isActive: false }),
+        ]),
+      ),
+    );
+    fixture.detectChanges();
+    const rows = Array.from(fixture.nativeElement.querySelectorAll('app-badge')) as HTMLElement[];
+    const text = rows.map((b) => b.textContent?.trim());
+
+    expect(text).toContain('Hidden');
+    expect(text).toContain('Inactive');
+    expect(text.filter((t) => t === 'Hidden').length).toBe(2);
   });
 
   it('is loading while the request is pending', () => {

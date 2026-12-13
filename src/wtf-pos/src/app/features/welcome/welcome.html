@@ -1,0 +1,150 @@
+<main class="flex min-h-dvh flex-col items-stretch md:items-center md:justify-center md:p-6">
+  <div
+    class="bg-surface flex w-full flex-1 flex-col border-t-4 px-5 pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:max-w-md md:flex-none md:rounded-2xl md:px-8 md:pb-8 md:shadow-lg md:ring-1 md:ring-black/5"
+    [style.border-top-color]="accent()"
+    data-testid="welcome-card"
+  >
+    @switch (view()) {
+      @case ('loading') {
+        <div class="flex flex-1 items-center justify-center py-16" role="status">
+          <span class="loading loading-spinner loading-lg" aria-hidden="true"></span>
+          <span class="sr-only">Opening your invite...</span>
+        </div>
+      }
+
+      @case ('offline') {
+        <div class="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center" data-testid="welcome-offline">
+          <h1 class="text-xl font-bold text-gray-900">You are offline</h1>
+          <p class="text-sm text-gray-600">Connect to the internet, then try again.</p>
+          <button type="button" class="app-btn app-btn-primary app-btn-md min-h-11" (click)="retry()">Try again</button>
+        </div>
+      }
+
+      @case ('dead') {
+        <div class="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center" data-testid="welcome-dead">
+          <h1 class="text-xl font-bold text-gray-900">This link has expired or was already used.</h1>
+          <p class="text-sm text-gray-600">Ask WTF POS for a new link.</p>
+          @if (invite()?.supportContact; as contact) {
+            <p class="text-sm text-gray-600">Contact: <span class="font-medium text-gray-900">{{ contact }}</span></p>
+          }
+        </div>
+      }
+
+      @case ('form') {
+        @if (invite(); as inv) {
+          <div class="flex flex-col items-center text-center">
+            @if (inv.logoUrl) {
+              <img [src]="inv.logoUrl" [alt]="inv.shopName + ' logo'" class="h-16 w-16 rounded-2xl object-contain" referrerpolicy="no-referrer" />
+            } @else {
+              <span
+                class="flex h-16 w-16 items-center justify-center rounded-2xl text-2xl font-bold text-white"
+                [style.background-color]="accent()"
+                aria-hidden="true"
+                data-testid="welcome-monogram"
+              >
+                {{ monogram() }}
+              </span>
+            }
+            <p class="mt-3 text-sm font-medium text-gray-600">{{ inv.shopName }}</p>
+            <h1 class="mt-1 text-2xl font-bold text-gray-900" data-testid="welcome-greeting">Hi {{ inv.ownerFirstName }}</h1>
+            <p class="mt-1 text-sm text-gray-600">Choose a password to open your shop.</p>
+          </div>
+
+          <form class="mt-6 flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <div>
+              <label class="mb-1 block text-sm font-semibold text-gray-900" for="welcome-username">Username</label>
+              <input
+                id="welcome-username"
+                type="text"
+                autocomplete="username"
+                class="input w-full cursor-default border-transparent bg-gray-100 text-gray-700"
+                [value]="inv.username"
+                readonly
+                data-testid="welcome-username"
+              />
+            </div>
+
+            <div>
+              <div class="mb-1 flex items-center justify-between">
+                <label class="block text-sm font-semibold text-gray-900" for="welcome-password">Password</label>
+                <button
+                  type="button"
+                  class="app-btn app-btn-ghost app-btn-xs min-h-11 sm:min-h-0"
+                  [attr.aria-pressed]="showPassword()"
+                  aria-controls="welcome-password welcome-confirm"
+                  data-testid="welcome-toggle"
+                  (click)="toggleShowPassword()"
+                >
+                  {{ showPassword() ? 'Hide passwords' : 'Show passwords' }}
+                </button>
+              </div>
+              <input
+                id="welcome-password"
+                [type]="showPassword() ? 'text' : 'password'"
+                autocomplete="new-password"
+                formControlName="password"
+                aria-describedby="welcome-rules"
+                class="input w-full border-transparent bg-gray-50 focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand/20"
+                data-testid="welcome-password"
+                (blur)="checkRules()"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-sm font-semibold text-gray-900" for="welcome-confirm">Type it again</label>
+              <input
+                id="welcome-confirm"
+                [type]="showPassword() ? 'text' : 'password'"
+                autocomplete="new-password"
+                formControlName="confirm"
+                class="input w-full border-transparent bg-gray-50 focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand/20"
+                [attr.aria-invalid]="confirmError() ? 'true' : null"
+                [attr.aria-describedby]="confirmError() ? 'welcome-confirm-error' : null"
+                data-testid="welcome-confirm"
+              />
+              @if (confirmError(); as message) {
+                <p id="welcome-confirm-error" class="text-error mt-1 text-sm" data-testid="welcome-confirm-error">{{ message }}</p>
+              }
+            </div>
+
+            <ul id="welcome-rules" class="flex flex-col gap-1 text-sm" aria-live="polite" data-testid="welcome-rules">
+              @for (rule of rules(); track rule.problem) {
+                <li
+                  class="flex items-center gap-2"
+                  [class]="rule.ok === null ? 'text-gray-600' : rule.ok ? 'text-green-700' : 'text-red-700'"
+                  [attr.data-testid]="'welcome-rule-' + rule.problem"
+                  [attr.data-state]="rule.ok === null ? 'unchecked' : rule.ok ? 'ok' : 'problem'"
+                >
+                  <span aria-hidden="true" class="w-4 text-center">{{ rule.ok === null ? '·' : rule.ok ? '✓' : '✗' }}</span>
+                  <span>
+                    {{ rule.label }}
+                    @if (rule.ok === false) {
+                      <span class="sr-only">(not met)</span>
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+
+            @if (serverError(); as message) {
+              <p class="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert" data-testid="welcome-error">{{ message }}</p>
+            }
+
+            <button
+              type="submit"
+              class="app-btn app-btn-primary app-btn-md mt-2 min-h-12 w-full"
+              data-testid="welcome-submit"
+              [disabled]="saving()"
+            >
+              @if (saving()) {
+                <span class="loading loading-spinner loading-sm"></span>
+              }
+              Set password and start
+            </button>
+            <p class="text-center text-xs text-gray-500">This link works until {{ inv.expiresAt | date: 'MMM d, h:mm a' }}.</p>
+          </form>
+        }
+      }
+    }
+  </div>
+</main>

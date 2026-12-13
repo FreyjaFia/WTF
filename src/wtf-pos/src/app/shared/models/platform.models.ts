@@ -30,12 +30,15 @@ export interface CreateTenantRequest {
   ownerUsername: string;
   isTrial: boolean;
   planCode: string;
+  sendInvite?: boolean;
 }
 
 export interface CreatedTenantDto {
   tenant: PlatformTenantDto;
   ownerUsername: string;
   temporaryPassword: string;
+  inviteToken?: string | null;
+  inviteExpiresAt?: string | null;
 }
 
 export interface PasswordResetDto {
@@ -81,3 +84,35 @@ export const PLATFORM_STATUS = {
   Suspended: 3,
   Cancelled: 4,
 } as const;
+
+export type InviteState = 'none' | 'open' | 'accepted' | 'expired' | 'revoked';
+
+export interface PlatformInviteDto {
+  token: string;
+  expiresAt: string;
+  username: string;
+}
+
+export interface PlatformOnboardingRowDto {
+  tenantId: string;
+  name: string;
+  slug: string;
+  planName: string | null;
+  status: number;
+  statusName: string;
+  createdAt: string;
+  percent: number;
+  wizardCompleted: boolean;
+  starterMenu: 'none' | 'blank' | 'coffee';
+  shopDetails: boolean;
+  menu: boolean;
+  staff: boolean;
+  firstOrder: boolean;
+  firstOrderAt: string | null;
+  daysToFirstOrder: number | null;
+  daysSinceCreated: number;
+  stuck: boolean;
+  inviteState: InviteState;
+  inviteExpiresAt: string | null;
+  ownerUsername: string | null;
+}
