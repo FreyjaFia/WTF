@@ -20,7 +20,9 @@ public static class PlanFeatureCatalog
         [PlanFeatures.Audit] = new("Audit log", "See who changed what.", "Control"),
         [PlanFeatures.CustomRoles] = new("Custom roles", "Create your own roles and choose what each can do.", "Control"),
         [PlanFeatures.Kitchen] = new("Kitchen board", "A screen for the people who make the orders, with its own steps from New to Served.", "Customer ordering"),
-        [PlanFeatures.Branches] = new("Branches", "Run several locations, each with its own orders, stock and staff.", "Control")
+        [PlanFeatures.Branches] = new("Branches", "Run several locations, each with its own orders, stock and staff.", "Control"),
+        [PlanFeatures.Branding] = new("Brand look", "Your own colours in the app, a login headline and footer text, and a branded look on receipts.", "Brand"),
+        [PlanFeatures.WhiteLabel] = new("White label", "Hides every Powered by line, so the app shows only your shop.", "Brand")
     };
 
     public static IReadOnlyList<PlanFeatureEntry> Entries { get; } =

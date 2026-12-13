@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { AuthLoadingService, AuthService, BrandService, ImageCacheService } from '@core/services';
+import { BrandLogoComponent } from '@shared/components/brand-logo/brand-logo';
 import { BranchSwitcherComponent } from '@shared/components/branch-switcher/branch-switcher';
 import { AvatarComponent } from '@shared/components/avatar/avatar';
 import { NeedsAttentionButtonComponent } from '@shared/components/needs-attention-button/needs-attention-button';
@@ -14,9 +15,11 @@ import { AppRoutes } from '@shared/constants/app-routes';
   imports: [
     AvatarComponent,
     BranchSwitcherComponent,
+    BrandLogoComponent,
     NeedsAttentionButtonComponent,
     NotificationBellComponent,
     ProfileMenuComponent,
+    RouterLink,
     StaffEnvelopeComponent,
   ],
   templateUrl: './header.html',
@@ -31,6 +34,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
   private readonly imageCache = inject(ImageCacheService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly authLoading = inject(AuthLoadingService);
+
+  protected readonly homeRoute = (): string => this.authService.homeRoute();
 
   protected imageUrl: string | null = null;
   protected userFullName = 'User';

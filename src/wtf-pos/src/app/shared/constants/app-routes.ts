@@ -77,6 +77,7 @@ export const AppRoutes = {
   ManagementAuditLogs: '/management/audit-logs',
   ManagementShop: '/management/shop',
   ManagementShopBranding: '/management/shop/branding',
+  ManagementShopLook: '/management/shop/look',
   ManagementShopPlan: '/management/shop/plan',
   ManagementSetup: '/management/setup',
   ManagementSuppliers: '/management/setup/suppliers',

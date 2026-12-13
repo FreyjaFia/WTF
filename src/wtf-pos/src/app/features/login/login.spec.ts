@@ -28,6 +28,7 @@ describe('Login', () => {
     canReadStockMovements: ReturnType<typeof vi.fn>;
     canReadItems: ReturnType<typeof vi.fn>;
     canOpenManagementMenu: ReturnType<typeof vi.fn>;
+    homeRoute: () => string;
   };
   let alerts: { error: ReturnType<typeof vi.fn> };
   let offline: { getPendingSyncCount: ReturnType<typeof vi.fn> };
@@ -72,6 +73,7 @@ describe('Login', () => {
       canReadStockMovements: vi.fn(() => false),
       canReadItems: vi.fn(() => false),
       canOpenManagementMenu: vi.fn(() => false),
+      homeRoute: () => AuthService.prototype.homeRoute.call(auth),
     };
     alerts = { error: vi.fn() };
     offline = { getPendingSyncCount: vi.fn(() => Promise.resolve(0)) };

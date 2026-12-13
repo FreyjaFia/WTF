@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { PlatformService } from '@core/services';
+import { BrandService, PlatformService } from '@core/services';
 import { IconComponent } from '@shared/components/icons/icon/icon';
 import { ThemeSwitcherComponent } from '@shared/components/theme-switcher/theme-switcher';
 import { AppRoutes } from '@shared/constants/app-routes';
@@ -20,6 +20,7 @@ interface PlatformNavItem {
 export class PlatformShellComponent {
   private readonly platform = inject(PlatformService);
   private readonly router = inject(Router);
+  private readonly brand = inject(BrandService);
 
   protected readonly nav: PlatformNavItem[] = [
     { label: 'Overview', icon: 'icon-dashboard', link: AppRoutes.PlatformOverview },
@@ -27,6 +28,10 @@ export class PlatformShellComponent {
     { label: 'Plans', icon: 'icon-tag', link: AppRoutes.PlatformPlans },
     { label: 'Logs', icon: 'icon-audit-logs', link: AppRoutes.PlatformLog },
   ];
+
+  constructor() {
+    this.brand.suspendLook();
+  }
 
   protected signOut(): void {
     this.platform.logout();

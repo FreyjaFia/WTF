@@ -5,11 +5,14 @@ import {
   AlertService,
   AuthLoadingService,
   AuthService,
+  BrandService,
   ModalStackService,
   OfflineOrderService,
 } from '@core/services';
 import { appVersion } from '@environments/version';
+import { BrandLogoComponent } from '@shared/components/brand-logo/brand-logo';
 import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
+import { PoweredByComponent } from '@shared/components/powered-by/powered-by';
 import { ThemeSwitcherComponent } from '@shared/components/theme-switcher/theme-switcher';
 import { AppRoutes } from '@shared/constants/app-routes';
 import { LoginLockedError } from '@shared/models';
@@ -17,10 +20,11 @@ import { finalize, timeout } from 'rxjs/operators';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, ConfirmDialogComponent, ThemeSwitcherComponent],
+  imports: [ReactiveFormsModule, BrandLogoComponent, ConfirmDialogComponent, PoweredByComponent, ThemeSwitcherComponent],
   templateUrl: './login.html',
 })
 export class Login implements OnInit, OnDestroy {
+  protected readonly brand = inject(BrandService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly authLoading = inject(AuthLoadingService);
@@ -209,31 +213,6 @@ export class Login implements OnInit, OnDestroy {
   }
 
   private getPostLoginRoute(): string {
-    if (this.auth.canReadManagement()) {
-      return AppRoutes.Dashboard;
-    }
-
-    if (this.auth.canWriteOrders()) {
-      return AppRoutes.OrdersEditor;
-    }
-
-    if (this.auth.canReadOrders()) {
-      return AppRoutes.OrdersList;
-    }
-
-    if (this.auth.canReadKitchen()) {
-      return AppRoutes.Kitchen;
-    }
-
-    if (this.auth.canReadStockMovements()) {
-      return AppRoutes.InventoryAttention;
-    }
-
-    if (this.auth.canReadItems()) {
-      return AppRoutes.InventoryItems;
-    }
-
-    // A custom role can hold only Management permissions (for example expenses or customers).
-    return this.auth.canOpenManagementMenu() ? AppRoutes.ManagementRoot : AppRoutes.OrdersList;
+    return this.auth.homeRoute();
   }
 }

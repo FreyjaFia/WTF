@@ -15,7 +15,7 @@ public partial class PlanFeatureDriftTests
 
     // Words added by a later script. The 20261130 script is a record of what it did and is never edited, so it knows only the
     // words that existed then; each later script is checked below.
-    private static readonly string[] AddedLater = [PlanFeatures.Kitchen, PlanFeatures.Branches];
+    private static readonly string[] AddedLater = [PlanFeatures.Kitchen, PlanFeatures.Branches, PlanFeatures.Branding, PlanFeatures.WhiteLabel];
 
     private static string[] WordsOf20261130() => [.. PlanFeatures.Gateable.Except(AddedLater)];
 
@@ -86,8 +86,19 @@ public partial class PlanFeatureDriftTests
         var header = Regex.Match(script, @"valid plan feature words are now:\s*(?<words>[a-z,\s\-]+?)\.", RegexOptions.Singleline);
         header.Success.ShouldBeTrue("the script header no longer names the valid words");
 
-        Words(header.Groups["words"].Value.Replace("--", " ")).ShouldBe(PlanFeatures.Gateable.Except([PlanFeatures.Branches]));
+        Words(header.Groups["words"].Value.Replace("--", " ")).ShouldBe(PlanFeatures.Gateable.Except([PlanFeatures.Branches, PlanFeatures.Branding, PlanFeatures.WhiteLabel]));
         script.ShouldContain("WHERE Code IN ('pro', 'business')");
         script.ShouldContain("'kitchen'");
+    }
+
+    [Fact]
+    public void TheBrandScript_GrantsBrandingToProAndBusiness_AndWhiteLabelToBusinessOnly()
+    {
+        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Sql", "20270111_add_whitelabel_brand.sql"));
+
+        script.ShouldContain("'" + PlanFeatures.Branding + "'");
+        script.ShouldContain("'" + PlanFeatures.WhiteLabel + "'");
+        script.ShouldContain("WHERE Code IN ('pro', 'business')");
+        script.ShouldContain("WHERE Code = 'business'");
     }
 }

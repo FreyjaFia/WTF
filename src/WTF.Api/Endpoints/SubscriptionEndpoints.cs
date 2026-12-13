@@ -2,6 +2,7 @@ using MediatR;
 using WTF.Api.Common.Auth;
 using WTF.Api.Features.Branding;
 using WTF.Api.Features.Subscriptions;
+using WTF.Calculations.Subscriptions;
 
 namespace WTF.Api.Endpoints;
 
@@ -22,6 +23,15 @@ public static class SubscriptionEndpoints
 
         brand.MapPut("/", async (BrandDto body, ISender sender) => Results.Ok(await sender.Send(new UpdateBrandCommand(body))))
             .RequireAuthorization(AppPolicies.BrandManage);
+
+        brand.MapPut("/look", async (BrandLookBody body, ISender sender) =>
+                Results.Ok(await sender.Send(new UpdateBrandLookCommand(body.PrimaryColor, body.ThemeBase, body.LoginHeadline, body.FooterText))))
+            .RequireAuthorization(AppPolicies.BrandManage)
+            .RequireAuthorization(AppPolicies.RequireFeature(PlanFeatures.Branding));
+
+        brand.MapGet("/white-label", async (ISender sender) => Results.Ok(await sender.Send(new GetWhiteLabelStatusQuery())))
+            .RequireAuthorization(AppPolicies.BrandManage)
+            .RequireAuthorization(AppPolicies.RequireFeature(PlanFeatures.WhiteLabel));
 
         brand.MapPost("/logo", async (IFormFile file, ISender sender) =>
             {

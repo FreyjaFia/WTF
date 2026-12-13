@@ -143,7 +143,7 @@ export class PlatformTenantDetailComponent implements OnInit {
     receiptHeader: new FormControl('', { nonNullable: true }),
     receiptFooter: new FormControl('', { nonNullable: true }),
     registrationText: new FormControl('', { nonNullable: true }),
-    primaryColor: new FormControl('#6f4e37', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^#[0-9a-fA-F]{6}$/)] }),
+    primaryColor: new FormControl('', { nonNullable: true, validators: [Validators.pattern(/^(#[0-9a-fA-F]{6})?$/)] }),
   });
 
   protected readonly status = PLATFORM_STATUS;
@@ -438,6 +438,7 @@ export class PlatformTenantDetailComponent implements OnInit {
       receiptHeader: v.receiptHeader || null,
       receiptFooter: v.receiptFooter || null,
       registrationText: v.registrationText || null,
+      primaryColor: v.primaryColor || null,
     };
 
     this.run(this.platform.setBrand(tenant.id, body), (saved) => {
@@ -505,7 +506,7 @@ export class PlatformTenantDetailComponent implements OnInit {
       receiptHeader: brand.receiptHeader ?? '',
       receiptFooter: brand.receiptFooter ?? '',
       registrationText: brand.registrationText ?? '',
-      primaryColor: brand.primaryColor,
+      primaryColor: brand.primaryColor ?? '',
     });
   }
 

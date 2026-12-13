@@ -14,6 +14,7 @@ import {
 } from '@core/services';
 import { appVersion } from '@environments/version';
 import { BranchSwitcherComponent } from '@shared/components/branch-switcher/branch-switcher';
+import { BrandLogoComponent } from '@shared/components/brand-logo/brand-logo';
 import { AvatarComponent } from '@shared/components/avatar/avatar';
 import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog';
 import { IconComponent } from '@shared/components/icons/icon/icon';
@@ -33,6 +34,7 @@ import { filter, map } from 'rxjs';
     RouterLinkActive,
     AvatarComponent,
     BranchSwitcherComponent,
+    BrandLogoComponent,
     IconComponent,
     ConfirmDialogComponent,
     NeedsAttentionButtonComponent,
@@ -50,6 +52,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
   protected readonly branchService = inject(BranchService);
   protected readonly router = inject(Router);
   protected readonly routes = AppRoutes;
+  protected readonly homeRoute = (): string => this.authService.homeRoute();
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),

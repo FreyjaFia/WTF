@@ -20,6 +20,8 @@ public static class PlanFeatures
     public const string CustomRoles = "customroles";
     public const string Kitchen = "kitchen";
     public const string Branches = "branches";
+    public const string Branding = "branding";
+    public const string WhiteLabel = "whitelabel";
 
     public static readonly IReadOnlyList<PlanFeatureDefinition> Catalog =
     [
@@ -33,7 +35,9 @@ public static class PlanFeatures
         new(Audit, []),
         new(CustomRoles, []),
         new(Kitchen, []),
-        new(Branches, [])
+        new(Branches, []),
+        new(Branding, []),
+        new(WhiteLabel, [Branding])
     ];
 
     public static readonly IReadOnlyList<string> Gateable = [.. Catalog.Select(f => f.Key)];

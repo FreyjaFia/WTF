@@ -16,7 +16,7 @@
   }
   @case ('error') {
     <div class="flex h-full flex-col items-center justify-center gap-4 bg-gray-50 px-4 text-center">
-      <img src="/assets/images/logo_new.png" alt="WTF Logo" class="h-24 w-24" />
+      <div class="h-24 w-24"><app-brand-logo /></div>
       <p class="text-sm text-gray-600" role="alert">{{ errorMessage() }}</p>
       <button type="button" class="app-btn app-btn-primary app-btn-md" (click)="loadMenu()">
         Try again
@@ -39,13 +39,17 @@
                 [class.flex-col]="isSidebarCollapsed()"
                 [class.justify-between]="!isSidebarCollapsed()"
               >
-                <span
-                  class="min-w-0 truncate text-2xl font-bold tracking-widest text-neutral"
-                  [class.flex-1]="!isSidebarCollapsed()"
-                  [title]="brand.displayName()"
-                  data-testid="sidebar-brand"
-                  >{{ brand.displayName() }}</span
-                >
+                <span class="flex min-w-0 items-center gap-2" [class.flex-1]="!isSidebarCollapsed()" data-testid="sidebar-brand-mark">
+                  <app-brand-logo [size]="32" [decorative]="true" />
+                  @if (!isSidebarCollapsed()) {
+                    <span
+                      class="min-w-0 truncate text-2xl font-bold tracking-widest text-neutral"
+                      [title]="brand.displayName()"
+                      data-testid="sidebar-brand"
+                      >{{ brand.displayName() }}</span
+                    >
+                  }
+                </span>
                 <div class="flex flex-none items-center gap-0.5" [class.flex-col]="isSidebarCollapsed()">
                   <ng-container *ngTemplateOutlet="envelopeTpl; context: { align: 'start' }" />
                 </div>
@@ -165,6 +169,7 @@
           <div class="navbar shrink-0 border-b border-gray-200 bg-surface px-3 shadow-md sm:hidden">
             <div class="flex-1">
               <span class="flex min-w-0 items-center gap-2 text-2xl font-bold tracking-tight">
+                <app-brand-logo [size]="32" [decorative]="true" />
                 <span class="truncate text-neutral">{{ brand.displayName() }}</span>
               </span>
             </div>

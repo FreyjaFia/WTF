@@ -20,6 +20,8 @@ export const PLAN_FEATURE_KEYS = [
   'customroles',
   'kitchen',
   'branches',
+  'branding',
+  'whitelabel',
 ] as const;
 
 export type PlanFeatureKey = (typeof PLAN_FEATURE_KEYS)[number];
@@ -37,6 +39,8 @@ export const PlanFeatureCatalog: readonly PlanFeatureDefinition[] = [
   { key: 'customroles', label: 'Custom roles', description: 'Create your own roles and choose what each can do.', group: 'Control', needs: [] },
   { key: 'kitchen', label: 'Kitchen board', description: 'A screen for the people who make the orders, with its own steps from New to Served.', group: 'Customer ordering', needs: [] },
   { key: 'branches', label: 'Branches', description: 'Run several locations, each with its own orders, stock and staff.', group: 'Control', needs: [] },
+  { key: 'branding', label: 'Brand look', description: 'Your own colours in the app, a login headline and footer text, and a branded look on receipts.', group: 'Brand', needs: [] },
+  { key: 'whitelabel', label: 'White label', description: 'Hides every Powered by line, so the app shows only your shop.', group: 'Brand', needs: ['branding'] },
 ];
 
 export function isKnownFeature(key: string): boolean {

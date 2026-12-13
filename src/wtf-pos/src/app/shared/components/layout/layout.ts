@@ -17,7 +17,7 @@ export class LayoutComponent implements AfterViewInit, OnDestroy {
 
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly subscription = inject(SubscriptionService);
-  private readonly brand = inject(BrandService);
+  protected readonly brand = inject(BrandService);
   private readonly branches = inject(BranchService);
   private resizeObserver?: ResizeObserver;
   private mediaQuery?: MediaQueryList;

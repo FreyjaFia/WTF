@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { ServiceErrorMessages, SuccessMessages } from '@core/messages';
-import { AlertService, ImageDownloadService } from '@core/services';
+import { AlertService, BrandService, ImageDownloadService } from '@core/services';
 import {
   CartBundleItemDto,
   CartItemDto,
@@ -59,19 +59,32 @@ export class OrderReceiptComponent implements OnInit {
   private readonly receiptEl = viewChild.required<ElementRef<HTMLElement>>('receiptEl');
   private readonly imageDownloadService = inject(ImageDownloadService);
   private readonly alertService = inject(AlertService);
+  private readonly brand = inject(BrandService);
   private logoLoadPromise: Promise<void> | null = null;
 
   public readonly data = input<ReceiptData | null>(null);
 
   protected readonly isGenerating = signal(false);
-  protected readonly logoDataUri = signal(OrderReceiptComponent.logoPath);
+  protected readonly shop = this.brand.brand;
+  protected readonly shopName = this.brand.shopName;
+  protected readonly poweredBy = this.brand.showPoweredBy;
+  protected readonly logoSource = computed(
+    () => this.brand.logoUrl() ?? (this.brand.brand() ? null : OrderReceiptComponent.logoPath),
+  );
+  protected readonly logoDataUri = signal(this.logoSource() ?? '');
 
   public ngOnInit(): void {
     this.logoLoadPromise = this.loadLogo();
   }
 
   private async loadLogo(): Promise<void> {
-    const sources = this.getLogoSources();
+    const wanted = this.logoSource();
+    if (!wanted) {
+      return;
+    }
+
+    this.logoDataUri.set(wanted);
+    const sources = this.getLogoSources(wanted);
     for (const source of sources) {
       const fromFetch = await this.dataUrlFromFetch(source);
       if (fromFetch) {
@@ -98,8 +111,13 @@ export class OrderReceiptComponent implements OnInit {
     });
   }
 
-  private getLogoSources(): string[] {
+  private getLogoSources(wanted: string): string[] {
     const sources = new Set<string>();
+    if (wanted !== OrderReceiptComponent.logoPath) {
+      sources.add(wanted);
+      return [...sources];
+    }
+
     sources.add(OrderReceiptComponent.logoPath);
     sources.add('assets/images/logo_new.png');
 
@@ -176,6 +194,10 @@ export class OrderReceiptComponent implements OnInit {
   }
 
   private async waitForLogoRender(): Promise<void> {
+    if (this.logoSource() && !this.logoDataUri().startsWith('data:')) {
+      this.logoLoadPromise = this.loadLogo();
+    }
+
     await this.ensureEmbeddedLogoSource();
 
     const logo = this.receiptEl().nativeElement.querySelector(

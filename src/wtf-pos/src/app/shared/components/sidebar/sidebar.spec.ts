@@ -138,7 +138,7 @@ describe('SidebarComponent', () => {
       of({ firstName: 'A', lastName: 'B', imageUrl: 'http://x/a.png' }),
     );
     expect(fakes.imageCache.cacheUrl).toHaveBeenCalledWith('http://x/a.png');
-    expect(el.querySelector('img')!.getAttribute('src')).toBe('resolved:http://x/a.png');
+    expect(el.querySelector('img:not(.app-brand-logo)')!.getAttribute('src')).toBe('resolved:http://x/a.png');
   });
 
   it('falls back to the cached profile on error', async () => {

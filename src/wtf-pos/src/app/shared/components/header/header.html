@@ -1,7 +1,13 @@
 <div class="navbar shrink-0 border-b border-gray-200 bg-surface px-3 shadow-md sm:px-6">
   <div class="min-w-0 flex-1">
-    <a class="flex min-w-0 items-center gap-2 text-2xl font-bold tracking-tight">
-      <span class="truncate text-neutral">{{ brand.displayName() }}</span>
+    <a
+      [routerLink]="homeRoute()"
+      class="flex min-w-0 items-center gap-2 rounded-lg text-2xl font-bold tracking-tight"
+      [attr.aria-label]="brand.shopName() + ' home'"
+      data-testid="header-brand"
+    >
+      <app-brand-logo [size]="32" [decorative]="true" />
+      <span class="truncate text-neutral" [title]="brand.displayName()">{{ brand.displayName() }}</span>
     </a>
   </div>
   <div class="flex shrink-0 items-center gap-1 sm:gap-4">

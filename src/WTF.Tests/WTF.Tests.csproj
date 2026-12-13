@@ -35,6 +35,9 @@
     <None Include="..\..\tools\sql\20261210_add_kitchen_board.sql"
           Link="Sql\20261210_add_kitchen_board.sql"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tools\sql\20270111_add_whitelabel_brand.sql"
+          Link="Sql\20270111_add_whitelabel_brand.sql"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

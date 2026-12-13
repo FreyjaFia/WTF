@@ -45,6 +45,22 @@ export class ThemeService {
     }
   }
 
+  public setDefaultIfUnset(id: ThemeId): void {
+    try {
+      if (localStorage.getItem(THEME_STORAGE_KEY)) {
+        return;
+      }
+    } catch {
+      return;
+    }
+
+    const theme = findTheme(id);
+    if (theme && theme.id !== this.themeId()) {
+      this.themeId.set(theme.id);
+      this.apply(theme);
+    }
+  }
+
   private readStoredTheme(): ThemeId {
     try {
       return findTheme(localStorage.getItem(THEME_STORAGE_KEY))?.id ?? DEFAULT_THEME_ID;

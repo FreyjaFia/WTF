@@ -8,7 +8,7 @@ import { AppRoutes } from '@shared/constants/app-routes';
 import { BrandDto } from '@shared/models/subscription.models';
 
 type BrandField = {
-  name: Exclude<keyof BrandDto, 'logoUrl' | 'seniorPwdEnabled' | 'vatRegistered' | 'kitchenBoardEnabled' | 'kitchenAlertsEnabled' | 'kitchenPushChanges' | 'kitchenTargetMinutes' | 'voidApprovalMode' | 'voidRequestExpiryMinutes'>;
+  name: Exclude<keyof BrandDto, 'logoUrl' | 'primaryColor' | 'accentColor' | 'themeBase' | 'loginHeadline' | 'footerText' | 'websiteUrl' | 'brandVersion' | 'lookEnabled' | 'showPoweredBy' | 'seniorPwdEnabled' | 'vatRegistered' | 'kitchenBoardEnabled' | 'kitchenAlertsEnabled' | 'kitchenPushChanges' | 'kitchenTargetMinutes' | 'voidApprovalMode' | 'voidRequestExpiryMinutes'>;
   label: string;
   placeholder: string;
 };
@@ -23,7 +23,6 @@ const BRAND_FIELDS: BrandField[] = [
   { name: 'receiptHeader', label: 'Receipt header', placeholder: '' },
   { name: 'receiptFooter', label: 'Receipt footer', placeholder: '' },
   { name: 'registrationText', label: 'Registration text (receipt)', placeholder: '' },
-  { name: 'primaryColor', label: 'Colour', placeholder: '#6f4e37' },
 ];
 
 @Component({
@@ -53,7 +52,6 @@ export class BrandPageComponent implements OnInit {
     receiptHeader: [''],
     receiptFooter: [''],
     registrationText: [''],
-    primaryColor: ['#6f4e37', [Validators.required, Validators.pattern(/^#[0-9a-fA-F]{6}$/)]],
     seniorPwdEnabled: [false],
     vatRegistered: [false],
     kitchenBoardEnabled: [false],
@@ -174,7 +172,6 @@ export class BrandPageComponent implements OnInit {
       receiptHeader: brand.receiptHeader ?? '',
       receiptFooter: brand.receiptFooter ?? '',
       registrationText: brand.registrationText ?? '',
-      primaryColor: brand.primaryColor,
       seniorPwdEnabled: brand.seniorPwdEnabled ?? false,
       vatRegistered: brand.vatRegistered ?? false,
       kitchenBoardEnabled: brand.kitchenBoardEnabled ?? false,

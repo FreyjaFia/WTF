@@ -53,6 +53,7 @@ import { UserEditorComponent } from '@features/management/users/user-editor/user
 import { UserListComponent } from '@features/management/users/user-list/user-list';
 import { UsersComponent } from '@features/management/users/users';
 import { BrandPageComponent } from '@features/management/brand/brand-page';
+import { BrandLookPageComponent } from '@features/management/brand-look/brand-look-page';
 import { SubscriptionPageComponent } from '@features/management/subscription/subscription-page';
 import { ExpensesComponent } from '@features/management/expenses/expenses';
 import { BranchesComponent } from '@features/management/branches/branches';
@@ -611,6 +612,13 @@ export const routes: Routes = [
             canActivate: [roleGuard],
             canDeactivate: [unsavedChangesGuard],
             data: { permission: Permissions.OrdersSyncPolicy },
+          },
+          {
+            path: 'shop/look',
+            component: BrandLookPageComponent,
+            canActivate: [roleGuard],
+            canDeactivate: [unsavedChangesGuard],
+            data: { permission: Permissions.BrandManage },
           },
           {
             path: 'shop/plan',

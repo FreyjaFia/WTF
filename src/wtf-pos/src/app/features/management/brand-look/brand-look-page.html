@@ -1,0 +1,326 @@
+<div class="flex h-full min-h-0 flex-col" data-testid="brand-look">
+  <div class="mb-4 flex shrink-0 items-start gap-4 pt-4 sm:mb-6 md:pt-0">
+    <a
+      draggable="false"
+      class="app-btn app-btn-ghost mt-1 shrink-0 p-2"
+      [routerLink]="shopRoute"
+      aria-label="Go back"
+      title="Back"
+      data-testid="look-back"
+    >
+      <app-icon name="icon-back" [class]="'h-5 w-5 text-gray-600'" />
+    </a>
+    <div class="flex min-w-0 flex-col gap-1">
+      <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">Brand look</h1>
+      <p class="text-xs text-gray-500 sm:text-sm">Your colour, your starting style and the words on the login page</p>
+    </div>
+  </div>
+
+  @if (isLoading()) {
+    <div class="flex justify-center py-8"><span class="loading loading-spinner loading-lg"></span></div>
+  } @else if (!inPlan()) {
+    <div class="card rounded-xl bg-surface shadow-lg" data-testid="look-not-in-plan">
+      <div class="card-body items-start gap-2">
+        <h2 class="text-base font-semibold text-gray-900">Brand look is not in your plan</h2>
+        @if (planNames()) {
+          <p class="text-sm font-medium text-gray-700">Available in {{ planNames() }}.</p>
+        }
+        <p class="text-sm text-gray-500">
+          Your colour and login text are saved if you set them before. They come back if you upgrade.
+        </p>
+        @if (canUpgrade()) {
+          <a draggable="false" [routerLink]="planRoute" class="app-btn app-btn-primary app-btn-md mt-2">Plan &amp; billing</a>
+        } @else {
+          <p class="text-sm text-gray-500">Ask the owner to upgrade the plan.</p>
+        }
+      </div>
+    </div>
+  } @else {
+    <form class="flex min-h-0 flex-1 flex-col" [formGroup]="form" (ngSubmit)="save()">
+      <div class="min-h-0 flex-1 overflow-y-auto pr-2 pb-4">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+          <div class="space-y-6">
+            @if (whiteLabel()) {
+              <div class="rounded-xl border border-gray-200 bg-surface px-4 py-3 text-sm text-gray-700" data-testid="look-white-label">
+                White label is on. The Powered by line is hidden everywhere in your app.
+              </div>
+            }
+            <div class="card rounded-xl bg-surface shadow-lg">
+              <div class="card-body space-y-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 class="text-sm font-semibold tracking-wide text-gray-500 uppercase">Colour</h2>
+                  <p class="text-sm text-gray-600" data-testid="look-currently">Currently using: {{ currentlyUsing() }}</p>
+                </div>
+
+                <div role="group" aria-label="Suggested colours" class="grid grid-cols-6 gap-2 sm:grid-cols-12 lg:grid-cols-6 xl:grid-cols-12">
+                  @for (swatch of swatches; track swatch.hex) {
+                    <button
+                      type="button"
+                      class="relative flex h-11 w-full cursor-pointer items-center justify-center rounded-lg border border-gray-200 transition-transform duration-200 ease-out hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      [style.background-color]="swatch.hex"
+                      [attr.aria-label]="swatch.name + ', ' + swatch.hex"
+                      [attr.aria-pressed]="isSelected(swatch.hex)"
+                      [title]="swatch.name + ' ' + swatch.hex"
+                      (click)="pick(swatch.hex)"
+                      [attr.data-testid]="'look-swatch-' + swatch.hex.slice(1)"
+                    >
+                      @if (isSelected(swatch.hex)) {
+                        <app-icon name="icon-check" [class]="'h-5 w-5 text-white drop-shadow'" />
+                      }
+                    </button>
+                  }
+                </div>
+
+                <div>
+                  <label class="mb-2 block text-sm font-semibold text-gray-900" for="look-primaryColor">Your own colour</label>
+                  <div class="flex items-center gap-2">
+                    <input
+                      type="color"
+                      class="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-gray-200 bg-surface p-1"
+                      [value]="pickerValue()"
+                      (input)="pickFromPicker($event)"
+                      aria-label="Pick a colour"
+                      data-testid="look-picker"
+                    />
+                    <label
+                      class="input flex w-full items-center gap-2 border-transparent bg-gray-50 transition-all focus-within:border-brand focus-within:bg-surface"
+                      [class.input-error]="check() && !check()!.isValid"
+                    >
+                      <input
+                        id="look-primaryColor"
+                        type="text"
+                        class="grow bg-transparent outline-none"
+                        formControlName="primaryColor"
+                        [placeholder]="'Style colour: ' + styleChoice().accent"
+                        maxlength="7"
+                        autocomplete="off"
+                        spellcheck="false"
+                        aria-describedby="look-color-result"
+                        data-testid="look-primaryColor"
+                      />
+                    </label>
+                  </div>
+                  <p
+                    id="look-color-result"
+                    class="mt-2 min-h-5 text-sm"
+                    [class.text-error]="check() && !check()!.isValid"
+                    [class.text-gray-500]="!check() || check()!.isValid"
+                    aria-live="polite"
+                    data-testid="look-color-result"
+                  >
+                    @if (check(); as result) {
+                      @if (result.isValid) {
+                        Looks good. Button text turns white or black on its own so it stays easy to read.
+                      } @else {
+                        {{ result.problem }}
+                        @if (result.suggestion) {
+                          <button
+                            type="button"
+                            class="ml-1 cursor-pointer font-semibold text-brand-ink underline"
+                            (click)="useSuggestion()"
+                            data-testid="look-suggestion"
+                          >
+                            Use {{ result.suggestion }}
+                          </button>
+                        }
+                      }
+                    } @else {
+                      No custom colour. The app uses the style's own colour.
+                    }
+                  </p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    class="app-btn app-btn-secondary app-btn-sm"
+                    [disabled]="!hasCustomColor() || !check()?.isValid"
+                    (click)="tryOnApp()"
+                    data-testid="look-try-on"
+                  >
+                    Try on the whole app
+                  </button>
+                  @if (savedColor()) {
+                    <button
+                      type="button"
+                      class="app-btn app-btn-outline-danger app-btn-sm"
+                      (click)="askReset()"
+                      data-testid="look-reset"
+                    >
+                      Reset colours
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="card rounded-xl bg-surface shadow-lg">
+              <div class="card-body space-y-3">
+                <h2 class="text-sm font-semibold tracking-wide text-gray-500 uppercase" id="look-style-label">Starting style</h2>
+                <div role="radiogroup" aria-labelledby="look-style-label" class="grid grid-cols-2 gap-3">
+                  @for (style of styles; track style.id) {
+                    <button
+                      type="button"
+                      role="radio"
+                      class="flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-left transition-colors duration-200 ease-out"
+                      [class.border-brand]="form.controls.themeBase.value === style.id"
+                      [class.border-gray-200]="form.controls.themeBase.value !== style.id"
+                      [attr.aria-checked]="form.controls.themeBase.value === style.id"
+                      (click)="chooseStyle(style.id)"
+                      [attr.data-testid]="'look-style-' + style.id"
+                    >
+                      <span class="h-8 w-8 shrink-0 rounded-full border border-gray-200" [style.background-color]="style.accent"></span>
+                      <span class="min-w-0 text-sm font-semibold text-gray-900">{{ style.label }}</span>
+                    </button>
+                  }
+                </div>
+                <p class="text-xs text-gray-500">
+                  New devices open in this style. Staff can change their own style, and devices that already chose one keep it.
+                </p>
+              </div>
+            </div>
+
+            <div class="card rounded-xl bg-surface shadow-lg">
+              <div class="card-body space-y-4">
+                <h2 class="text-sm font-semibold tracking-wide text-gray-500 uppercase">Login page</h2>
+                <div>
+                  <label class="mb-2 block text-sm font-semibold text-gray-900" for="look-loginHeadline">Headline</label>
+                  <label class="input flex w-full items-center gap-2 border-transparent bg-gray-50 focus-within:border-brand focus-within:bg-surface">
+                    <input
+                      id="look-loginHeadline"
+                      type="text"
+                      class="grow bg-transparent outline-none"
+                      formControlName="loginHeadline"
+                      maxlength="120"
+                      placeholder="POS PORTAL"
+                      data-testid="look-loginHeadline"
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label class="mb-2 block text-sm font-semibold text-gray-900" for="look-footerText">Footer line</label>
+                  <label class="input flex w-full items-center gap-2 border-transparent bg-gray-50 focus-within:border-brand focus-within:bg-surface">
+                    <input
+                      id="look-footerText"
+                      type="text"
+                      class="grow bg-transparent outline-none"
+                      formControlName="footerText"
+                      maxlength="200"
+                      [placeholder]="'© ' + shopName()"
+                      data-testid="look-footerText"
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4 lg:sticky lg:top-0">
+            <div class="card rounded-xl bg-surface shadow-lg">
+              <div class="card-body space-y-4">
+                <h2 class="text-sm font-semibold tracking-wide text-gray-500 uppercase">Preview</h2>
+                <div
+                  class="space-y-4 rounded-xl border border-gray-200 bg-surface p-4"
+                  [style]="previewVariables()"
+                  inert
+                  data-testid="look-preview"
+                >
+                  <div class="flex items-center gap-2 border-b border-gray-200 pb-3">
+                    <app-brand-logo [size]="28" [decorative]="true" />
+                    <span class="truncate text-lg font-bold text-neutral">{{ shopName() }}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" class="app-btn app-btn-primary app-btn-md" data-testid="look-preview-button">Primary action</button>
+                    <button type="button" class="app-btn app-btn-primary app-btn-md bg-brand-hover!">Hover</button>
+                    <button type="button" class="app-btn app-btn-primary app-btn-md" disabled>Disabled</button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-3 text-sm">
+                    <span class="font-semibold text-brand-ink underline">A link</span>
+                    <span class="rounded-lg border border-gray-200 px-3 py-1.5 outline-2 outline-offset-2 outline-(--focus-ring)">Focused</span>
+                    <label class="flex items-center gap-2"><input type="checkbox" class="checkbox checkbox-primary checkbox-sm" checked /> Checked</label>
+                  </div>
+                  <div class="rounded-lg bg-brand-tint px-3 py-2 text-sm font-medium text-brand-tint-ink">A selected row</div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="badge badge-primary">Badge</span>
+                    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Paid</span>
+                    <span class="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Cancelled</span>
+                  </div>
+                </div>
+
+                <div data-testid="look-changes">
+                  <h3 class="mb-1 text-sm font-semibold text-gray-900">What will change</h3>
+                  <ul class="list-disc space-y-0.5 pl-5 text-sm text-gray-600" aria-live="polite">
+                    @for (line of changes(); track line) {
+                      <li>{{ line }}</li>
+                    } @empty {
+                      <li class="list-none -ml-5 text-gray-500">Nothing. The app keeps the style's own colour.</li>
+                    }
+                  </ul>
+                  <p class="mt-2 text-xs text-gray-500">
+                    Success, error and warning colours, charts and the kitchen board stay the same.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="sticky bottom-0 z-10 flex shrink-0 justify-end gap-2 border-t border-gray-200 bg-surface/95 py-3 backdrop-blur-sm"
+        data-testid="look-actions"
+      >
+        <button
+          type="button"
+          class="app-btn app-btn-secondary app-btn-sm"
+          [disabled]="!form.dirty || isSaving()"
+          (click)="discardEdits()"
+          data-testid="look-discard"
+        >
+          Discard changes
+        </button>
+        <button
+          type="submit"
+          class="app-btn app-btn-primary app-btn-sm gap-2"
+          [disabled]="!canSave()"
+          data-testid="look-save"
+        >
+          @if (isSaving()) {
+            <span class="loading loading-spinner loading-sm"></span>
+          }
+          {{ isSaving() ? 'Saving...' : 'Save' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (showDiscardModal()) {
+    <app-confirm-dialog
+      variant="warning"
+      icon="icon-back"
+      heading="Discard Changes?"
+      confirmLabel="Discard"
+      cancelLabel="Keep Editing"
+      confirmPlacement="secondary"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="cancelDiscard()"
+    >
+      You have unsaved changes that will be lost if you leave this page.
+    </app-confirm-dialog>
+  }
+
+  @if (showResetModal()) {
+    <app-confirm-dialog
+      variant="warning"
+      icon="icon-back"
+      heading="Reset colours?"
+      confirmLabel="Reset"
+      cancelLabel="Keep my colour"
+      confirmPlacement="secondary"
+      (confirmed)="confirmReset()"
+      (cancelled)="cancelReset()"
+    >
+      The app goes back to the style's own colour. Your logo and text stay as they are.
+    </app-confirm-dialog>
+  }
+</div>

@@ -10,16 +10,24 @@
       [class.flex-col]="isCollapsed()"
       [class.justify-between]="!isCollapsed()"
     >
-      <!-- The brand gives way to the header icons: it truncates instead of being clipped mid-word. Collapsed, the column centres its children, so the name needs the full width to truncate instead of spilling over the page -->
-      <span
-        class="min-w-0 truncate text-2xl font-bold tracking-widest text-neutral"
+      <!-- The brand gives way to the header icons: it truncates instead of being clipped mid-word -->
+      <a
+        [routerLink]="homeRoute()"
+        class="flex min-w-0 items-center gap-2 rounded-lg"
         [class.flex-1]="!isCollapsed()"
-        [class.w-full]="isCollapsed()"
-        [class.text-center]="isCollapsed()"
-        [title]="brand.displayName()"
-        data-testid="sidebar-brand"
-        >{{ brand.displayName() }}</span
+        [attr.aria-label]="brand.shopName() + ' home'"
+        data-testid="sidebar-brand-link"
       >
+        <app-brand-logo [size]="32" [decorative]="true" />
+        @if (!isCollapsed()) {
+          <span
+            class="min-w-0 truncate text-2xl font-bold tracking-widest text-neutral"
+            [title]="brand.displayName()"
+            data-testid="sidebar-brand"
+            >{{ brand.displayName() }}</span
+          >
+        }
+      </a>
       <div class="flex flex-none items-center gap-0.5" [class.flex-col]="isCollapsed()">
         <app-staff-envelope class="flex-none" align="start" />
         <app-needs-attention-button class="flex-none" />

@@ -13,16 +13,36 @@
   >
     <!-- Brand header -->
     <div style="text-align: center; margin-bottom: 24px">
-      <img
-        [src]="logoDataUri()"
-        alt="WTF"
-        data-receipt-logo
-        loading="eager"
-        decoding="sync"
-        width="88"
-        height="88"
-        style="height: 88px; margin: 0 auto; display: block"
-      />
+      @if (logoSource()) {
+        <img
+          [src]="logoDataUri()"
+          [alt]="shopName()"
+          data-receipt-logo
+          loading="eager"
+          decoding="sync"
+          style="height: 88px; max-width: 100%; margin: 0 auto; display: block; object-fit: contain"
+        />
+      }
+      @if (shop(); as s) {
+        <div
+          data-testid="receipt-shop-name"
+          style="font-family: var(--receipt-heading-font); font-size: 18px; font-weight: 700; margin-top: 8px"
+        >
+          {{ s.shopName }}
+        </div>
+        @if (s.address) {
+          <div data-testid="receipt-shop-address" style="font-size: 12px; color: var(--color-gray-500); margin-top: 4px">{{ s.address }}</div>
+        }
+        @if (s.phone) {
+          <div data-testid="receipt-shop-phone" style="font-size: 12px; color: var(--color-gray-500)">{{ s.phone }}</div>
+        }
+        @if (s.receiptHeader) {
+          <div data-testid="receipt-shop-header" style="font-size: 12px; color: var(--color-gray-600); margin-top: 6px; white-space: pre-line">{{ s.receiptHeader }}</div>
+        }
+        @if (s.registrationText) {
+          <div data-testid="receipt-shop-registration" style="font-size: 11px; color: var(--color-gray-400); margin-top: 4px">{{ s.registrationText }}</div>
+        }
+      }
     </div>
 
     <!-- Order info -->
@@ -366,7 +386,14 @@
         border-top: 2px dashed var(--color-gray-200);
       "
     >
-      <div style="font-size: 11px; color: var(--color-gray-400)">Thank you for your order!</div>
+      @if (shop()?.receiptFooter; as footer) {
+        <div data-testid="receipt-shop-footer" style="font-size: 11px; color: var(--color-gray-500); white-space: pre-line">{{ footer }}</div>
+      } @else {
+        <div style="font-size: 11px; color: var(--color-gray-400)">Thank you for your order!</div>
+      }
+      @if (poweredBy()) {
+        <div data-testid="receipt-powered-by" style="font-size: 10px; color: var(--color-gray-400); margin-top: 8px">Powered by WTF POS</div>
+      }
     </div>
   </div>
 </div>

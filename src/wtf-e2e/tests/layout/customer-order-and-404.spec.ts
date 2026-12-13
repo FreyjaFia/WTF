@@ -60,7 +60,9 @@ test.describe('customer order page and 404 @layout @customer-link', () => {
           const aside = page.locator('aside.app-sidebar');
           await expect(aside).not.toContainText('POS');
           await expect(aside).not.toContainText('Ordering as');
-          await expect(aside.locator('[data-testid="sidebar-brand"]')).toBeVisible();
+          // Collapsed, the sidebar keeps the shop's logo mark and drops the name.
+          await expect(aside.locator('[data-testid="sidebar-brand-mark"]')).toBeVisible();
+          await expect(aside.locator('[data-testid="sidebar-brand"]')).toHaveCount(collapsed ? 0 : 1);
           const asideBox = (await aside.boundingBox())!;
           const triggerBox = (await trigger.boundingBox())!;
           expect(triggerBox.y + triggerBox.height, 'the account row sits at the bottom edge').toBeGreaterThan(asideBox.y + asideBox.height - 24);

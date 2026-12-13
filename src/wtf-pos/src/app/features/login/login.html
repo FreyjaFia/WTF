@@ -8,7 +8,7 @@
     <span class="login-art__awning"></span>
   </div>
 
-  <h1 class="sr-only">Sign in to WTF POS</h1>
+  <h1 class="sr-only">Sign in to {{ brand.shopName() }} POS</h1>
 
   <div
     class="login-layout relative z-10 my-auto flex w-full flex-col items-center gap-8 md:grid md:grid-cols-[auto_minmax(0,28rem)] md:items-center md:justify-center md:gap-x-16 lg:gap-x-24"
@@ -16,13 +16,26 @@
     <div
       class="login-brand flex flex-col items-center text-center md:col-start-1 md:row-start-1 md:justify-self-center"
     >
-      <img
-        src="/assets/images/logo_new.png"
-        alt="WTF Logo"
-        class="mx-auto h-32 w-32 md:h-48 md:w-48"
-      />
-      <span class="login-badge bg-ink text-on-ink mt-6 rounded-full px-6 py-2 text-sm font-medium"
-        >POS PORTAL</span
+      @if (brand.brand()?.websiteUrl; as website) {
+        <a
+          [href]="website"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mx-auto block h-32 w-32 md:h-48 md:w-48"
+          [attr.aria-label]="brand.shopName() + ' website'"
+          data-testid="login-logo-link"
+        >
+          <app-brand-logo />
+        </a>
+      } @else {
+        <div class="mx-auto h-32 w-32 md:h-48 md:w-48" data-testid="login-logo">
+          <app-brand-logo />
+        </div>
+      }
+      <span
+        class="login-badge bg-ink text-on-ink mt-6 max-w-xs rounded-full px-6 py-2 text-sm font-medium wrap-break-word"
+        data-testid="login-headline"
+        >{{ brand.brand()?.loginHeadline || 'POS PORTAL' }}</span
       >
     </div>
 
@@ -121,9 +134,14 @@
       <!-- Footer -->
       <div class="mt-6 text-center md:col-start-2 md:justify-self-center">
         <p class="mb-1 text-xs font-medium text-gray-400">Version v{{ appVersion }}</p>
-        <p class="text-xs text-gray-500">
-          © {{ currentYear }} Wake.Taste.Focus by Faith All rights reserved.
+        <p class="text-xs text-gray-500" data-testid="login-footer">
+          @if (brand.brand()?.footerText; as footer) {
+            {{ footer }}
+          } @else {
+            © {{ currentYear }} {{ brand.shopName() }}. All rights reserved.
+          }
         </p>
+        <app-powered-by class="mt-1 block" />
       </div>
     </div>
   </div>

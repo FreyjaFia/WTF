@@ -1,10 +1,10 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthService } from '@core/services';
+import { AuthService, PlanStore } from '@core/services';
 import { AppRoutes } from '@shared/constants/app-routes';
 
 interface ShopCard {
-  id: 'branding' | 'plan';
+  id: 'branding' | 'look' | 'plan';
   label: string;
   description: string;
   route: string;
@@ -18,6 +18,7 @@ interface ShopCard {
 })
 export class ShopComponent {
   private readonly authService = inject(AuthService);
+  private readonly planStore = inject(PlanStore);
 
   protected readonly cards = computed<ShopCard[]>(() => {
     const cards: ShopCard[] = [];
@@ -26,8 +27,17 @@ export class ShopComponent {
       cards.push({
         id: 'branding',
         label: 'Branding',
-        description: 'Name, logo, colour, contact details and receipt text.',
+        description: 'Name, logo, contact details and receipt text.',
         route: AppRoutes.ManagementShopBranding,
+      });
+    }
+
+    if (this.authService.canManageBrand() && this.planStore.hasFeature('branding')) {
+      cards.push({
+        id: 'look',
+        label: 'Brand look',
+        description: 'Your colour, starting style and the words on the login page.',
+        route: AppRoutes.ManagementShopLook,
       });
     }
 
