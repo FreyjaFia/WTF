@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using System.Text.RegularExpressions;
 using WTF.Api.Common.Catalog;
 using WTF.Api.Common.Tenancy;
+using WTF.Api.Features.Onboarding;
 using WTF.Api.Features.OrderLinks;
 using WTF.Api.Features.Subscriptions;
 using WTF.Api.Features.Users.Enums;
@@ -20,9 +21,10 @@ public record CreateTenantCommand(
     string OwnerLastName,
     string OwnerUsername,
     bool IsTrial = false,
-    string? PlanCode = null) : IRequest<CreatedTenantDto>;
+    string? PlanCode = null,
+    bool SendInvite = false) : IRequest<CreatedTenantDto>;
 
-public partial class CreateTenantHandler(WTFDbContext db, IPlatformAuditService audit, IOptions<SubscriptionOptions> subscriptionOptions) : IRequestHandler<CreateTenantCommand, CreatedTenantDto>
+public partial class CreateTenantHandler(WTFDbContext db, IPlatformAuditService audit, IOptions<SubscriptionOptions> subscriptionOptions, IConfiguration config) : IRequestHandler<CreateTenantCommand, CreatedTenantDto>
 {
     public static readonly string[] ReservedSlugs =
         ["www", "api", "app", "admin", "platform", "shop", "static", "mail", "support", "login", "wtf", "test", "demo", "staging"];
@@ -152,14 +154,29 @@ public partial class CreateTenantHandler(WTFDbContext db, IPlatformAuditService 
             new UserBranch { UserId = ownerId, BranchId = mainBranch.Id, CreatedAt = now },
             new UserBranch { UserId = systemId, BranchId = mainBranch.Id, CreatedAt = now });
 
+        // Only a shop made with an invite link goes through the first-run steps; one made with a temporary password keeps the old, plain start.
+        if (request.SendInvite)
+        {
+            db.TenantOnboardings.Add(new TenantOnboarding { TenantId = tenant.Id, StartedAt = now });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await TenantCatalogTemplate.CopyAsync(db, tenant.Id, ownerId, cancellationToken);
+
+        string? inviteToken = null;
+        DateTime? inviteExpiresAt = null;
+        if (request.SendInvite)
+        {
+            (inviteToken, var expires) = await OwnerInviteService.CreateAsync(db, tenant.Id, ownerId, OwnerInviteService.Lifetime(config), now, cancellationToken);
+            inviteExpiresAt = expires;
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         await audit.LogAsync(PlatformActions.TenantCreated, tenant.Id, $"Created '{name}' ({slug}) on the {plan.Name} plan; first user '{username}'.", cancellationToken: cancellationToken);
 
         var dto = new PlatformTenantDto(tenant.Id, name, slug, tenant.Status, PlatformTenantNames.StatusName(tenant.Status), now, 2, 0, null);
-        return new CreatedTenantDto(dto, username, password);
+        return new CreatedTenantDto(dto, username, request.SendInvite ? string.Empty : password, inviteToken, inviteExpiresAt);
     }
 
     // The username column holds 50 characters, so a long address is cut and ends with a short hash of the whole address to stay unique.

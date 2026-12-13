@@ -277,3 +277,11 @@ public partial class OrderRefund : ITenantOwned
 public partial class VoidRequest : ITenantOwned
 {
 }
+
+public partial class TenantOnboarding : ITenantOwned
+{
+}
+
+public partial class OwnerInvite : ITenantOwned
+{
+}

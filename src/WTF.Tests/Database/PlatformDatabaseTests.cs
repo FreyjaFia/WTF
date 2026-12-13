@@ -56,7 +56,7 @@ public class PlatformDatabaseTests
             await db.SaveChangesAsync();
         }
 
-        return await new CreateTenantHandler(db, Audit(db), Microsoft.Extensions.Options.Options.Create(new WTF.Api.Features.Subscriptions.SubscriptionOptions())).Handle(
+        return await new CreateTenantHandler(db, Audit(db), Microsoft.Extensions.Options.Options.Create(new WTF.Api.Features.Subscriptions.SubscriptionOptions()), new ConfigurationBuilder().Build()).Handle(
             new CreateTenantCommand("Shop " + slug, slug, "Own", "Er", owner, false, "starter"), CancellationToken.None);
     }
 

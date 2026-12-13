@@ -39,6 +39,7 @@ public static class EndpointRegistration
             .MapAudit()
             .MapSchemaScriptHistory()
             .MapSubscriptions()
+            .MapOnboarding()
             .MapPlatform()
             .MapPing();
 

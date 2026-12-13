@@ -1,5 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System;
 
 namespace WTF.Domain.Entities;
 
@@ -36,6 +36,8 @@ public partial class Product
     public Guid TenantId { get; set; }
 
     public bool IsSeniorPwdEligible { get; set; }
+
+    public string? TemplateKey { get; set; }
 
     public virtual ProductCategory Category { get; set; } = null!;
 

@@ -16,7 +16,7 @@ public record PlatformTenantDto(
 
 public record PlatformTenantUserDto(Guid Id, string Username, string FirstName, string LastName, string Role, bool IsActive);
 
-public record CreatedTenantDto(PlatformTenantDto Tenant, string OwnerUsername, string TemporaryPassword);
+public record CreatedTenantDto(PlatformTenantDto Tenant, string OwnerUsername, string TemporaryPassword, string? InviteToken = null, DateTime? InviteExpiresAt = null);
 
 public record PasswordResetDto(string Username, string TemporaryPassword);
 

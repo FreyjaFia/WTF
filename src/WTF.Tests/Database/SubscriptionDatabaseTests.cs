@@ -33,7 +33,7 @@ public class SubscriptionDatabaseTests
     private static async Task<CreatedTenantDto> CreateShopAsync(SqlTestDatabase database, string slug, bool trial = false, string? plan = "pro")
     {
         await using var db = PlatformContext(database);
-        return await new CreateTenantHandler(db, Audit(db), Options.Create(new SubscriptionOptions()))
+        return await new CreateTenantHandler(db, Audit(db), Options.Create(new SubscriptionOptions()), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build())
             .Handle(new CreateTenantCommand("Shop " + slug, slug, "Own", "Er", slug + ".owner", trial, plan), CancellationToken.None);
     }
 
