@@ -65,5 +65,6 @@ internal static partial class Seed
     private static async Task AreasAsync()
     {
         await SeedBranchAwarenessAsync();
+        await SeedBrandShopsAsync();
     }
 }
