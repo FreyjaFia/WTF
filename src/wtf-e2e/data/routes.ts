@@ -92,6 +92,7 @@ export const PLATFORM_ROUTES = {
   login: '/platform/login',
   home: '/platform',
   shops: '/platform/shops',
+  onboarding: '/platform/onboarding',
   shop: (id: string): string => `/platform/shops/${id}`,
   plans: '/platform/plans',
   log: '/platform/log',

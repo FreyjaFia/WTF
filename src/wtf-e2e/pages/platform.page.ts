@@ -68,6 +68,7 @@ export interface NewShopForm {
   readonly username: string;
   readonly trial?: boolean;
   readonly plan?: string;
+  readonly invite?: boolean;
 }
 
 export class PlatformShopsPage {
@@ -133,6 +134,13 @@ export class PlatformShopsPage {
 
     if (form.trial) {
       await this.dialog.getByLabel('Start as a trial').check();
+    }
+
+    // The invite link is on by default; the older tests read the temporary password, so they switch it off.
+    if (form.invite) {
+      await this.dialog.getByTestId('shop-send-invite').check();
+    } else {
+      await this.dialog.getByTestId('shop-send-invite').uncheck();
     }
 
     await this.dialog.getByRole('button', { name: 'Create shop' }).click();
