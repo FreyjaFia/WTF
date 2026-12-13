@@ -213,25 +213,96 @@ Three uploads, all through the existing `ImageSanitizer`, with **new rules objec
 - Quota: one set per shop (replace, not accumulate). Max 3 uploads per shop per minute (reuse `RequestSizeLimit` 6 MB at
   the endpoint, plus the rate limiter) to block abuse.
 
-#### 5.6 Colours and style
+#### 5.6 Colours: what the owner can edit, and how the app follows (expanded 13 Dec at Pogi's request)
 
-Today there are two styles (Default green `#047857`, Cafe terracotta `#b4532a`) defined as fixed token blocks. New:
+**Current colour scheme (verified in code).** All colour lives in tokens in `src/themes.css` and `theme-cafe.css`; templates
+use `bg-brand`, `text-brand-ink`, `bg-ink`, the `gray-*` scale and DaisyUI `--color-primary`.
 
-- The shop's **primary colour** replaces the style's brand accent: from it `brand-colors` derives `--brand`,
-  `--brand-hover`, `--brand-ink`, `--brand-ink-hover`, a light tint (selected rows, badges) and a focus ring colour, and
-  DaisyUI `--color-primary` / `--color-primary-content`, set on `<html>` by `BrandService.apply` (this replaces the dead
-  `--shop-primary`; delete that variable).
-- Optional **accent colour** for secondary highlights (defaults to a derivation of primary).
-- `ThemeBase` (`light` or `cafe`) = the style a **new user on a new device** opens in; the user's own switch (`wtf-theme`)
-  still wins after that. Layout and fonts still come from the style; only the accent follows the shop.
-- **Validation (server and client, same cases):** primary must give white text contrast >= 4.5 (exists), must not be too
-  close to white or near-black (blocks unreadable focus rings), accent contrast >= 3 against the white surface. The page
-  shows the failing rule in words and a suggested nearest valid colour (clamp lightness) instead of only refusing.
-- No dark mode exists, so none is planned; if it ships later, the derivation takes a surface colour argument.
-- The state colours (success green, warning amber, danger red) are **never** tenant colours. If a shop picks red/green
-  as primary, a small warning appears ("This can look like an error colour") but it is allowed.
-- Replace the three alt-text selectors (`img[alt='WTF Logo']` in `theme-styles.css:87`, `theme-cafe.css:512,523`) with a
-  shared `.app-logo` class before the alt text changes, or the logo sizing breaks.
+| Token | Default style | Cafe style | Used for |
+| ----- | ------------- | ---------- | -------- |
+| `--brand` / `--brand-hover` | green `#047857` / `#065f46` | terracotta `#b4532a` / `#8f3f1d` | primary buttons (`.app-btn-primary`), active tabs/toggles, focus borders (`focus-within:border-brand`) |
+| `--brand-ink` / `--brand-ink-hover` | same as brand | `#a14722` / `#7c3517` | brand-coloured **text** and links on the surface (a slightly darker variant so small text passes contrast) |
+| DaisyUI `--color-primary` (+ `-content`) | not overridden (DaisyUI light blue-violet) | `#b4532a` / `#fffdf8` | about 110 template uses of `btn-primary`/`text-primary`/`bg-primary`, modals, inputs |
+| `--surface`, `gray-*`, `--ink` | white, neutral grays | warm paper grays | backgrounds, text, borders; **not** tenant colours |
+| emerald / red / amber scales | success / danger / warning meaning | same meaning | status badges, success toasts (28 files use `emerald-*`, mostly "success" and "paid"); **never tenant colours** |
+| Charts | fixed palette (`reports.ts` `DONUT_COLORS`) | same | stays fixed so reports stay readable |
+
+**What the shop's brand colour does today:** the Shop page saves `PrimaryColor` (default `#6f4e37` brown, which matches
+neither style), and the app only writes it to `--shop-primary`, which nothing uses. So changing it changes **nothing**.
+Plan: make it real, and fix the mismatch (new shops default to the style's own accent, not brown).
+
+**What the owner can edit (decided: two colours, no free-for-all).**
+
+| Setting | Required | Drives | Default |
+| ------- | -------- | ------ | ------- |
+| **Primary colour** | yes (with `branding`) | buttons, active states, focus rings, links, receipt header band, PDF/Excel header, installed-app theme colour, login button | the chosen style's accent (green or terracotta) |
+| **Accent colour** | optional | secondary highlights only: small badges, chart highlight on the customer page, receipt rule lines, selected-row tint stripe | derived from primary (a lighter analogous tint) |
+| **Style** (Default / Cafe) | yes | surfaces, grays, fonts, corner radii (the existing look) | Default |
+Not editable: surface/background/text colours, status colours, fonts, dark mode (does not exist). Reason: free background
+and text colours are where unreadable screens come from; two colours on a fixed neutral base keep every screen safe and
+the validation simple.
+
+**Palette generation (one function, `Derive(primary, accent?)`, same in C# and TypeScript, shared cases).** Works in
+HSL/OKLCH-style lightness steps (simple, deterministic, no libraries); from the primary it produces:
+1. `brand` = primary, **nudged** only if needed (see rules) and the user is told what changed;
+2. `brand-hover` = 8% darker; pressed/active = 14% darker;
+3. `brand-ink` = the primary adjusted (darker) until it reaches **4.5:1 against the surface** for text and links;
+4. `brand-on` (text on a primary button) = white, or near-black if the primary is light (so a yellow primary is allowed);
+5. `brand-tint` = very light tint (~92-95% lightness) for selected rows/chips, `brand-tint-ink` readable on that tint;
+6. `focus-ring` = primary at the contrast needed (>= 3:1 against the surface and against the button);
+7. DaisyUI `--color-primary`, `--color-primary-content`, `--color-secondary` (from accent) mapped from the same values;
+8. `theme-color` for the browser/PWA and the manifest.
+Written as CSS custom properties on `<html>` by `BrandService.applyPalette`, overriding the style tokens (the style files
+keep their own values as the fallback, so removing the shop colour returns the style exactly as today).
+
+**Accessibility rules (hard limits, enforced on the server and the client from one shared case file).**
+- Text on primary buttons >= 4.5:1 (auto-picks white or near-black; today only white is allowed, which forbids yellow/orange).
+- `brand-ink` on the surface >= 4.5:1; focus ring >= 3:1 (WCAG 1.4.11 non-text contrast); tint text >= 4.5:1.
+- Accent: >= 3:1 against the surface when used for any meaningful mark; it is never the only signal.
+- Primary must differ enough from the **status colours** (red/amber/green): not an error, only a gentle notice ("This
+  looks like our error red. It's allowed, but staff may confuse it with warnings").
+- Refuse: invalid hex, colours so close to white (< 1.4:1 against the surface) or pure black that the hover/ring cannot be
+  derived. For colours that fail but can be fixed, **suggest the nearest valid colour** with one tap ("Use #9a5b3b").
+- Colour-blind safety: buttons never rely on colour alone (labels/icons stay), checked by a simulated protan/deutan
+  contrast note on the preview (informational only).
+
+**Preview before saving.** The Shop page keeps edits in the form only; a **live preview** applies the derived palette
+**scoped to the preview panel** (CSS variables on the panel element, not on `<html>`), so the real app does not change
+until Save. Preview shows: header + logo, a primary button (normal, hover, disabled, focus ring), a link, a selected row, a
+badge, a toggle, an input with focus, a customer-page card, and a small receipt header. A "Try on the whole app" button
+applies the palette to `<html>` for the current tab only (in memory, for 60 seconds or until Cancel/leaving the page,
+never saved), so the owner can click around the real POS first. Both previews use the 200 ms ease-out colour transition.
+**Save** validates again on the server, stores the two colours (not the derived values; derivation runs on read so a
+palette rule fix improves every shop without a migration), bumps `BrandVersion` and refreshes caches.
+
+**Reset to default.** Two levels, both with a confirm dialog and an audit row:
+(1) *Reset colours*: clears `PrimaryColor`/`AccentColor` (back to the style's own accent) but keeps logo/text;
+(2) existing "Remove logo" stays separate. A **Discard changes** button reverts unsaved edits (also asked as
+"Discard Changes?" when leaving). The page always shows "Currently using: Default green" or "Custom #xxxxxx".
+
+**Style start** (`ThemeBase`): the Default/Cafe tiles reuse the style switcher tiles; chosen style = what a new device
+opens in; users can still switch style personally and the shop colours follow either style.
+
+**Where the colour must apply (checklist for the build, each verified at 375/820/1440).**
+Buttons, active menu item and tab underline, focus rings, links, toggles/checkboxes/radios (DaisyUI), selected list
+rows, loading spinner, progress bars, badges that are "brand" (not status), modal primary action, login button, sidebar
+active indicator, customer link page header and primary actions, receipt/PDF/Excel header, browser `theme-color`, installed
+app theme colour, push icon background. Where it must **not** apply: success/danger/warning, charts, order-status colours,
+the kitchen board status colours (they carry meaning), the platform admin area.
+
+**Viewports.** Layout of the colour card: 375 = one column, swatch row of 8 suggested colours (scroll-snap, 44 px targets),
+hex field and native picker stacked, preview **below** the form with a sticky "Save / Discard" bottom bar (the POS mobile
+bar pattern); 820 = two columns, preview to the right, not sticky; 1440 = form left, sticky preview right. The native
+colour input opens the OS picker (works on Android/iOS); a hex text field is always available (paste a brand code). The
+swatch grid offers 12 curated, pre-validated colours (including both style accents) so most owners never type a hex.
+Touch: no hover-only controls; the "Try on the whole app" banner is a slim top bar with Cancel, visible on all widths and
+reduced-motion safe.
+
+**Edge cases.** Custom colour + Cafe style (terracotta tints replaced by derived ones; paper grays stay); a very dark
+primary (hover must still differ: lighter instead of darker); a very light primary with dark button text; a colour
+change while offline (saved on the server only when online, preview works offline); a shop that downgrades (colours kept,
+ignored while `branding` is off, banner on the Shop page explains); two staff on the same shop see the new colour at
+next load or within the 5-minute brand refresh; platform admin edit applies the same rules and shows the same preview.
 
 #### 5.7 Receipts, exports, notifications
 
@@ -440,6 +511,7 @@ security headers present (`nosniff` on image responses); rate limit policy exist
 **Angular (Vitest/Karma as in repo)**: `brand-colors` cases, `BrandService` (cache read/write, 800 ms timeout path,
 offline, version change), `app-brand-logo` (logo, initials fallback, link/no link), `app-color-field`, receipt shop fields,
 palette applied to CSS variables, the old `--shop-primary` is gone (grep test).
+**Colour-specific:** contrast table for 40 colours (incl. yellow, red-like, near-white, near-black, grays) with expected auto text colour and suggestions; derivation never returns a pair below the limits; preview scoped to the panel leaves `<html>` variables unchanged until Save; "Try on the whole app" expires and never persists; reset restores the style accent exactly (pixel colour of a primary button before and after); status colours and kitchen board colours unchanged when the primary is red or green; Cafe and Default both follow the colour at 375/820/1440; swatch grid and picker usable by touch and keyboard.
 **Playwright (>= 3 workers, own E2E tag/ports/stop file, throwaway DB, no flaky/skipped)**, each at **375 / 820 / 1440**
 and **viewed by eye**: login (neutral, remembered shop, `?shop=` link, unknown slug = neutral), header/sidebar with long
 name, tall logo, wide logo, no logo; colour change repaints buttons/focus/selected rows in both styles; gated cards on a
@@ -457,7 +529,7 @@ specs that assert "WTF" text or `alt="WTF Logo"` are updated in the same phase. 
 | 0 | Decide questions (section 17) | 0.5 d | Pogi |
 | 1 | **Security headers and image cache headers** (6 #8, 7): middleware, `nosniff`, immutable image caching, CSP report-only. Independent of branding, helps the whole app | 1 d | none |
 | 2 | **Visible brand** (Starter+): `app-brand-logo` everywhere (header, sidebar, login after known shop, 404 pages, customer page), logo links (5.9), logo derivatives, `WebsiteUrl`, receipt shop fields and logo, product-name constant, `.app-logo` class replacing alt selectors, fix long-name overlap at 820, seed shops | 4 d | SQL `20270109` (columns) + dbsync |
-| 3 | **Look** (`branding`): palette derivation + shared cases, remove dead `--shop-primary`, `app-color-field`, live preview, `ThemeBase`, plan gating of the cards, audit rows | 4 d | same script |
+| 3 | **Look** (`branding`): palette derivation (5.6) + shared cases, text-colour auto-pick, nearest-valid suggestion, remove dead `--shop-primary`, `app-color-field`, live preview, `ThemeBase`, plan gating of the cards, audit rows | 4 d | same script |
 | 4 | **Public brand, login, PWA**: `/api/public/brand`, `BrandResolver` with `?shop=`, rate limit, `APP_INITIALIZER` + localStorage cache + pre-Angular script, remembered shop, shop link + QR, icon upload + derivatives, manifest route, favicon/theme-color swap, SW data group | 5 d | none beyond 2 |
 | 5 | **Exports and notifications**: `ReportBrand` for PDF/Excel, `ExportNames`, file names both sides, push payload, SW and Android fallback title, gallery album, grep tests | 3 d | none |
 | 6 | **White label and platform admin**: `whitelabel` flag behaviour, `app-powered-by`, platform Brand tab uses the shared cards, downgrade behaviour, shop brand reset action | 2 d | grant part of `20270109` |
@@ -513,7 +585,7 @@ Firebase project, Java package); the first shop's own name; docs and CI. Everyth
 | Q3 | Plan split | Basics on all plans; `branding` on Pro+Business; `whitelabel` on Business only (confirm against pricing) |
 | Q4 | Show "Powered by WTF POS"? | Yes on login, customer page and a receipt line for Starter/Pro; hidden on Business |
 | Q5 | Neutral name when no shop is known | "WTF POS" from one constant, easy to rename |
-| Q6 | Colour model | One primary (required) + optional accent; shop colour replaces the style's accent; Default/Cafe style switch stays; `ThemeBase` for new devices |
+| Q6 | Colour model | Two editable colours (primary required, accent optional) on a fixed neutral base; Default/Cafe style stays and sets the start look; owner cannot change surfaces, text or status colours (5.6) |
 | Q7 | Upload formats | PNG/JPEG/WebP only, no SVG; icon must be square and >= 512 px |
 | Q8 | Dynamic manifest needs the API to answer `/manifest.webmanifest` on the app's host. Does the current host serve app and API from the same site? | Assume yes (staging/prod are one site on runasp.net); if not, phase 4 ships the favicon/title/colour swap and defers the installed name/icon |
 | Q9 | Custom domains: which base domain, wildcard support, who buys DNS | Defer phase 7 until Pogi picks a domain; until then `?shop=` links |
@@ -525,6 +597,12 @@ Firebase project, Java package); the first shop's own name; docs and CI. Everyth
 | Q15 | Price of the branded Android add-on, and whether Business is the right plan for `whitelabel` | Pogi to set; not blocking phases 1-6 |
 | Q16 | Platform area stays WTF-branded | Yes |
 | Q17 | Allow the shop to hide its own address/phone on the customer page? | No for now (customers need contact info); revisit on request |
+| Q18 | Should owners be able to pick any hex, or only from a curated set? | Both: 12 pre-validated swatches (incl. both style accents) plus a hex field and the OS picker, all passing the same rules |
+| Q19 | Allow light primaries (yellow, orange) by switching button text to near-black? | Yes, automatic; it is safe and matches real brand colours |
+| Q20 | New shop default: today `#6f4e37` brown matches no style | Default to the chosen style's own accent (green or terracotta); keep brown only for shops that already saved it |
+| Q21 | Preview: scoped panel only, or also try on the whole app? | Both; "Try on the whole app" is in-memory for the tab only and never saved |
+| Q22 | Reset: one button for colours only, or reset all brand? | Colours-only reset (kept separate from removing logo/text); platform admin can reset a whole shop brand to neutral |
+| Q23 | Store derived values or only the two colours? | Only the two colours; derive on read so palette fixes reach every shop |
 
 ### 18. Where to start
 
