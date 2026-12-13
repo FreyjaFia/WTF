@@ -51,6 +51,14 @@ public class OrderStockService(WTFDbContext db, IAuditService auditService, ISto
         var (required, skipped) = await LoadRequiredAsync(orderId, cancellationToken);
         var taken = await LoadTakenAsync(orderId, cancellationToken);
 
+        // A branch that does not carry an ingredient does not track it: the sale never fails because of that, it just takes nothing.
+        var notStocked = await StockedAt.NotStockedItemIdsAsync(db, branchId, required.Select(r => r.ItemId).Concat(taken.Select(t => t.ItemId)), cancellationToken);
+        if (notStocked.Count > 0)
+        {
+            required = required.Where(r => !notStocked.Contains(r.ItemId)).ToList();
+            taken = taken.Where(t => !notStocked.Contains(t.ItemId)).ToList();
+        }
+
         // A product still on the order whose link has since been switched off keeps what it already took.
         var productsOnOrder = (await LoadLinesAsync(orderId, cancellationToken)).Select(line => line.ProductId).ToHashSet();
         var requiredKeys = required.Select(r => (r.ItemId, r.ProductId)).ToHashSet();

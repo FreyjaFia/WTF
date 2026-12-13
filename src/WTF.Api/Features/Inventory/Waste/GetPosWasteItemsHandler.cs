@@ -11,8 +11,9 @@ public class GetPosWasteItemsHandler(WTFDbContext db) : IRequestHandler<GetPosWa
 {
     public async Task<List<PosWasteItemDto>> Handle(GetPosWasteItemsQuery request, CancellationToken cancellationToken)
     {
+        var active = db.ActiveBranchId;
         return await db.Items.AsNoTracking()
-            .Where(i => i.IsActive)
+            .Where(i => i.IsActive && (active == null || !i.ItemBranchStocks.Any(s => s.BranchId == active && !s.IsStocked)))
             .OrderBy(i => i.Name)
             .Select(i => new PosWasteItemDto(
                 i.Id,

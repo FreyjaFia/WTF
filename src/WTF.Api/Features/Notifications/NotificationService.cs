@@ -13,7 +13,8 @@ public record NotificationMessage(
     string Body,
     string? Path = null,
     Guid? SubjectId = null,
-    string? Data = null);
+    string? Data = null,
+    Guid? BranchId = null);
 
 public interface INotificationService
 {
@@ -51,6 +52,7 @@ public sealed class NotificationService(
             Path = message.Path,
             SubjectId = message.SubjectId,
             Data = message.Data,
+            BranchId = message.BranchId,
             CreatedAt = now
         }));
         await db.SaveChangesAsync(cancellationToken);
@@ -71,7 +73,7 @@ public sealed class NotificationService(
         try
         {
             await pushNotifications.SendNotificationAsync(
-                userIds, message.Title, message.Body, message.Path, message.Kind, message.SubjectId, cancellationToken);
+                userIds, message.Title, message.Body, message.Path, message.Kind, message.SubjectId, cancellationToken, message.BranchId);
         }
         catch (Exception)
         {

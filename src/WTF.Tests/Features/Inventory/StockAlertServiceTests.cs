@@ -101,7 +101,9 @@ public class StockAlertServiceTests
             $"/inventory/items/details/{_milk}",
             "StockAlert",
             StockAlertKey.For(_milk, TestDb.MainBranchId(_db)),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            TestDb.MainBranchId(_db));
+        rows.ShouldAllBe(n => n.BranchId == TestDb.MainBranchId(_db));
     }
 
     [Fact]
@@ -198,7 +200,7 @@ public class StockAlertServiceTests
     [Fact]
     public async Task APushThatFails_DoesNotStopTheAlertBeingSaved()
     {
-        _push.SendNotificationAsync(default!, default!, default!, default, default!, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+        _push.SendNotificationAsync(default!, default!, default!, default, default!, default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
 
         await Should.NotThrowAsync(() => SetQuantityAndEvaluate(400m));
 

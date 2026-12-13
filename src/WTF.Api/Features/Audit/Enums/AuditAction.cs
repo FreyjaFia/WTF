@@ -109,5 +109,6 @@ public enum AuditAction
     OrderVoidApproved,
     OrderVoidRejected,
     OrderVoidRequestCancelled,
-    ManagerApprovalFailed
+    ManagerApprovalFailed,
+    ItemStockedAtChanged
 }

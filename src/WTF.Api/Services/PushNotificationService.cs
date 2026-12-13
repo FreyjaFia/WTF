@@ -78,7 +78,8 @@ public interface IPushNotificationService
         string? path,
         string kind,
         Guid? subjectId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? branchId = null);
 }
 
 /// <summary>Values of the <c>type</c> field in push data, so the app can route each kind of notification.</summary>
@@ -297,7 +298,8 @@ public sealed class PushNotificationService(
         string? path,
         string kind,
         Guid? subjectId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? branchId = null)
     {
         if (userIds.Count == 0 || (!fcmClient.IsConfigured && !huaweiClient.IsConfigured))
         {
@@ -327,6 +329,11 @@ public sealed class PushNotificationService(
         if (subjectId is not null)
         {
             data["subjectId"] = subjectId.Value.ToString();
+        }
+
+        if (branchId is not null)
+        {
+            data["branchId"] = branchId.Value.ToString();
         }
 
         await DeliverAsync(tokens, title, body, data, $"{kind} notification", cancellationToken);
@@ -589,6 +596,7 @@ public sealed class PushNotificationService(
         {
             var now = DateTime.UtcNow;
             data.TryGetValue("path", out var path);
+            Guid? bellBranchId = data.TryGetValue("branchId", out var branchText) && Guid.TryParse(branchText, out var parsedBranch) ? parsedBranch : null;
             foreach (var member in members)
             {
                 var (title, body) = (bell.Text ?? text)(member.SeesPrices);
@@ -601,6 +609,7 @@ public sealed class PushNotificationService(
                     Body = body,
                     Path = path,
                     SubjectId = bell.SubjectId,
+                    BranchId = bellBranchId,
                     CreatedAt = now
                 });
             }

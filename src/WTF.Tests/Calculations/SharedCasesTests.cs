@@ -57,6 +57,17 @@ public class SharedCasesTests
 
     private sealed record BranchLevelCase(string Name, decimal? BranchLevel, decimal? ShopLevel, decimal? Expected);
 
+    private sealed record StockedBranchCase(string Code, decimal Quantity);
+
+    private sealed record StockedAtCheckCase(
+        string Name, List<StockedBranchCase> Branches, List<string> StockedCodes, string Expected, string? BlockingCode = null, decimal BlockingQuantity = 0m);
+
+    private sealed record StockedParBranchCase(bool IsStocked, decimal? BranchPar);
+
+    private sealed record StockedParTotalCase(string Name, decimal? ShopPar, List<StockedParBranchCase> Branches, decimal Expected);
+
+    private sealed record StockedAtSummaryCase(string Name, List<string> Codes, int BranchCount, string Expected);
+
     private sealed record ScheduleCase(string Name, byte? DaysOfWeek, string? StartTime, string? EndTime, string Local, bool Expected);
 
     private sealed record ReceiptLineCase(
@@ -128,7 +139,10 @@ public class SharedCasesTests
         List<PlanFeatureCase> PlanFeatures,
         List<PlansContainingCase> PlansContaining,
         List<KitchenCombineCase> KitchenCombine,
-        List<KitchenOverTargetCase> KitchenOverTarget);
+        List<KitchenOverTargetCase> KitchenOverTarget,
+        List<StockedAtCheckCase> StockedAtCheck,
+        List<StockedParTotalCase> StockedParTotal,
+        List<StockedAtSummaryCase> StockedAtSummary);
 
     private sealed record RecipePreviewSizeAmountCase(string SizeProductId, decimal Quantity);
 
@@ -259,6 +273,11 @@ public class SharedCasesTests
     public static IEnumerable<object[]> BranchItemCostCaseNames() => Loaded.Value.BranchItemCost.Select(c => new object[] { c.Name });
 
     public static IEnumerable<object[]> BranchLevelCaseNames() => Loaded.Value.BranchLevel.Select(c => new object[] { c.Name });
+    public static IEnumerable<object[]> StockedAtCheckCaseNames() => Loaded.Value.StockedAtCheck.Select(c => new object[] { c.Name });
+
+    public static IEnumerable<object[]> StockedParTotalCaseNames() => Loaded.Value.StockedParTotal.Select(c => new object[] { c.Name });
+
+    public static IEnumerable<object[]> StockedAtSummaryCaseNames() => Loaded.Value.StockedAtSummary.Select(c => new object[] { c.Name });
 
     public static IEnumerable<object[]> CashCaseNames() => Loaded.Value.CashPayment.Select(c => new object[] { c.Name });
 
@@ -706,6 +725,37 @@ public class SharedCasesTests
         var c = Loaded.Value.BranchLevel.Single(x => x.Name == name);
 
         BranchStockRules.Level(c.BranchLevel, c.ShopLevel).ShouldBe(c.Expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(StockedAtCheckCaseNames))]
+    public void StockedAtCheck_MatchesTheSharedCase(string name)
+    {
+        var c = Loaded.Value.StockedAtCheck.Single(x => x.Name == name);
+
+        var verdict = StockedAtRules.Check(c.Branches.Select(b => new StockedBranchState(b.Code, true, b.Quantity)).ToList(), c.StockedCodes);
+
+        verdict.Problem.ToString().ShouldBe(c.Expected, StringCompareShould.IgnoreCase);
+        verdict.BlockingCode.ShouldBe(c.BlockingCode);
+        verdict.BlockingQuantity.ShouldBe(c.BlockingQuantity);
+    }
+
+    [Theory]
+    [MemberData(nameof(StockedParTotalCaseNames))]
+    public void StockedParTotal_MatchesTheSharedCase(string name)
+    {
+        var c = Loaded.Value.StockedParTotal.Single(x => x.Name == name);
+
+        StockedAtRules.ParTotal(c.ShopPar, c.Branches.Select(b => (b.IsStocked, b.BranchPar))).ShouldBe(c.Expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(StockedAtSummaryCaseNames))]
+    public void StockedAtSummary_MatchesTheSharedCase(string name)
+    {
+        var c = Loaded.Value.StockedAtSummary.Single(x => x.Name == name);
+
+        StockedAtRules.Summary(c.Codes, c.BranchCount).ShouldBe(c.Expected);
     }
 
     [Theory]

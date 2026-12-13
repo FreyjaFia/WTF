@@ -22,9 +22,11 @@ public class GetPosStockLimitsHandler(WTFDbContext db, ITenantFeatures tenantFea
             return new PosStockLimitsDto([], [], DateTime.UtcNow, []);
         }
 
+        // An ingredient the branch does not carry never limits a sale.
+        var active = db.ActiveBranchId;
         var items = await db.Items
             .AsNoTracking()
-            .Where(item => item.IsActive && !item.AllowNegativeStock)
+            .Where(item => item.IsActive && !item.AllowNegativeStock && (active == null || !item.ItemBranchStocks.Any(s => s.BranchId == active && !s.IsStocked)))
             .OrderBy(item => item.Name)
             .Select(item => new { item.Id, item.Name, item.UnitName, CurrentQuantity = item.ItemBranchStocks.Sum(s => s.CurrentQuantity) })
             .ToListAsync(cancellationToken);

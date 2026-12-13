@@ -14,7 +14,8 @@ public sealed record GetPagedPurchaseOrdersQuery(
     string? SortBy = null,
     string? SortDirection = null,
     int Page = 1,
-    int PageSize = 25) : IRequest<PagedResultDto<PurchaseOrderSummaryDto>>;
+    int PageSize = 25,
+    string? BranchIds = null) : IRequest<PagedResultDto<PurchaseOrderSummaryDto>>;
 
 public sealed class GetPagedPurchaseOrdersHandler(WTFDbContext db)
     : IRequestHandler<GetPagedPurchaseOrdersQuery, PagedResultDto<PurchaseOrderSummaryDto>>
@@ -32,6 +33,17 @@ public sealed class GetPagedPurchaseOrdersHandler(WTFDbContext db)
         if (request.SupplierId.HasValue)
         {
             query = query.Where(o => o.SupplierId == request.SupplierId);
+        }
+
+        var branchIds = (request.BranchIds ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(v => Guid.TryParse(v, out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+        if (branchIds.Count > 0)
+        {
+            query = query.Where(o => branchIds.Contains(o.BranchId));
         }
 
         var search = request.Search?.Trim();
@@ -72,8 +84,9 @@ public sealed class GetPagedPurchaseOrdersHandler(WTFDbContext db)
             .Include(o => o.PurchaseOrderLines)
             .ToListAsync(cancellationToken);
 
+        var branches = await PurchaseOrderMapping.BranchesAsync(db, cancellationToken);
         return new PagedResultDto<PurchaseOrderSummaryDto>(
-            [.. orders.Select(o => PurchaseOrderMapping.ToSummary(o, o.PurchaseOrderLines.ToList()))],
+            [.. orders.Select(o => PurchaseOrderMapping.ToSummary(o, o.PurchaseOrderLines.ToList(), branches))],
             paging.Page,
             paging.PageSize,
             totalCount,
@@ -89,6 +102,8 @@ public sealed class GetPagedPurchaseOrdersHandler(WTFDbContext db)
         {
             ("order", true) => query.OrderBy(o => o.PoNumber).ThenBy(o => o.Id),
             ("order", false) => query.OrderByDescending(o => o.PoNumber).ThenByDescending(o => o.Id),
+            ("branch", true) => query.OrderBy(o => o.Branch.Code).ThenBy(o => o.Id),
+            ("branch", false) => query.OrderByDescending(o => o.Branch.Code).ThenByDescending(o => o.Id),
             ("expected", true) => query.OrderBy(o => o.ExpectedOn).ThenBy(o => o.Id),
             ("expected", false) => query.OrderByDescending(o => o.ExpectedOn).ThenByDescending(o => o.Id),
             ("status", true) => query.OrderBy(o => o.Status).ThenBy(o => o.Id),

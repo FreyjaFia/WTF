@@ -24,23 +24,23 @@ public class GetReorderListHandler(WTFDbContext db) : IRequestHandler<GetReorder
         var days = Math.Clamp(request.UsageDays, 7, 90);
         var items = await db.Items
             .AsNoTracking()
-            .Where(i => i.IsActive)
+            .Where(i => i.IsActive && !(i.ItemBranchStocks.Any() && i.ItemBranchStocks.All(s => !s.IsStocked)))
             .Select(i => new
             {
                 i.Id,
                 i.Name,
                 i.UnitName,
-                CurrentQuantity = i.ItemBranchStocks.Sum(s => s.CurrentQuantity),
-                HasPar = i.ParLevel != null || i.ItemBranchStocks.Any(s => s.ParLevel != null),
+                CurrentQuantity = i.ItemBranchStocks.Where(s => s.IsStocked).Sum(s => s.CurrentQuantity),
+                HasPar = i.ParLevel != null || i.ItemBranchStocks.Any(s => s.IsStocked && s.ParLevel != null),
                 ShopPar = i.ParLevel,
-                BranchPars = i.ItemBranchStocks.Select(s => s.ParLevel).ToList()
+                BranchPars = i.ItemBranchStocks.Select(s => new { s.IsStocked, s.ParLevel }).ToList()
             })
             .ToListAsync(cancellationToken);
 
         // The par level is what each branch should hold (its own, else the item's): working in one branch it is compared with that
         // branch, in "All branches" with the sum of the branches the person may see.
         var withPar = items.Where(i => i.HasPar)
-            .Select(i => new { i.Id, i.Name, i.UnitName, i.CurrentQuantity, ParTotal = ReorderRules.ParTotal(i.ShopPar, i.BranchPars) })
+            .Select(i => new { i.Id, i.Name, i.UnitName, i.CurrentQuantity, ParTotal = StockedAtRules.ParTotal(i.ShopPar, i.BranchPars.Select(p => (p.IsStocked, p.ParLevel))) })
             .ToList();
         var ids = withPar.Select(i => i.Id).ToList();
         var since = DateTime.UtcNow.AddDays(-days);
@@ -120,9 +120,9 @@ public class GetParLevelsHandler(WTFDbContext db) : IRequestHandler<GetParLevels
     public Task<List<ParLevelRowDto>> Handle(GetParLevelsQuery request, CancellationToken cancellationToken) =>
         db.Items
             .AsNoTracking()
-            .Where(i => i.IsActive)
+            .Where(i => i.IsActive && !(i.ItemBranchStocks.Any() && i.ItemBranchStocks.All(s => !s.IsStocked)))
             .OrderBy(i => i.Name)
-            .Select(i => new ParLevelRowDto(i.Id, i.Name, i.UnitName, i.ItemBranchStocks.Sum(s => s.CurrentQuantity), i.ParLevel))
+            .Select(i => new ParLevelRowDto(i.Id, i.Name, i.UnitName, i.ItemBranchStocks.Where(s => s.IsStocked).Sum(s => s.CurrentQuantity), i.ParLevel))
             .ToListAsync(cancellationToken);
 }
 

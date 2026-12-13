@@ -39,9 +39,10 @@ public class StartStockCountHandler(
         }
 
         var wanted = request.ItemIds?.Distinct().ToList();
+        var active = db.ActiveBranchId;
         var itemIds = await db.Items
             .AsNoTracking()
-            .Where(i => i.IsActive && (wanted == null || wanted.Count == 0 || wanted.Contains(i.Id)))
+            .Where(i => i.IsActive && (active == null || !i.ItemBranchStocks.Any(s => s.BranchId == active && !s.IsStocked)) && (wanted == null || wanted.Count == 0 || wanted.Contains(i.Id)))
             .Select(i => i.Id)
             .ToListAsync(cancellationToken);
         if (itemIds.Count == 0)

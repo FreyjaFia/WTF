@@ -27,22 +27,31 @@ public class StockAlertService(WTFDbContext db, INotificationService notificatio
             return;
         }
 
-        var branchLabel = await StockBranchLabel.ForAsync(db, branchId, cancellationToken);
-
-        foreach (var itemId in itemIds.Distinct())
+        var ids = itemIds.Distinct().ToList();
+        if (ids.Count == 0)
         {
-            // Every change moves what the stock screens show, alert or not.
+            return;
+        }
+
+        // Every change moves what the stock screens show, alert or not.
+        foreach (var itemId in ids)
+        {
             await notifications.StockChangedAsync(itemId, cancellationToken);
+        }
 
-            var item = await db.Items.AsNoTracking().FirstOrDefaultAsync(i => i.Id == itemId, cancellationToken);
-            if (item is null || !item.IsActive)
-            {
-                continue;
-            }
+        // One read of the items and one of their rows in this branch, whatever the number of items. A branch that does not carry
+        // an item does not alert for it.
+        var items = await db.Items.AsNoTracking().Where(i => ids.Contains(i.Id) && i.IsActive).ToListAsync(cancellationToken);
+        var stocks = await StockedAt.Where(db.ItemBranchStocks.AsNoTracking())
+            .Where(s => s.BranchId == branchId && ids.Contains(s.ItemId))
+            .ToDictionaryAsync(s => s.ItemId, cancellationToken);
 
-            var stock = await db.ItemBranchStocks.AsNoTracking()
-                .FirstOrDefaultAsync(s => s.ItemId == itemId && s.BranchId == branchId, cancellationToken);
-            if (stock is null)
+        string? branchLabel = null;
+        var labelLoaded = false;
+
+        foreach (var item in items)
+        {
+            if (!stocks.TryGetValue(item.Id, out var stock))
             {
                 continue;
             }
@@ -59,6 +68,12 @@ public class StockAlertService(WTFDbContext db, INotificationService notificatio
             if (!decision.Notify || !owns)
             {
                 continue;
+            }
+
+            if (!labelLoaded)
+            {
+                branchLabel = await StockBranchLabel.ForAsync(db, branchId, cancellationToken);
+                labelLoaded = true;
             }
 
             await NotifyAsync(item, stock.CurrentQuantity, branchId, branchLabel, current, levels, cancellationToken);
@@ -201,7 +216,8 @@ public static class StockAlertMessages
             body,
             $"/inventory/items/details/{item.Id}",
             StockAlertKey.For(item.Id, branchId),
-            $"{{\"status\":{(int)status},\"quantity\":{quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"branchId\":\"{branchId}\"}}");
+            $"{{\"status\":{(int)status},\"quantity\":{quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"branchId\":\"{branchId}\"}}",
+            branchId);
 
     public static (string Title, string Body) Reminder(Item item, decimal quantity, StockStatus status, int day, string? branchName = null, BranchItemSettings? levels = null)
     {

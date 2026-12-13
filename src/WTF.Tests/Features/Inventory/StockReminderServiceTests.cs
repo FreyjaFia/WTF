@@ -262,7 +262,8 @@ public class StockReminderServiceTests
             $"/inventory/items/details/{_milk}",
             "StockAlert",
             StockAlertKey.For(_milk, TestDb.MainBranchId(_db)),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            TestDb.MainBranchId(_db));
     }
 
     [Fact]
@@ -343,7 +344,7 @@ public class StockReminderServiceTests
     {
         await Alert(400m);
         await Backdate();
-        _push.SendNotificationAsync(default!, default!, default!, default, default!, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+        _push.SendNotificationAsync(default!, default!, default!, default, default!, default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
 
         await Should.NotThrowAsync(() => Reminders().RunAsync(CancellationToken.None));
 

@@ -8,7 +8,8 @@ namespace WTF.Api.Features.Items;
 public record GetItemsQuery(
     string? SearchTerm = null,
     bool? IsActive = null,
-    bool IncludeInactive = false) : IRequest<List<ItemDto>>;
+    bool IncludeInactive = false,
+    bool IncludeNotStocked = false) : IRequest<List<ItemDto>>;
 
 public class GetItemsHandler(WTFDbContext db) : IRequestHandler<GetItemsQuery, List<ItemDto>>
 {
@@ -19,6 +20,12 @@ public class GetItemsHandler(WTFDbContext db) : IRequestHandler<GetItemsQuery, L
         if (!request.IncludeInactive)
         {
             query = query.Where(i => i.IsActive);
+        }
+
+        // Pickers (receiving, counts, waste, orders, transfers) only offer what the working branch carries.
+        if (!request.IncludeNotStocked && db.ActiveBranchId is { } active)
+        {
+            query = query.Where(i => !i.ItemBranchStocks.Any(s => s.BranchId == active && !s.IsStocked));
         }
 
         if (request.IsActive.HasValue)

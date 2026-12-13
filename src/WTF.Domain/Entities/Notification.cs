@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace WTF.Domain.Entities;
+﻿namespace WTF.Domain.Entities;
 
 public partial class Notification
 {
@@ -32,6 +29,10 @@ public partial class Notification
     public string? Data { get; set; }
 
     public Guid TenantId { get; set; }
+
+    public Guid? BranchId { get; set; }
+
+    public virtual Branch? Branch { get; set; }
 
     public virtual Tenant Tenant { get; set; } = null!;
 

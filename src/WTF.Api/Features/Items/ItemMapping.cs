@@ -79,6 +79,7 @@ internal static class ItemMapping
                 s.WarningQuantity,
                 s.CriticalQuantity,
                 s.ParLevel,
-                s.CostPrice));
+                s.CostPrice,
+                s.IsStocked));
     }
 }
