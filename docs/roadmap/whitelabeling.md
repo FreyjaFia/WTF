@@ -275,6 +275,8 @@ never saved), so the owner can click around the real POS first. Both previews us
 **Save** validates again on the server, stores the two colours (not the derived values; derivation runs on read so a
 palette rule fix improves every shop without a migration), bumps `BrandVersion` and refreshes caches.
 
+**"What will change" list.** Under the preview, a short list names where the colour shows, updated live as colours are picked (for example: "Buttons and the login button", "Active menu item and tabs", "Links and focus rings", "Selected rows and badges", "Receipt header and PDF/Excel header", "Browser and installed-app colour"). Rows appear only for the colours actually changed (accent rows only when an accent is set), and a closing line says what never changes: "Success, error and warning colours, charts and the kitchen board stay the same." It is a real list (screen-reader friendly, `aria-live="polite"` on change), one column at 375, and sits under the preview at every width.
+
 **Reset to default.** Two levels, both with a confirm dialog and an audit row:
 (1) *Reset colours*: clears `PrimaryColor`/`AccentColor` (back to the style's own accent) but keeps logo/text;
 (2) existing "Remove logo" stays separate. A **Discard changes** button reverts unsaved edits (also asked as
@@ -468,6 +470,8 @@ so; the cloud scaffold is not the source of truth). Header and idempotency exact
 - `BrandVersion int NOT NULL DEFAULT 1` (bumped on every brand save; part of cache keys, the manifest ETag and the
   push payload, so stale caches are detectable)
 
+**Brown clean-up (same script, own guard row `BrandDefaultColourCleared`):** `UPDATE dbo.TenantSettings SET PrimaryColor = NULL WHERE PrimaryColor = N'#6f4e37'`, which needs `PrimaryColor` to allow NULL (make it nullable in the script if it is NOT NULL; the API then treats NULL as "style accent"). A shop that picked brown on purpose can set it again.
+
 Data part, guarded by one `PlatformAuditLog` row (name `BrandingPlanFeatures`, pattern of `20261210`): append `branding`
 to Pro and Business and `whitelabel` to Business in `Plans.Features` if missing. Unknown words are dropped by
 `PlanFeatures.Normalize`, so running the data part before the API deploy is harmless (still run it right before the API
@@ -603,6 +607,8 @@ Firebase project, Java package); the first shop's own name; docs and CI. Everyth
 | Q21 | Preview: scoped panel only, or also try on the whole app? | Both; "Try on the whole app" is in-memory for the tab only and never saved |
 | Q22 | Reset: one button for colours only, or reset all brand? | Colours-only reset (kept separate from removing logo/text); platform admin can reset a whole shop brand to neutral |
 | Q23 | Store derived values or only the two colours? | Only the two colours; derive on read so palette fixes reach every shop |
+| Q24 | Show a "what will change" list under the colour preview? | Yes (Pogi approved 13 Dec), live and limited to what actually changes |
+| Q25 | The old default brown `#6f4e37` | Counts as "no custom colour" (Pogi approved, per the UI/UX gap check on `release-b-uiux-gap-check`): the build script clears `PrimaryColor` to NULL on shops still holding exactly `#6f4e37`, so they follow their style accent; new shops start NULL. Only exact matches are cleared, idempotent, audited |
 
 ### 18. Where to start
 
