@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import {
   AlertService,
+  BranchService,
   InventoryService,
   ModalStackService,
   ProductService,
@@ -629,6 +631,53 @@ describe('ItemEditorComponent', () => {
       (vm as unknown as { saveAlertRecipients: () => void }).saveAlertRecipients();
 
       expect(alerts.error).toHaveBeenCalledWith('Nope');
+    });
+  });
+
+  describe('stocked at', () => {
+    const rows = [
+      { branchId: 'b1', branchCode: 'MKT', branchName: 'Makati', quantity: 0, isStocked: true },
+      { branchId: 'b2', branchCode: 'BGC', branchName: 'BGC', quantity: 5, isStocked: false },
+    ];
+
+    function createWithBranches(multi: ReturnType<typeof signal<boolean>>) {
+      const getItemBranchSettings = vi.fn(() => of(rows));
+      Object.assign(inventory, { getItemBranchSettings });
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: InventoryService, useValue: inventory },
+          { provide: AlertService, useValue: alerts },
+          { provide: ProductService, useValue: { getProducts: vi.fn(() => of([])) } },
+          { provide: BranchService, useValue: { isMultiBranch: multi, branches: signal([{ id: 'b1', isMain: true }]) } },
+          { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'i1' }) } } },
+        ],
+      });
+      const fixture = TestBed.createComponent(ItemEditorComponent);
+      fixture.detectChanges();
+      return { fixture, getItemBranchSettings };
+    }
+
+    it('loads the branches once the shop is known to have several, even when they arrive after the item', () => {
+      const multi = signal(false);
+      const { fixture, getItemBranchSettings } = createWithBranches(multi);
+      expect(getItemBranchSettings).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('[data-testid="stocked-at-card"]')).toBeNull();
+
+      multi.set(true);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(getItemBranchSettings).toHaveBeenCalledTimes(1);
+      expect(fixture.nativeElement.querySelector('[data-testid="stocked-at-card"]')).not.toBeNull();
+    });
+
+    it('shows the card at once when the shop already has several branches, and asks only once', () => {
+      const { fixture, getItemBranchSettings } = createWithBranches(signal(true));
+      fixture.detectChanges();
+
+      expect(getItemBranchSettings).toHaveBeenCalledTimes(1);
+      expect(fixture.nativeElement.querySelector('[data-testid="stocked-at-card"]')).not.toBeNull();
     });
   });
 });
