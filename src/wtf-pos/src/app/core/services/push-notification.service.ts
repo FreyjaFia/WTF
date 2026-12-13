@@ -12,6 +12,7 @@ import { Subscription, firstValueFrom } from 'rxjs';
 
 import { ServiceErrorMessages } from '@core/messages';
 import { AppRoutes } from '@shared/constants/app-routes';
+import { safeAppPath } from '@shared/utils/safe-app-path';
 import { AlertService } from './alert.service';
 import { AuthService } from './auth.service';
 import { BranchService } from './branch.service';
@@ -190,7 +191,7 @@ export class PushNotificationService implements OnDestroy {
 
         const data = payload.data || {};
         const path = this.resolveOrderPath(data, AppRoutes.OrderEditorById);
-        const targetUrl = new URL(path, window.location.origin).toString();
+        const targetUrl = new URL(safeAppPath(path), window.location.origin).toString();
 
         const systemNotification = new Notification(notification.title, {
           body: notification.body,
@@ -361,11 +362,11 @@ export class PushNotificationService implements OnDestroy {
   ): string {
     if (data['type'] === PUSH_TYPE_ONLINE_ORDER) {
       const path = data['path'];
-      return path && !path.startsWith('/orders/editor') ? path : AppRoutes.OrdersList;
+      return path && !path.startsWith('/orders/editor') ? safeAppPath(path) : AppRoutes.OrdersList;
     }
 
     const orderId = data['orderId'];
-    const path = data['path'] || (orderId ? pathForOrder(String(orderId)) : AppRoutes.OrdersList);
+    const path = safeAppPath(data['path'] || (orderId ? pathForOrder(String(orderId)) : AppRoutes.OrdersList));
 
     // A chat message opens its order with the chat panel already open.
     return data['type'] === PUSH_TYPE_ORDER_MESSAGE && data['chat'] === 'open' && !path.includes('?')
@@ -381,7 +382,8 @@ export class PushNotificationService implements OnDestroy {
     }
   }
 
-  private async navigateToPath(path: string, branchId?: string): Promise<void> {
+  private async navigateToPath(rawPath: string, branchId?: string): Promise<void> {
+    const path = safeAppPath(rawPath);
     const canNavigate = await this.ensureSession();
     if (!canNavigate) {
       this.zone.run(() => {

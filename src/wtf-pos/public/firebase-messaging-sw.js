@@ -12,6 +12,26 @@ firebase.initializeApp({
   measurementId: 'G-R02NBHHJQD',
 });
 
+// Push payload v2 (docs/roadmap/push-payload.md): type, kind, path, subjectId, branchId (all strings), plus orderId/tag for orders.
+// Keep in step with src/app/shared/utils/safe-app-path.ts.
+function safeAppPath(raw, fallback = '/orders/list') {
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 2048) {
+    return fallback;
+  }
+
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\') || /[\u0000-\u001f\\]/.test(raw)) {
+    return fallback;
+  }
+
+  try {
+    const base = 'https://app.invalid';
+    const url = new URL(raw, base);
+    return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
@@ -35,8 +55,8 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   const data = event.notification.data || {};
-  const path = data.path || (data.orderId ? `/orders/editor/${data.orderId}` : '/orders/list');
-  const targetUrl = new URL(path, self.location.origin).toString();
+  const requested = data.path || (data.orderId ? `/orders/editor/${encodeURIComponent(data.orderId)}` : '');
+  const targetUrl = new URL(safeAppPath(requested), self.location.origin).toString();
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
