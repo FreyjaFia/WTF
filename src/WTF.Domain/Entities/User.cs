@@ -35,6 +35,10 @@ public partial class User
 
     public byte BranchScope { get; set; }
 
+    public DateTime? PlatformLockedAt { get; set; }
+
+    public string? PlatformLockReason { get; set; }
+
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
 
     public virtual ICollection<ConversationMessage> ConversationMessages { get; set; } = new List<ConversationMessage>();

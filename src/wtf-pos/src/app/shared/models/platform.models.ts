@@ -20,6 +20,9 @@ export interface PlatformTenantUserDto {
   lastName: string;
   role: string;
   isActive: boolean;
+  isPlatformLocked: boolean;
+  platformLockReason: string | null;
+  loginLockedUntil: string | null;
 }
 
 export interface CreateTenantRequest {

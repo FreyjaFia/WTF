@@ -34,7 +34,7 @@ public class ValidateTokenHandler(WTFDbContext db, IJwtService jwtService) : IRe
         var user = await db.Users
             .AsNoTracking()
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.Id == userId && u.IsActive, cancellationToken);
+            .FirstOrDefaultAsync(u => u.Id == userId && u.IsActive && u.PlatformLockedAt == null, cancellationToken);
 
         var tokenTenant = principal.FindFirst(TenantDefaults.ClaimType)?.Value;
         if (user is not null && !string.Equals(tokenTenant, user.TenantId.ToString(), StringComparison.OrdinalIgnoreCase))

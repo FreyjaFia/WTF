@@ -42,3 +42,18 @@ The per-username lock does not depend on it; the address limit is only a net.
 
 Run `20270106_add_login_attempts.sql` on the database, then `tools\dbsync.bat` (the scaffold regenerates `LoginAttempt.cs` and the
 `WTFDbContext` mapping; the cloud build hand-wrote both in scaffold style so it compiles). Nothing changes for users until they mistype.
+
+## Platform lock and unlock (branch `release-a-platform-unlock`)
+
+- Before this there was no way for the Platform Admin to stop one person. A shop admin can deactivate a person (`Users.IsActive`,
+  the shop can undo it), the Platform Admin can suspend a whole shop, and the 15 minute lock after wrong passwords is automatic.
+- New manual lock, separate from all three: `Users.PlatformLockedAt` and `Users.PlatformLockReason`
+  (`tools/sql/20270115_add_user_platform_lock.sql`, run on .\SQLEXPRESS, then `tools\dbsync.bat`). Works on any shop person,
+  including owners and admins. The shop cannot see or undo it.
+- `POST /api/platform/tenants/{id}/users/{userId}/lock` (reason, 5 to 200 characters on screen) revokes the refresh tokens and the
+  permission cache drops them within a request, so open sessions end at once. A right password gets "This account is locked by
+  support" instead of a token.
+- `POST .../unlock` removes the platform lock and also clears the wrong-password lock (`ILoginThrottle.UnlockAsync`).
+- Audit: platform log actions `UserLocked` and `UserUnlocked` (with the reason). The People tab shows "Locked by support" with the
+  reason, an amber "Wrong passwords" chip while the automatic lock runs, and Lock / Unlock buttons.
+- Staging seed: cashier Ramon Aguilar is locked by support, with the platform log row.

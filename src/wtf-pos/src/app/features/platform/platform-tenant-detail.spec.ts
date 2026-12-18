@@ -26,9 +26,15 @@ function render(tenant: PlatformTenantDto, id = 't1') {
     changeStatus: vi.fn().mockReturnValue(of(tenant)),
     getUsers: vi.fn().mockReturnValue(
       of([
-        { id: 'u1', username: 'moon.owner', firstName: 'Mo', lastName: 'On', role: 'Admin', isActive: true },
-        { id: 'u2', username: 'off.user', firstName: 'Of', lastName: 'F', role: 'Cashier', isActive: false },
+        { id: 'u1', username: 'moon.owner', firstName: 'Mo', lastName: 'On', role: 'Admin', isActive: true, isPlatformLocked: false, platformLockReason: null, loginLockedUntil: null },
+        { id: 'u2', username: 'off.user', firstName: 'Of', lastName: 'F', role: 'Cashier', isActive: false, isPlatformLocked: false, platformLockReason: null, loginLockedUntil: null },
       ]),
+    ),
+    lockUser: vi.fn().mockReturnValue(
+      of({ id: 'u1', username: 'moon.owner', firstName: 'Mo', lastName: 'On', role: 'Admin', isActive: true, isPlatformLocked: true, platformLockReason: 'Left the shop', loginLockedUntil: null }),
+    ),
+    unlockUser: vi.fn().mockReturnValue(
+      of({ id: 'u1', username: 'moon.owner', firstName: 'Mo', lastName: 'On', role: 'Admin', isActive: true, isPlatformLocked: false, platformLockReason: null, loginLockedUntil: null }),
     ),
     resetPassword: vi.fn().mockReturnValue(of({ username: 'moon.owner', temporaryPassword: 'Tmp12345' })),
     getDeletionPreview: vi.fn().mockReturnValue(of({ tenantId: 't1', slug: 'moonbrew', status: 3, rowCounts: { Users: 2 } })),
@@ -131,12 +137,39 @@ describe('PlatformTenantDetailComponent', () => {
     tab('people');
     expect(platform.getUsers).toHaveBeenCalledWith('t1');
     expect(el.querySelector('[data-testid="people-list"]')?.textContent).toContain('moon.owner');
-    expect(el.querySelectorAll('[data-testid="people-list"] button').length).toBe(3);
+    expect(el.querySelectorAll('[data-testid="people-list"] button').length).toBe(5);
 
     buttonWith('Reset password')!.click();
     fixture.detectChanges();
     expect(platform.resetPassword).toHaveBeenCalledWith('t1', 'u1');
     expect(el.querySelector('[data-testid="secret-password"]')?.textContent).toBe('Tmp12345');
+  });
+
+  it('locks a person with a reason, shows the lock, and unlocks them again', () => {
+    const { fixture, el, platform, buttonWith, tab } = render(shop({}));
+
+    tab('people');
+    buttonWith('Lock')!.click();
+    fixture.detectChanges();
+    const submit = el.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+    expect(submit.disabled).toBe(true);
+
+    const input = el.querySelector<HTMLInputElement>('form input[formControlName="reason"]')!;
+    input.value = 'Left the shop';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    submit.click();
+    fixture.detectChanges();
+
+    expect(platform.lockUser).toHaveBeenCalledWith('t1', 'u1', 'Left the shop');
+    expect(el.querySelector('[data-testid="people-list"]')?.textContent).toContain('Locked by support');
+    expect(el.querySelector('[data-testid="lock-reason"]')?.textContent).toContain('Left the shop');
+    expect(buttonWith('Sign in as')).toBeUndefined();
+
+    buttonWith('Unlock')!.click();
+    fixture.detectChanges();
+    expect(platform.unlockUser).toHaveBeenCalledWith('t1', 'u1');
+    expect(el.querySelector('[data-testid="people-list"]')?.textContent).not.toContain('Locked by support');
   });
 
   it('needs the typed address and a password before the delete button works, and shows the row counts', () => {

@@ -104,10 +104,24 @@
                   <div class="mr-auto min-w-0">
                     <p class="wrap-break-word font-medium text-gray-900">{{ user.firstName }} {{ user.lastName }}</p>
                     <p class="text-xs text-gray-500">{{ user.username }} &middot; {{ user.role }}</p>
+                    @if (user.isPlatformLocked && user.platformLockReason) {
+                      <p class="text-xs text-red-700" data-testid="lock-reason">{{ user.platformLockReason }}</p>
+                    }
                   </div>
                   <app-platform-chip [text]="user.isActive ? 'Active' : 'Off'" [tone]="user.isActive ? 'green' : 'gray'" />
+                  @if (user.isPlatformLocked) {
+                    <app-platform-chip text="Locked by support" tone="red" />
+                  }
+                  @if (user.loginLockedUntil) {
+                    <app-platform-chip text="Wrong passwords" tone="amber" />
+                  }
+                  @if (user.isPlatformLocked || user.loginLockedUntil) {
+                    <button type="button" class="app-btn app-btn-accent-outline app-btn-xs" [disabled]="busy()" (click)="unlockUser(user)">Unlock</button>
+                  } @else {
+                    <button type="button" class="app-btn app-btn-outline-danger app-btn-xs" [disabled]="busy()" (click)="openLock(user)">Lock</button>
+                  }
                   <button type="button" class="app-btn app-btn-secondary app-btn-xs" [disabled]="busy()" (click)="resetPassword(user)">Reset password</button>
-                  @if (user.isActive) {
+                  @if (user.isActive && !user.isPlatformLocked) {
                     <button type="button" class="app-btn app-btn-accent-outline app-btn-xs" (click)="openSignIn(user)">Sign in as</button>
                   }
                 </li>
@@ -369,6 +383,23 @@
               <button type="button" class="app-btn app-btn-secondary app-btn-md" (click)="closeDialog()">Cancel</button>
               <button type="submit" class="app-btn app-btn-primary app-btn-md" [disabled]="reasonForm.invalid || busy()">
                 {{ busy() ? 'Signing in...' : 'Sign in as this person' }}
+              </button>
+            </div>
+          </form>
+        }
+        @case ('lock') {
+          <h2 class="mb-2 text-base font-semibold">Lock {{ lockUser()?.username }}?</h2>
+          <p class="mb-3 text-sm text-gray-600">
+            They are signed out now and cannot sign in until you unlock them. This is separate from the shop deactivating a person, and the shop cannot undo it. It is written to the platform log.
+          </p>
+          <form [formGroup]="reasonForm" (ngSubmit)="confirmLock()" class="flex flex-col gap-3">
+            <label class="text-sm">Reason (at least 5 characters)
+              <input formControlName="reason" type="text" maxlength="200" class="input input-bordered mt-1 w-full" />
+            </label>
+            <div class="mt-2 flex justify-end gap-2">
+              <button type="button" class="app-btn app-btn-secondary app-btn-md" (click)="closeDialog()">Cancel</button>
+              <button type="submit" class="app-btn app-btn-danger app-btn-md" [disabled]="reasonForm.invalid || busy()">
+                {{ busy() ? 'Locking...' : 'Lock this person' }}
               </button>
             </div>
           </form>

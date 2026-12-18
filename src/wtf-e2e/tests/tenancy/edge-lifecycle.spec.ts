@@ -254,6 +254,55 @@ test.describe('reset password and suspend, edge cases @tenancy @edge @platform',
     expect((await ShopSession.attempt(request, b.ownerUsername, b.ownerPassword)).ok()).toBeTruthy();
   });
 
+  test('locking a person ends their session and blocks sign in until the platform unlocks them', async ({ request, platform }) => {
+    const shop = await openShop(request, platform);
+    const owner = await ownerOf(platform, shop);
+    const product = await shop.owner.createProduct();
+    expect((await shop.owner.createOrderRaw(product.id)).ok()).toBeTruthy();
+
+    const locked = await platform.lockUser(shop.id, owner.id, 'Left the shop');
+
+    expect(locked.isPlatformLocked).toBe(true);
+    expect(locked.platformLockReason).toBe('Left the shop');
+    expect((await shop.owner.createOrderRaw(product.id)).status()).toBe(401);
+    expect((await shop.owner.refresh()).ok()).toBeFalsy();
+    const attempt = await ShopSession.attempt(request, shop.ownerUsername, shop.ownerPassword);
+    expect(attempt.ok()).toBeFalsy();
+    expect(await attempt.text()).toContain('locked by support');
+    expect((await platform.users(shop.id)).find((p) => p.id === owner.id)?.isPlatformLocked).toBe(true);
+
+    const unlocked = await platform.unlockUser(shop.id, owner.id);
+    expect(unlocked.isPlatformLocked).toBe(false);
+    expect((await ShopSession.attempt(request, shop.ownerUsername, shop.ownerPassword)).ok()).toBeTruthy();
+  });
+
+  test('unlocking also clears the automatic lock after wrong passwords', async ({ request, platform }) => {
+    const shop = await openShop(request, platform);
+    const owner = await ownerOf(platform, shop);
+
+    for (let i = 0; i < 5; i++) {
+      await ShopSession.attempt(request, shop.ownerUsername, 'wrong-password');
+    }
+
+    expect((await ShopSession.attempt(request, shop.ownerUsername, shop.ownerPassword)).ok()).toBeFalsy();
+    expect((await platform.users(shop.id)).find((p) => p.id === owner.id)?.loginLockedUntil).not.toBeNull();
+
+    await platform.unlockUser(shop.id, owner.id);
+
+    expect((await ShopSession.attempt(request, shop.ownerUsername, shop.ownerPassword)).ok()).toBeTruthy();
+  });
+
+  test('a person of another shop cannot be locked through this shop\'s address', async ({ request, platform }) => {
+    const a = await openShop(request, platform);
+    const b = await openShop(request, platform);
+    const ownerOfB = await ownerOf(platform, b);
+
+    const response = await platform.call('POST', `tenants/${a.id}/users/${ownerOfB.id}/lock`, { reason: 'E2E check' });
+
+    expect(response.status()).toBe(404);
+    expect((await ShopSession.attempt(request, b.ownerUsername, b.ownerPassword)).ok()).toBeTruthy();
+  });
+
   test('a reset for a person who does not exist is not found', async ({ request, platform }) => {
     const shop = await openShop(request, platform);
 

@@ -23,7 +23,7 @@ import { invoiceTone, statusTone, warningLabel, warningTone } from './platform-l
 import { PlatformSecret, PlatformSecretDialogComponent } from './platform-secret-dialog';
 
 type DetailTab = 'overview' | 'people' | 'billing' | 'brand' | 'log';
-type DialogKind = 'status' | 'signin' | 'delete';
+type DialogKind = 'status' | 'signin' | 'lock' | 'delete';
 type StatusChange = 'suspend' | 'resume' | 'cancel';
 
 const INVOICE_PENDING = 1;
@@ -62,6 +62,7 @@ export class PlatformTenantDetailComponent implements OnInit {
 
   protected readonly users = signal<PlatformTenantUserDto[] | null>(null);
   protected readonly signInUser = signal<PlatformTenantUserDto | null>(null);
+  protected readonly lockUser = signal<PlatformTenantUserDto | null>(null);
   protected readonly plans = signal<PlanDto[]>([]);
   protected readonly billing = signal<TenantSubscriptionDto | null>(null);
   protected readonly brand = signal<BrandDto | null>(null);
@@ -305,6 +306,45 @@ export class PlatformTenantDetailComponent implements OnInit {
     });
   }
 
+  protected openLock(user: PlatformTenantUserDto): void {
+    this.reasonForm.reset();
+    this.lockUser.set(user);
+    this.error.set(null);
+    this.dialog.set('lock');
+  }
+
+  protected confirmLock(): void {
+    const tenant = this.tenant();
+    const user = this.lockUser();
+
+    if (!tenant || !user || this.reasonForm.invalid || this.busy()) {
+      return;
+    }
+
+    const { reason } = this.reasonForm.getRawValue();
+
+    this.run(this.platform.lockUser(tenant.id, user.id, reason), (updated) => {
+      this.replaceUser(updated);
+      this.audit.set(null);
+      this.dialog.set(null);
+      this.alerts.success(`${updated.username} is locked. They cannot sign in until you unlock them.`);
+    });
+  }
+
+  protected unlockUser(user: PlatformTenantUserDto): void {
+    const tenant = this.tenant();
+
+    if (!tenant || this.busy()) {
+      return;
+    }
+
+    this.run(this.platform.unlockUser(tenant.id, user.id), (updated) => {
+      this.replaceUser(updated);
+      this.audit.set(null);
+      this.alerts.success(`${updated.username} is unlocked and can sign in again.`);
+    });
+  }
+
   protected openSignIn(user: PlatformTenantUserDto): void {
     this.reasonForm.reset();
     this.signInUser.set(user);
@@ -507,6 +547,10 @@ export class PlatformTenantDetailComponent implements OnInit {
       registrationText: brand.registrationText ?? '',
       primaryColor: brand.primaryColor,
     });
+  }
+
+  private replaceUser(updated: PlatformTenantUserDto): void {
+    this.users.update((list) => list?.map((u) => (u.id === updated.id ? updated : u)) ?? null);
   }
 
   private run<T>(source: Observable<T>, onDone: (value: T) => void): void {

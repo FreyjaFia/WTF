@@ -1739,6 +1739,7 @@ async Task SeedBulkMainShopAsync(WTFDbContext db, User owner, User manager, User
     var stockStaff = staffUsers.Where(u => u.RoleId == (int)UserRoleEnum.StockManager).Append(manager).ToList();
 
     await SeedSignInHistoryAsync(db, shopId, owner, manager, cashier, staffUsers, now);
+    await SeedPlatformLockAsync(db, shopId, staffUsers, now);
 
     // Customers
     var firstNames = new[] { "Carlo", "Bianca", "Migo", "Trina", "Paolo", "Kristine", "Enzo", "Patricia", "Jerome", "Camille", "Nathan", "Isabel", "Rommel", "Aileen", "Gino", "Dessa", "Franco", "Marites", "Clarence", "Joanna", "Rey", "Shiela", "Albert", "Cherry", "Lance", "Maricar", "Oscar", "Rhea", "Vicente", "Liza", "Dante", "Jasmine", "Ferdie", "Michelle", "Allan" };
@@ -2879,6 +2880,36 @@ static Order AddOrder(WTFDbContext db, OrderSpec spec, Dictionary<string, Produc
     }
 
     return order;
+}
+
+// Platform lock demo: support locked a cashier who resigned, so the Platform area shows a "Locked by support" person with the
+// reason and an Unlock button, and the platform log has the matching row.
+async Task SeedPlatformLockAsync(WTFDbContext db, Guid shopId, List<User> staffUsers, DateTime now)
+{
+    const string reason = "Resigned on the 1st; access held until the final pay and handover are settled.";
+    var person = staffUsers.FirstOrDefault(u => u.Username == "ramon.aguilar" && u.IsActive);
+    var admin = await db.PlatformAdmins.FirstOrDefaultAsync(p => p.Username == PlatformUsername);
+    if (person is null || admin is null || person.PlatformLockedAt is not null
+        || await db.PlatformAuditLogs.AnyAsync(l => l.TenantId == shopId && l.Action == PlatformActions.UserLocked))
+    {
+        return;
+    }
+
+    var lockedAt = now.AddDays(-2);
+    person.PlatformLockedAt = lockedAt;
+    person.PlatformLockReason = reason;
+    db.PlatformAuditLogs.Add(new PlatformAuditLog
+    {
+        PlatformAdminId = admin.Id,
+        Username = admin.Username,
+        Action = PlatformActions.UserLocked,
+        TenantId = shopId,
+        Details = $"Locked user '{person.Username}'; their sessions were ended. Reason: {reason}",
+        IpAddress = "112.200.45.18",
+        Timestamp = lockedAt
+    });
+    await db.SaveChangesAsync();
+    added.Add($"platform lock on {person.Username}");
 }
 
 // Sign-in protection demo: a few days of ordinary sign-ins for the team, and one cashier (Ana Reyes) who mistyped her password

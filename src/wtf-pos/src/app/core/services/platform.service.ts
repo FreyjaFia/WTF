@@ -148,6 +148,14 @@ export class PlatformService {
     );
   }
 
+  public lockUser(tenantId: string, userId: string, reason: string): Observable<PlatformTenantUserDto> {
+    return this.http.post<PlatformTenantUserDto>(`${this.baseUrl}/tenants/${tenantId}/users/${userId}/lock`, { reason });
+  }
+
+  public unlockUser(tenantId: string, userId: string): Observable<PlatformTenantUserDto> {
+    return this.http.post<PlatformTenantUserDto>(`${this.baseUrl}/tenants/${tenantId}/users/${userId}/unlock`, {});
+  }
+
   public impersonate(
     tenantId: string,
     userId: string,

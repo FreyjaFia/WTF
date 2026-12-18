@@ -4,6 +4,7 @@ import { PlatformDock, PlatformLoginPage, PlatformShell, PlatformShopPage, Platf
 import { CreatedShop, TENANT_STATUS } from '@api/platform';
 import { unique, uniqueStamp } from '@utils/unique';
 import { openShop } from '@utils/tenants';
+import { ShopSession } from '@api/shop-session';
 
 test.describe('platform shops list: filters, sorting, rows @tenancy @platform @ui', () => {
   test('the Filters drawer opens, counts the shops per status, and shows how many filters are on', async ({ newContext, platform }) => {
@@ -167,6 +168,30 @@ test.describe('platform shop page, plans and log @tenancy @platform @ui', () => 
     await expect(page.getByTestId('shop-log')).toBeVisible();
     await shop.openTab('overview');
     await expect(shop.title).toContainText(created.tenant.name);
+  });
+
+  test('a person is locked with a reason from the people tab and unlocked again', async ({ newContext, platform, request }) => {
+    const shop = await openShop(request, platform);
+    const page = await (await newContext()).newPage();
+    await new PlatformLoginPage(page).signInAndWait();
+    const shopPage = new PlatformShopPage(page);
+    await shopPage.open(shop.id);
+    await shopPage.openTab('people');
+
+    const row = shopPage.person(shop.ownerUsername);
+    await row.getByRole('button', { name: 'Lock', exact: true }).click();
+    await shopPage.confirmWithReason('Owner left the business', 'Lock this person');
+
+    await expect(row.getByText('Locked by support')).toBeVisible();
+    await expect(row.getByTestId('lock-reason')).toHaveText('Owner left the business');
+    await expect(row.getByRole('button', { name: 'Sign in as' })).toHaveCount(0);
+    expect((await ShopSession.attempt(request, shop.ownerUsername, shop.ownerPassword)).ok()).toBeFalsy();
+
+    await row.getByRole('button', { name: 'Unlock', exact: true }).click();
+
+    await expect(row.getByText('Locked by support')).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Lock', exact: true })).toBeVisible();
+    expect((await ShopSession.attempt(request, shop.ownerUsername, shop.ownerPassword)).ok()).toBeTruthy();
   });
 
   test('the platform overview counts every shop', async ({ newContext, platform }) => {

@@ -67,10 +67,10 @@ public sealed class RolePermissionCache(TimeProvider clock)
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.IsActive, u.RoleId, u.TenantId })
+            .Select(u => new { u.IsActive, u.RoleId, u.TenantId, Locked = u.PlatformLockedAt != null })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (user is null || !user.IsActive)
+        if (user is null || !user.IsActive || user.Locked)
         {
             return UserAccess.None;
         }

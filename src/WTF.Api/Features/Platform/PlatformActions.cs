@@ -12,6 +12,8 @@ public static class PlatformActions
     public const string TenantExported = "TenantExported";
     public const string TenantDeleted = "TenantDeleted";
     public const string PasswordReset = "PasswordReset";
+    public const string UserLocked = "UserLocked";
+    public const string UserUnlocked = "UserUnlocked";
     public const string ImpersonationStarted = "ImpersonationStarted";
     public const string ImpersonatedAction = "ImpersonatedAction";
     public const string PlanCreated = "PlanCreated";

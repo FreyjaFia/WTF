@@ -69,6 +69,13 @@ describe('PlatformService', () => {
     service.resetPassword('t1', 'u1').subscribe();
     expect(http.expectOne(`${base}/tenants/t1/users/u1/reset-password`).request.method).toBe('POST');
 
+    service.lockUser('t1', 'u1', 'Left the shop').subscribe();
+    const lock = http.expectOne(`${base}/tenants/t1/users/u1/lock`);
+    expect(lock.request.body).toEqual({ reason: 'Left the shop' });
+
+    service.unlockUser('t1', 'u1').subscribe();
+    expect(http.expectOne(`${base}/tenants/t1/users/u1/unlock`).request.method).toBe('POST');
+
     service.impersonate('t1', 'u1', 'help the owner', false).subscribe();
     expect(http.expectOne(`${base}/tenants/t1/users/u1/impersonate`).request.body).toEqual({
       reason: 'help the owner',

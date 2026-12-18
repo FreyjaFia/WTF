@@ -14,7 +14,7 @@ public record PlatformTenantDto(
     DateTime? PeriodEnd = null,
     string? Warning = null);
 
-public record PlatformTenantUserDto(Guid Id, string Username, string FirstName, string LastName, string Role, bool IsActive);
+public record PlatformTenantUserDto(Guid Id, string Username, string FirstName, string LastName, string Role, bool IsActive, bool IsPlatformLocked = false, string? PlatformLockReason = null, DateTime? LoginLockedUntil = null);
 
 public record CreatedTenantDto(PlatformTenantDto Tenant, string OwnerUsername, string TemporaryPassword);
 

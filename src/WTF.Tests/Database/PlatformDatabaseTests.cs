@@ -6,6 +6,7 @@ using NSubstitute;
 using System.IO.Compression;
 using System.Security.Claims;
 using WTF.Api.Common.Auth;
+using WTF.Api.Common.Auth.Permissions;
 using WTF.Api.Common.Tenancy;
 using WTF.Api.Features.Conversations;
 using WTF.Api.Features.Platform;
@@ -388,6 +389,63 @@ public class PlatformDatabaseTests
         await using var db2 = PlatformContext(database);
         await Should.ThrowAsync<InvalidOperationException>(() => new ResetTenantUserPasswordHandler(db2, Audit(db2), TestFakes.Throttle(db2))
             .Handle(new ResetTenantUserPasswordCommand(created.Tenant.Id, systemId), CancellationToken.None));
+    }
+
+    [SqlFact]
+    public async Task LockingAPerson_BlocksSignIn_EndsSessions_IsLogged_AndUnlockingClearsBothLocks()
+    {
+        await using var database = await SqlTestDatabase.CreateAsync();
+        await SeedAdminAsync(database);
+        var created = await CreateShopAsync(database, "cafe", "cafe.owner");
+
+        Guid ownerId;
+        await using (var all = database.CreateContext())
+        {
+            ownerId = await all.Users.Where(u => u.Username == "cafe.owner").Select(u => u.Id).SingleAsync();
+            all.RefreshTokens.Add(new RefreshToken { UserId = ownerId, Token = "t", ExpiresAt = DateTime.UtcNow.AddDays(1), CreatedAt = DateTime.UtcNow, TenantId = created.Tenant.Id });
+            await all.SaveChangesAsync();
+        }
+
+        var cache = new RolePermissionCache(TimeProvider.System);
+        PlatformTenantUserDto locked;
+        await using (var db = PlatformContext(database))
+        {
+            locked = await new LockTenantUserHandler(db, Audit(db), cache, TestFakes.Throttle(db))
+                .Handle(new LockTenantUserCommand(created.Tenant.Id, ownerId, "  Left the shop  "), CancellationToken.None);
+        }
+
+        locked.IsPlatformLocked.ShouldBeTrue();
+        locked.PlatformLockReason.ShouldBe("Left the shop");
+        await using (var check = database.CreateContext())
+        {
+            (await check.RefreshTokens.SingleAsync(t => t.UserId == ownerId)).IsRevoked.ShouldBeTrue();
+            (await RolePermissionCache.LoadAsync(check, ownerId, CancellationToken.None)).IsActive.ShouldBeFalse();
+            (await check.PlatformAuditLogs.CountAsync(l => l.Action == PlatformActions.UserLocked)).ShouldBe(1);
+        }
+
+        await using (var db = PlatformContext(database))
+        {
+            var users = await new GetTenantUsersHandler(db, TestFakes.Throttle(db)).Handle(new GetTenantUsersQuery(created.Tenant.Id), CancellationToken.None);
+            users.Single(u => u.Id == ownerId).IsPlatformLocked.ShouldBeTrue();
+        }
+
+        PlatformTenantUserDto unlocked;
+        await using (var db = PlatformContext(database))
+        {
+            unlocked = await new UnlockTenantUserHandler(db, Audit(db), cache, TestFakes.Throttle(db))
+                .Handle(new UnlockTenantUserCommand(created.Tenant.Id, ownerId), CancellationToken.None);
+        }
+
+        unlocked.IsPlatformLocked.ShouldBeFalse();
+        unlocked.PlatformLockReason.ShouldBeNull();
+        await using var after = database.CreateContext();
+        (await RolePermissionCache.LoadAsync(after, ownerId, CancellationToken.None)).IsActive.ShouldBeTrue();
+        (await after.PlatformAuditLogs.CountAsync(l => l.Action == PlatformActions.UserUnlocked)).ShouldBe(1);
+
+        var systemId = await after.Users.Where(u => u.Username == "customer-link.cafe").Select(u => u.Id).SingleAsync();
+        await using var db2 = PlatformContext(database);
+        await Should.ThrowAsync<InvalidOperationException>(() => new LockTenantUserHandler(db2, Audit(db2), cache, TestFakes.Throttle(db2))
+            .Handle(new LockTenantUserCommand(created.Tenant.Id, systemId, null), CancellationToken.None));
     }
 
     [SqlFact]

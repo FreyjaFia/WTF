@@ -20,6 +20,8 @@ public class LoginHandler(
     IAuditService auditService,
     ILoginThrottle throttle) : IRequestHandler<LoginCommand, LoginDto>
 {
+    public const string PlatformLockedMessage = "This account is locked by support. Please contact support to unlock it.";
+
     private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword("not-a-real-password");
 
     public async Task<LoginDto> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -48,6 +50,11 @@ public class LoginHandler(
             db.UseTenant(user.TenantId);
             await throttle.RecordFailureAsync(usernameKey, user, cancellationToken);
             return null!;
+        }
+
+        if (user.PlatformLockedAt is not null)
+        {
+            throw new InvalidOperationException(PlatformLockedMessage);
         }
 
         await TenantAccess.EnsureActiveAsync(db, user.TenantId, cancellationToken);

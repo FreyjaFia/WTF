@@ -21,7 +21,7 @@ public class RefreshTokenHandler(WTFDbContext db, IJwtService jwtService, IUserR
                     .ThenInclude(ui => ui!.Image)
             .FirstOrDefaultAsync(rt => rt.Token == request.RefreshToken, cancellationToken);
 
-        if (refreshToken is null || refreshToken.IsRevoked || refreshToken.ExpiresAt < DateTime.UtcNow || !refreshToken.User.IsActive)
+        if (refreshToken is null || refreshToken.IsRevoked || refreshToken.ExpiresAt < DateTime.UtcNow || !refreshToken.User.IsActive || refreshToken.User.PlatformLockedAt != null)
         {
             return null;
         }

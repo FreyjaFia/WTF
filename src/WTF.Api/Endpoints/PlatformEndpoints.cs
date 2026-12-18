@@ -58,6 +58,12 @@ public static class PlatformEndpoints
         group.MapPost("/tenants/{id:guid}/users/{userId:guid}/reset-password", async (Guid id, Guid userId, ISender sender) =>
             Results.Ok(await sender.Send(new ResetTenantUserPasswordCommand(id, userId))));
 
+        group.MapPost("/tenants/{id:guid}/users/{userId:guid}/lock", async (Guid id, Guid userId, [FromBody] StatusRequest request, ISender sender) =>
+            Results.Ok(await sender.Send(new LockTenantUserCommand(id, userId, request?.Reason))));
+
+        group.MapPost("/tenants/{id:guid}/users/{userId:guid}/unlock", async (Guid id, Guid userId, ISender sender) =>
+            Results.Ok(await sender.Send(new UnlockTenantUserCommand(id, userId))));
+
         group.MapPost("/tenants/{id:guid}/users/{userId:guid}/impersonate", async (Guid id, Guid userId, [FromBody] ImpersonateRequest request, ISender sender) =>
             Results.Ok(await sender.Send(new ImpersonateCommand(id, userId, request.Reason, request.AllowWrites))));
 

@@ -28,6 +28,9 @@ export interface PlatformUser {
   readonly lastName: string;
   readonly role: string;
   readonly isActive: boolean;
+  readonly isPlatformLocked: boolean;
+  readonly platformLockReason: string | null;
+  readonly loginLockedUntil: string | null;
 }
 
 export interface PlatformPlan {
@@ -176,6 +179,14 @@ export class PlatformApi {
 
   public async resetPassword(id: string, userId: string): Promise<{ username: string; temporaryPassword: string }> {
     return this.json('POST', `tenants/${id}/users/${userId}/reset-password`);
+  }
+
+  public async lockUser(id: string, userId: string, reason: string = 'E2E support check'): Promise<PlatformUser> {
+    return this.json<PlatformUser>('POST', `tenants/${id}/users/${userId}/lock`, { reason });
+  }
+
+  public async unlockUser(id: string, userId: string): Promise<PlatformUser> {
+    return this.json<PlatformUser>('POST', `tenants/${id}/users/${userId}/unlock`);
   }
 
   public async impersonate(id: string, userId: string, allowWrites: boolean = false, reason: string = 'E2E support check'): Promise<Impersonation> {
