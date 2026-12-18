@@ -1,5 +1,5 @@
+﻿using System;
 using System.Collections.Generic;
-using System;
 
 namespace WTF.Domain.Entities;
 
@@ -31,7 +31,11 @@ public partial class RefundReason
 
     public virtual User? CreatedByNavigation { get; set; }
 
+    public virtual ICollection<OrderRefund> OrderRefunds { get; set; } = new List<OrderRefund>();
+
     public virtual Tenant Tenant { get; set; } = null!;
 
     public virtual User? UpdatedByNavigation { get; set; }
+
+    public virtual ICollection<VoidRequest> VoidRequests { get; set; } = new List<VoidRequest>();
 }

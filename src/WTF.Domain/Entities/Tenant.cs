@@ -75,6 +75,8 @@ public partial class Tenant
 
     public virtual ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
 
+    public virtual ICollection<OrderRefund> OrderRefunds { get; set; } = new List<OrderRefund>();
+
     public virtual ICollection<OrderReviewReason> OrderReviewReasons { get; set; } = new List<OrderReviewReason>();
 
     public virtual ICollection<OrderSeniorPwdDiscount> OrderSeniorPwdDiscounts { get; set; } = new List<OrderSeniorPwdDiscount>();
@@ -115,6 +117,8 @@ public partial class Tenant
 
     public virtual ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
 
+    public virtual ICollection<RefundReason> RefundReasons { get; set; } = new List<RefundReason>();
+
     public virtual ICollection<ShortLink> ShortLinks { get; set; } = new List<ShortLink>();
 
     public virtual ICollection<StockCountLine> StockCountLines { get; set; } = new List<StockCountLine>();
@@ -152,6 +156,8 @@ public partial class Tenant
     public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
 
     public virtual ICollection<User> Users { get; set; } = new List<User>();
+
+    public virtual ICollection<VoidRequest> VoidRequests { get; set; } = new List<VoidRequest>();
 
     public virtual ICollection<WasteReason> WasteReasons { get; set; } = new List<WasteReason>();
 }

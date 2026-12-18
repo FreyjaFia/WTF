@@ -97,6 +97,8 @@ public partial class Order
 
     public virtual ShortLink? OrderLink { get; set; }
 
+    public virtual OrderRefund? OrderRefund { get; set; }
+
     public virtual ICollection<OrderReviewReason> OrderReviewReasons { get; set; } = new List<OrderReviewReason>();
 
     public virtual ICollection<OrderSeniorPwdDiscount> OrderSeniorPwdDiscounts { get; set; } = new List<OrderSeniorPwdDiscount>();
@@ -110,4 +112,6 @@ public partial class Order
     public virtual ICollection<UnsyncedOrder> UnsyncedOrders { get; set; } = new List<UnsyncedOrder>();
 
     public virtual User? UpdatedByNavigation { get; set; }
+
+    public virtual VoidRequest? VoidRequest { get; set; }
 }

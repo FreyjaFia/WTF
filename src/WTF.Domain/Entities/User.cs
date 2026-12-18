@@ -77,6 +77,10 @@ public partial class User
 
     public virtual ICollection<Order> OrderCreatedByNavigations { get; set; } = new List<Order>();
 
+    public virtual ICollection<OrderRefund> OrderRefundApprovedByNavigations { get; set; } = new List<OrderRefund>();
+
+    public virtual ICollection<OrderRefund> OrderRefundRequestedByNavigations { get; set; } = new List<OrderRefund>();
+
     public virtual ICollection<OrderSeniorPwdDiscount> OrderSeniorPwdDiscounts { get; set; } = new List<OrderSeniorPwdDiscount>();
 
     public virtual ICollection<Order> OrderUpdatedByNavigations { get; set; } = new List<Order>();
@@ -108,6 +112,10 @@ public partial class User
     public virtual ICollection<PushNotificationToken> PushNotificationTokens { get; set; } = new List<PushNotificationToken>();
 
     public virtual ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
+
+    public virtual ICollection<RefundReason> RefundReasonCreatedByNavigations { get; set; } = new List<RefundReason>();
+
+    public virtual ICollection<RefundReason> RefundReasonUpdatedByNavigations { get; set; } = new List<RefundReason>();
 
     public virtual UserRole Role { get; set; } = null!;
 
@@ -150,6 +158,10 @@ public partial class User
     public virtual UserImage? UserImage { get; set; }
 
     public virtual ICollection<UserNotificationMute> UserNotificationMutes { get; set; } = new List<UserNotificationMute>();
+
+    public virtual ICollection<VoidRequest> VoidRequestDecidedByNavigations { get; set; } = new List<VoidRequest>();
+
+    public virtual ICollection<VoidRequest> VoidRequestRequestedByNavigations { get; set; } = new List<VoidRequest>();
 
     public virtual ICollection<WasteReason> WasteReasonCreatedByNavigations { get; set; } = new List<WasteReason>();
 

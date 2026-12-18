@@ -37,6 +37,8 @@ public partial class Branch
 
     public virtual ICollection<ItemBranchStock> ItemBranchStocks { get; set; } = new List<ItemBranchStock>();
 
+    public virtual ICollection<OrderRefund> OrderRefunds { get; set; } = new List<OrderRefund>();
+
     public virtual ICollection<OrderSeniorPwdDiscount> OrderSeniorPwdDiscounts { get; set; } = new List<OrderSeniorPwdDiscount>();
 
     public virtual ICollection<Order> Orders { get; set; } = new List<Order>();
@@ -68,4 +70,6 @@ public partial class Branch
     public virtual ICollection<UserBranch> UserBranches { get; set; } = new List<UserBranch>();
 
     public virtual ICollection<User> Users { get; set; } = new List<User>();
+
+    public virtual ICollection<VoidRequest> VoidRequests { get; set; } = new List<VoidRequest>();
 }

@@ -1,3 +1,6 @@
+﻿using System;
+using System.Collections.Generic;
+
 namespace WTF.Domain.Entities;
 
 public partial class VoidRequest
@@ -43,6 +46,8 @@ public partial class VoidRequest
     public virtual User? DecidedByNavigation { get; set; }
 
     public virtual Order Order { get; set; } = null!;
+
+    public virtual ICollection<OrderRefund> OrderRefunds { get; set; } = new List<OrderRefund>();
 
     public virtual RefundReason? Reason { get; set; }
 

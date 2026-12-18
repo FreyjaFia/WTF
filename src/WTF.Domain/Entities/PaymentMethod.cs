@@ -9,5 +9,7 @@ public partial class PaymentMethod
 
     public string Name { get; set; } = null!;
 
+    public virtual ICollection<OrderRefund> OrderRefunds { get; set; } = new List<OrderRefund>();
+
     public virtual ICollection<Order> Orders { get; set; } = new List<Order>();
 }
