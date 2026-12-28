@@ -122,7 +122,7 @@ test.describe('refunds with reasons @orders', () => {
     const response = await api.client.call('admin', 'PATCH', `orders/${order.id}/void`, { body: { reasonId: created.id, note: 'for the report' } });
     expect(response.status(), await response.text()).toBe(200);
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
     const range = `fromDate=${today}&toDate=${today}`;
     const rows = await api.client.json<{ orderId: string; reason: string | null; reasonId: number | null; amount: number }[]>('admin', 'GET', `reports/voids?${range}&reasonId=${created.id}`);
     expect(rows).toHaveLength(1);
