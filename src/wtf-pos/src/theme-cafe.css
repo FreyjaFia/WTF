@@ -465,32 +465,21 @@
   font-family: 'Playfair Display', Georgia, serif !important;
 }
 
-/* Toasts: a paper ticket. Cream card, a colored tab on the left, stitched inner border, round stamp icon. */
+/* Toasts: cream paper card with a warm border; the type colors stay. */
 [data-theme='cafe'] .app-toast {
+  border-color: rgb(111 95 80 / 0.25);
   border-radius: 1.1rem;
-  border-left-width: 7px;
   background-color: #fffdf8;
-  outline: 1px dashed rgb(111 95 80 / 0.3);
-  outline-offset: -6px;
   box-shadow: 0 16px 30px -16px rgb(74 44 22 / 0.5);
 }
 
-[data-theme='cafe'] .app-toast-icon {
-  background-color: #f6efe2;
-  box-shadow: inset 0 0 0 1.5px rgb(111 95 80 / 0.25);
-}
-
-[data-theme='cafe'] .app-toast [class*='text-emerald-9'],
-[data-theme='cafe'] .app-toast [class*='text-red-9'],
-[data-theme='cafe'] .app-toast [class*='text-amber-9'],
-[data-theme='cafe'] .app-toast [class*='text-blue-9'] {
+[data-theme='cafe'] .app-toast-title,
+[data-theme='cafe'] .app-toast-message {
   color: #2a1e16;
 }
 
-[data-theme='cafe'] .app-toast-timer {
-  height: 4px;
-  opacity: 0.55;
-  background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px);
+[data-theme='cafe'] .app-toast-message {
+  opacity: 0.8;
 }
 
 /* Mobile Management / Inventory tab strips: let the canvas show instead of a white band. */
