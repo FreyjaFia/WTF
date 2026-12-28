@@ -18,7 +18,7 @@ describe('AlertComponent', () => {
   }
 
   const el = () => fixture.nativeElement as HTMLElement;
-  const toast = () => el().querySelector('[role="alert"]') as HTMLElement;
+  const toast = () => el().querySelector('.app-toast') as HTMLElement;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -34,15 +34,18 @@ describe('AlertComponent', () => {
     expect(el().textContent).toContain('Saved!');
   });
 
-  it.each([
-    ['success', 'border-l-emerald-600', 'bg-emerald-50'],
-    ['error', 'border-l-red-600', 'bg-red-50'],
-    ['warning', 'border-l-amber-500', 'bg-amber-50'],
-    ['info', 'border-l-blue-600', 'bg-blue-50'],
-  ] as [AlertType, string, string][])('applies %s styling', (type, border, bg) => {
-    render(type);
-    expect(toast().className).toContain(border);
-    expect(toast().className).toContain(bg);
+  it.each([['success'], ['error'], ['warning'], ['info']] as [AlertType][])(
+    'marks %s with data-type and role alert',
+    (type) => {
+      render(type);
+      expect(toast().getAttribute('data-type')).toBe(type);
+      expect(toast().getAttribute('role')).toBe('alert');
+    },
+  );
+
+  it('shows a title for the type', () => {
+    render('error', 'Nope');
+    expect(el().querySelector('.app-toast-title')?.textContent).toContain('Something went wrong');
   });
 
   it('does not render an action button without a label', () => {
@@ -65,7 +68,7 @@ describe('AlertComponent', () => {
     expect(action).toHaveBeenCalledTimes(1);
     expect(toast().classList).toContain('toast-exit');
     expect(dismissed).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(250);
+    vi.advanceTimersByTime(200);
     expect(dismissed).toHaveBeenCalledTimes(1);
   });
 
@@ -78,7 +81,7 @@ describe('AlertComponent', () => {
     fixture.detectChanges();
 
     expect(toast().classList).toContain('toast-exit');
-    vi.advanceTimersByTime(250);
+    vi.advanceTimersByTime(200);
     expect(dismissed).toHaveBeenCalledTimes(1);
   });
 
@@ -90,7 +93,7 @@ describe('AlertComponent', () => {
     vi.advanceTimersByTime(3999);
     expect(dismissed).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    vi.advanceTimersByTime(250);
+    vi.advanceTimersByTime(200);
     expect(dismissed).toHaveBeenCalledTimes(1);
   });
 

@@ -31,7 +31,7 @@ describe('GlobalAlertComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('app-alert')).toBeTruthy();
     expect(el.textContent).toContain('Boom');
-    expect(el.querySelector('.border-l-red-600')).toBeTruthy();
+    expect(el.querySelector('[data-type="error"]')).toBeTruthy();
   });
 
   it('renders the action button and invokes the action', () => {
@@ -52,7 +52,7 @@ describe('GlobalAlertComponent', () => {
     fixture.detectChanges();
 
     (el.querySelector('[aria-label="Close alert"]') as HTMLButtonElement).click();
-    vi.advanceTimersByTime(250);
+    vi.advanceTimersByTime(200);
     fixture.detectChanges();
 
     expect(service.alert().visible).toBe(false);
