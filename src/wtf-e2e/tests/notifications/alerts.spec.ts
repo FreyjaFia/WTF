@@ -30,12 +30,12 @@ async function setMuted(api: Api, role: Role, key: string, muted: boolean): Prom
 
 test.describe('alerts @notifications @alerts', () => {
   const expectedGroups: ReadonlyArray<readonly [Role, string[]]> = [
-    ['owner', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders', 'security', 'approvals']],
-    ['admin', ['orders', 'chat', 'kitchen', 'stock', 'subscription', 'held-orders', 'security', 'approvals']],
+    ['owner', ['orders', 'chat', 'kitchen', 'stock', 'transfers', 'subscription', 'held-orders', 'security', 'approvals']],
+    ['admin', ['orders', 'chat', 'kitchen', 'stock', 'transfers', 'subscription', 'held-orders', 'security', 'approvals']],
     ['cashier', ['orders', 'chat', 'kitchen', 'approvals']],
     ['kitchen', ['kitchen']],
-    ['stockmgr', ['stock']],
-    ['viewer', ['stock']],
+    ['stockmgr', ['stock', 'transfers']],
+    ['viewer', ['stock', 'transfers']],
     ['itemmgr', []],
   ];
 
@@ -100,7 +100,7 @@ test.describe('alerts @notifications @alerts', () => {
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(ALERTS);
-      await expect(page.getByTestId('alerts-list').getByRole('listitem')).toHaveCount(8);
+      await expect(page.getByTestId('alerts-list').getByRole('listitem')).toHaveCount(9);
       await expect(page.getByTestId('alert-group-subscription').getByTestId('alert-always-on')).toBeVisible();
       await expect(page.getByTestId('alert-group-held-orders').getByTestId('alert-always-on')).toBeVisible();
       await expect(page.getByTestId('alert-group-security').getByTestId('alert-always-on')).toBeVisible();

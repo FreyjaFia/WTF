@@ -129,6 +129,6 @@ export class SidebarPage {
   }
 
   public link(path: string): Locator {
-    return this.root.locator(`a[href="${path}"]`);
+    return this.root.locator(`a[href="${path}"]:not([data-testid="sidebar-brand-link"])`);
   }
 }

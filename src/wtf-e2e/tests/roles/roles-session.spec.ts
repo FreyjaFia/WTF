@@ -20,9 +20,9 @@ interface Person {
 }
 
 const SIDEBAR = {
-  dashboard: 'app-sidebar a[href="/dashboard"]',
-  editor: 'app-sidebar a[href="/orders/editor"]',
-  list: 'app-sidebar a[href="/orders/list"]',
+  dashboard: 'app-sidebar a[href="/dashboard"]:not([data-testid="sidebar-brand-link"])',
+  editor: 'app-sidebar a[href="/orders/editor"]:not([data-testid="sidebar-brand-link"])',
+  list: 'app-sidebar a[href="/orders/list"]:not([data-testid="sidebar-brand-link"])',
   inventory: '[data-testid="sidebar-inventory"]',
   management: '[data-testid="sidebar-management"]',
 } as const;
