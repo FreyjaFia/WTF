@@ -33,7 +33,7 @@ describe('BrandLogoComponent', () => {
     expect(img.alt).toContain('Hiraya Roasters');
   });
 
-  it('draws initials from the first two words when there is no logo', () => {
+  it('draws initials (no box) from the first two words when there is no logo', () => {
     const fixture = setup({ shopName: 'Kapeng Tagpuan Quezon City', logoUrl: null });
 
     expect(fixture.nativeElement.textContent).toContain('KT');
@@ -44,6 +44,13 @@ describe('BrandLogoComponent', () => {
     const fixture = setup({ shopName: '& Sons Bakery', logoUrl: null });
 
     expect(fixture.nativeElement.textContent).toContain('SB');
+  });
+
+  it('uses two letters for a one-word name and draws no box', () => {
+    const fixture = setup({ shopName: 'WTF', logoUrl: null });
+
+    expect(fixture.nativeElement.textContent).toContain('WT');
+    expect(fixture.nativeElement.querySelector('rect')).toBeNull();
   });
 
   it('never wears a shop mark when it is neutral', () => {

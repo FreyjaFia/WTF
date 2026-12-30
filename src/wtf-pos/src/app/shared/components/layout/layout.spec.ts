@@ -80,6 +80,7 @@ describe('LayoutComponent', () => {
             logoUrl: signal(null),
             brand: signal(null),
             showPoweredBy: signal(true),
+            monogramOnly: signal(false),
             tryingOn: signal(false),
           },
         },

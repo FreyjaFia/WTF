@@ -6,7 +6,9 @@
       [attr.aria-label]="brand.shopName() + ' home'"
       data-testid="header-brand"
     >
-      <app-brand-logo [size]="32" [decorative]="true" />
+      @if (!brand.monogramOnly()) {
+        <app-brand-logo [size]="32" [decorative]="true" />
+      }
       <span class="truncate text-neutral" [title]="brand.displayName()">{{ brand.displayName() }}</span>
     </a>
   </div>

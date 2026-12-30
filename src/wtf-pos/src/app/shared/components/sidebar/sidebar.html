@@ -18,7 +18,9 @@
         [attr.aria-label]="brand.shopName() + ' home'"
         data-testid="sidebar-brand-link"
       >
-        <app-brand-logo [size]="32" [decorative]="true" />
+        @if (isCollapsed() || !brand.monogramOnly()) {
+          <app-brand-logo [size]="32" [decorative]="true" />
+        }
         @if (!isCollapsed()) {
           <span
             class="min-w-0 truncate text-2xl font-bold tracking-widest text-neutral"

@@ -43,6 +43,7 @@ export class BrandService {
   );
   public readonly shopName = computed(() => this._brand()?.shopName || PRODUCT_NAME);
   public readonly logoUrl = computed(() => this._brand()?.logoUrl ?? null);
+  public readonly monogramOnly = computed(() => this._brand() !== null && !this._brand()?.logoUrl);
   public readonly showPoweredBy = computed(() => this._brand()?.showPoweredBy !== false);
 
   public constructor() {
