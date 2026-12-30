@@ -212,6 +212,7 @@ public class SubscriptionDatabaseTests
         await using var database = await SqlTestDatabase.CreateAsync();
         await SeedPlansAsync(database);
         var shop = await CreateShopAsync(database, "tweak");
+        await SetPeriodAsync(database, shop.Tenant.Id, Today, Today.AddDays(30));
         var clock = new FixedClock(Today);
         int starterId;
         await using (var all = database.CreateContext())

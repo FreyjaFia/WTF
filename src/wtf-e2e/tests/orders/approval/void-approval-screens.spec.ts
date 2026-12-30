@@ -309,8 +309,8 @@ test.describe('manager approval for voids, on screen @orders @approval', () => {
       (await page.locator('[data-testid^="void-request-"]').evaluateAll((rows) => rows.map((row) => Number((row as HTMLElement).dataset.testid!.replace('void-request-', ''))))).filter((n) => !Number.isNaN(n));
     const first = await order();
     await list.columns.getByRole('button', { name: /Amount/ }).click();
-    const second = await order();
-    expect(first.reverse()).toEqual(second);
+    const expected = [...first].reverse();
+    await expect.poll(order).toEqual(expected);
 
     await list.openFilters();
     await page.getByRole('radio', { name: /Joy/ }).check();
