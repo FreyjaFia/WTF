@@ -24,10 +24,10 @@ export const THEMES: readonly ThemeDefinition[] = [
   {
     id: 'light',
     label: 'Default',
-    description: 'White with green accents',
+    description: 'White with black accents',
     colorScheme: 'light',
     metaColor: '#ffffff',
-    swatches: ['#ffffff', '#047857', '#111827'],
+    swatches: ['#ffffff', '#000000', '#111827'],
   },
   {
     id: 'cafe',

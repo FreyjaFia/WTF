@@ -25,6 +25,7 @@ interface StyleChoice {
 }
 
 const SWATCHES: readonly Swatch[] = [
+  { name: 'Black', hex: '#000000' },
   { name: 'Green', hex: '#047857' },
   { name: 'Terracotta', hex: '#b4532a' },
   { name: 'Teal', hex: '#0f766e' },
@@ -40,7 +41,7 @@ const SWATCHES: readonly Swatch[] = [
 ];
 
 const STYLES: readonly StyleChoice[] = [
-  { id: 'light', label: 'Default', accent: '#047857', accentName: 'green' },
+  { id: 'light', label: 'Default', accent: '#000000', accentName: 'black' },
   { id: 'cafe', label: 'Cafe', accent: '#b4532a', accentName: 'terracotta' },
 ];
 

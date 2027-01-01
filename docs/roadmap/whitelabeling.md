@@ -90,7 +90,7 @@ build only), **P** = product/platform (stays WTF, or one neutral product name), 
 | `core/services/push-notification.service.ts:341`, `public/firebase-messaging-sw.js` | fallback title `'WTF POS'`, icon `icon-192.png` | T | Fallback = shop name; icon from the payload |
 | `core/services/image-download.service.ts` | gallery album `'WTF POS'` | T | Shop name |
 | Report/audit download names in `reports.ts`, `audit-logs.ts` | `WTF-Monthly-Reports-…`, `WTF-Audit-Logs-…`, `WTF-{name}-…` | T | `{shop-slug}-…` (server and client names must stay equal) |
-| `core/theme/themes.ts`, `src/theme-cafe.css`, `theme-styles.css` | style ids `light` (green #047857) and `cafe` (terracotta #b4532a); CSS selectors `img[alt='WTF Logo']` | T | Tenant colour feeds the style (see 4.4); replace the alt-based CSS selectors with a class |
+| `core/theme/themes.ts`, `src/theme-cafe.css`, `theme-styles.css` | style ids `light` (black #000000, was green #047857) and `cafe` (terracotta #b4532a); CSS selectors `img[alt='WTF Logo']` | T | Tenant colour feeds the style (see 4.4); replace the alt-based CSS selectors with a class |
 | localStorage / key names `wtf-theme`, `wtf-plan-snapshot`, `wtf-subscription-*`, `wtf-device-*`, `wtf-offline-counter`, `wtf.kitchen.*`, `wtf.public-cart.*`, `wtf-refresh` | internal | I | Leave (renaming logs people out and loses offline queue) |
 | `environments/*.ts` | `githubRepoOwner/Name` (FreyjaFia/WTF, used by the in-app update check), Firebase `wtf-pos` project, `wtfbyfaith(-staging).runasp.net` | P / B | Leave for the shared app; per-build for a branded app (see 5) |
 | `package.json` name `wtf-pos`, `angular.json` project `wtf-pos` | internal | I | Leave |
@@ -231,7 +231,7 @@ use `bg-brand`, `text-brand-ink`, `bg-ink`, the `gray-*` scale and DaisyUI `--co
 
 | Token | Default style | Cafe style | Used for |
 | ----- | ------------- | ---------- | -------- |
-| `--brand` / `--brand-hover` | green `#047857` / `#065f46` | terracotta `#b4532a` / `#8f3f1d` | primary buttons (`.app-btn-primary`), active tabs/toggles, focus borders (`focus-within:border-brand`) |
+| `--brand` / `--brand-hover` | black `#000000` / `#262626` (was green) | terracotta `#b4532a` / `#8f3f1d` | primary buttons (`.app-btn-primary`), active tabs/toggles, focus borders (`focus-within:border-brand`) |
 | `--brand-ink` / `--brand-ink-hover` | same as brand | `#a14722` / `#7c3517` | brand-coloured **text** and links on the surface (a slightly darker variant so small text passes contrast) |
 | DaisyUI `--color-primary` (+ `-content`) | not overridden (DaisyUI light blue-violet) | `#b4532a` / `#fffdf8` | about 110 template uses of `btn-primary`/`text-primary`/`bg-primary`, modals, inputs |
 | `--surface`, `gray-*`, `--ink` | white, neutral grays | warm paper grays | backgrounds, text, borders; **not** tenant colours |

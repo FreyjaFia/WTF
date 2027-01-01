@@ -36,7 +36,7 @@ interface RuleRow {
 
 const ALWAYS_SHOWN_RULES: readonly PasswordProblem[] = ['too-short', 'same-as-username', 'contains-shop-name', 'too-common'];
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
-const DEFAULT_ACCENT = '#6f4e37';
+const DEFAULT_ACCENT = '#000000';
 const REFERRER_META = 'name="referrer"';
 
 @Component({
